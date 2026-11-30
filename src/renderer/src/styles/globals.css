@@ -2021,6 +2021,20 @@ textarea {
   animation: detail-in 180ms var(--ease-out);
 }
 
+/* 宽屏检查器：列宽在 0↔360 之间过渡，但面板自身固定 360 宽——过渡期间由
+   窗口裁切，面板随列一起滑入/滑出，内部文本不会逐帧重排（列宽跟着动画时
+   内容会被压扁再展开，边缘看着一顿一顿的）。 */
+.detail-pane-wide {
+  width: 360px;
+  min-width: 360px;
+  justify-self: start;
+}
+
+/* 关闭后的 240ms：面板仍在滑出，不接受交互也不再进无障碍树。 */
+.detail-pane.is-leaving {
+  pointer-events: none;
+}
+
 .detail-header {
   display: flex;
   flex: none;

@@ -126,6 +126,8 @@ Type ladder: title 24 / 600 · notes 13 / 400 · commands 12 / 600 · selectable
 
 The six repeated fields stay readable: project and priority are inline one-click controls; deadline, reminder, and recurrence use human-readable rows with anchored popovers. The metadata rows keep one label column so the whole archive layer is scanned in a single pass; the footer never scrolls with the body.
 
+Wide open/close slides the whole column: the pane keeps its 360px width and is clipped by the window, so its text never reflows while the track animates. Closing keeps the pane mounted for one transition (240ms, matching the 220ms grid transition) so the edge glides out instead of popping; the leaving pane is inert and out of the accessibility tree. Narrow overlay keeps its fade-only entrance.
+
 ### Command palette
 
 | Property | Value |

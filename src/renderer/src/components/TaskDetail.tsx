@@ -56,6 +56,10 @@ export function TaskDetail() {
   const paneRef = useRef<HTMLElement | null>(null)
   const titleRef = useRef<HTMLTextAreaElement | null>(null)
   const closeRef = useRef<() => void>(() => {})
+  // 关闭时把最后一条任务多留一拍：宽屏列从 360 收到 0 的同时，面板本身
+  // 固定 360 宽滑出窗口。否则面板瞬间消失、列表独自滑过来，边缘是突断的。
+  const [leavingTask, setLeavingTask] = useState<Task | null>(null)
+  const lastTaskRef = useRef<Task | null>(null)
 
   useFocusTrap(paneRef, !wide && Boolean(task) && !paletteOpen, titleRef)
 
@@ -63,7 +67,29 @@ export function TaskDetail() {
     if (paletteOpen && selectedTaskId) selectTask(null)
   }, [paletteOpen, selectedTaskId, selectTask])
 
-  if (!task) return null
+  useEffect(() => {
+    if (task) {
+      lastTaskRef.current = task
+      setLeavingTask(null)
+      return
+    }
+    const last = lastTaskRef.current
+    if (!last) return
+    // 任务已经不在列表里（被删掉或被新视图筛掉）：没有面板可滑出，立即卸载。
+    // 否则过期面板会多在 DOM 里留一拍，自动化/读屏都会把它当成当前面板。
+    if (!useTaskStore.getState().tasks.some((item) => item.id === last.id)) {
+      setLeavingTask(null)
+      return
+    }
+    setLeavingTask(last)
+    // 与 .app-body 的列过渡同寿：220ms 过渡 + 一帧余量。改动画时长时同步这里。
+    const timer = window.setTimeout(() => setLeavingTask(null), 240)
+    return () => window.clearTimeout(timer)
+  }, [task])
+
+  const leaving = wide && !task && Boolean(leavingTask)
+  const shownTask = task ?? (leaving ? leavingTask : null)
+  if (!shownTask) return null
 
   return (
     <>
@@ -76,15 +102,17 @@ export function TaskDetail() {
       )}
       <aside
         ref={paneRef}
-        className={`detail-pane ${wide ? 'detail-pane-wide' : 'detail-pane-overlay'}`}
+        className={`detail-pane ${wide ? 'detail-pane-wide' : 'detail-pane-overlay'} ${leaving ? 'is-leaving' : ''}`}
         tabIndex={-1}
         role={wide ? 'region' : 'dialog'}
         aria-modal={wide ? undefined : true}
         aria-labelledby="task-detail-heading"
+        aria-hidden={leaving || undefined}
+        inert={leaving || undefined}
       >
         <TaskDetailBody
-          key={task.id}
-          task={task}
+          key={shownTask.id}
+          task={shownTask}
           titleRef={titleRef}
           closeRef={closeRef}
         />
