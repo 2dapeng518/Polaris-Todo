@@ -2023,11 +2023,15 @@ textarea {
 
 /* 宽屏检查器：列宽在 0↔360 之间过渡，但面板自身固定 360 宽——过渡期间由
    窗口裁切，面板随列一起滑入/滑出，内部文本不会逐帧重排（列宽跟着动画时
-   内容会被压扁再展开，边缘看着一顿一顿的）。 */
+   内容会被压扁再展开，边缘看着一顿一顿的）。
+   顶边补一条 `--line-strong`：标题栏最右侧是窗口自己的圆角，页眉没有上边界
+   时会和标题栏粘成一片；这条线让页眉成为独立的面板条，圆角明确归属窗口。
+   顶边与左边同为外边界用同一档色，页眉自己的下分隔仍走 `--line`。 */
 .detail-pane-wide {
   width: 360px;
   min-width: 360px;
   justify-self: start;
+  border-top: 1px solid var(--line-strong);
 }
 
 /* 关闭后的 240ms：面板仍在滑出，不接受交互也不再进无障碍树。 */
@@ -2188,7 +2192,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 4px 0 10px;
+  margin: 6px 0 10px;
   color: var(--text-tertiary);
   font-size: 11px;
   line-height: 1.5;
@@ -2349,13 +2353,18 @@ textarea {
   color: var(--text-tertiary);
 }
 
+/* 去边框的写作面靠悬停面补可供性：悬停给行级浅底，聚焦仍走柔光。 */
+.detail-notes:hover:not(:focus-visible) {
+  background: var(--hover);
+}
+
 /* ---------- attachments ---------- */
 /* 附件区在备注与检查清单之间：图片走 78px 缩略图网格，其余走文件行。
    拖放时整个详情面板盖一层 dashed accent 提示（pointer-events: none，
    drop 事件仍落在下面的 detail-body 上）。 */
 
 .detail-attachments {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .detail-attachments-head {
@@ -2425,7 +2434,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .attachment-thumb {
@@ -2695,7 +2704,7 @@ textarea {
    排序固定为添加顺序（sort_order 由 DB 递增，MVP 不做重排）。 */
 
 .detail-checklist {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .detail-checklist-head {
@@ -2842,6 +2851,11 @@ textarea {
 
 .checklist-add::placeholder {
   color: var(--text-tertiary);
+}
+
+/* 与备注/标签输入同一语言：无框行靠悬停浅底提示可写。 */
+.checklist-add:hover:not(:focus-visible) {
+  background: var(--hover);
 }
 
 /* 聚焦视觉走文件顶部「柔和聚焦」组规则。 */
@@ -3004,7 +3018,7 @@ textarea {
 
 .detail-divider {
   height: 1px;
-  margin: 10px 0 8px;
+  margin: 14px 0 10px;
   background: var(--line);
 }
 
@@ -3119,6 +3133,15 @@ textarea {
 .detail-chip.active {
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.06);
+  color: var(--text);
+}
+
+/* 项目 chip 的选中态与优先级同族：中性选中底 + 中性描边 + 项目色点（点在
+   chip 里本来就有）。底色用无彩的 6% 洗而不是 --selected（浅色主题里它偏
+   accent 青），色义只留在点上；accent 只留给完成与导航。 */
+.detail-project-chips .detail-chip.active {
+  border-color: var(--line-strong);
+  background: var(--hover-strong);
   color: var(--text);
 }
 
@@ -5428,6 +5451,10 @@ button.calendar-daynum:hover {
   color: var(--text-tertiary);
 }
 
+.detail-tags .detail-tag-input:hover:not(:focus-visible) {
+  background: var(--hover);
+}
+
 .detail-tag-add-submit {
   display: grid;
   place-items: center;
@@ -5522,7 +5549,7 @@ button.calendar-daynum:hover {
 }
 
 .detail-priority button.active {
-  background: var(--surface-2);
+  background: var(--hover-strong);
   color: var(--text);
 }
 
@@ -5531,7 +5558,8 @@ button.calendar-daynum:hover {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  /* 色义只留在 6px 点上，和项目 chip 共用同一条「选中语言」。 */
+  background: var(--priority-high);
 }
 
 /* 「无」没有色义，不给点。 */
@@ -5539,19 +5567,12 @@ button.calendar-daynum:hover {
   display: none;
 }
 
-.detail-priority button.active[data-priority="1"] {
-  background: rgba(var(--priority-low-rgb), 0.07);
-  color: var(--priority-low);
+.detail-priority button.active[data-priority="1"]::before {
+  background: var(--priority-low);
 }
 
-.detail-priority button.active[data-priority="2"] {
-  background: rgba(var(--priority-mid-rgb), 0.07);
-  color: var(--priority-mid);
-}
-
-.detail-priority button.active[data-priority="3"] {
-  background: rgba(var(--danger-rgb), 0.08);
-  color: var(--priority-high);
+.detail-priority button.active[data-priority="2"]::before {
+  background: var(--priority-mid);
 }
 
 .detail-footer {

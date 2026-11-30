@@ -631,7 +631,7 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
 
           <div className="detail-field">
             <span className="detail-field-label">{t('detail.project')}</span>
-            <div className="detail-chips" role="group" aria-label={t('detail.project')}>
+            <div className="detail-chips detail-project-chips" role="group" aria-label={t('detail.project')}>
               <button
                 className={`detail-chip ${task.projectId ? '' : 'active'}`}
                 aria-pressed={!task.projectId}

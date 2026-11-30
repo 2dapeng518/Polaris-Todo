@@ -84,14 +84,14 @@ Main header: display 34px / 1.15 / 600. Eyebrow 11px uppercase. No decorative ba
 | Component | Height | Radius | Background | Text |
 |-----------|--------|--------|------------|------|
 | Project chip | 28px | 8px | `--surface1` | `--text2` |
-| Project chip active | 28px | 8px | `--accent-subtle` | `--accent` |
+| Project chip active | 28px | 8px | `--hover-strong` (neutral wash) | `--text1` (project color stays in the 6px dot) |
 | Priority segment | 28px | 8px (frame) | one shared frame, 1px separators | `--text2` |
-| Priority low active | 28px | 8px (frame) | indigo tint | `--priority-low` |
-| Priority mid active | 28px | 8px (frame) | amber tint | `--priority-mid` |
-| Priority high active | 28px | 8px (frame) | rose tint | `--priority-high` |
+| Priority low active | 28px | 8px (frame) | neutral wash + 6px indigo dot | `--text1` |
+| Priority mid active | 28px | 8px (frame) | neutral wash + 6px amber dot | `--text1` |
+| Priority high active | 28px | 8px (frame) | neutral wash + 6px rose dot | `--text1` |
 | Status pill | 18px | 999px | status tint | status foreground |
 
-Chips are not pills. Only status badges use the 999px pill. Priority is one segmented control, not four floating chips: selected cell gets a 6px dot plus a tint, no per-cell border.
+Chips are not pills. Only status badges use the 999px pill. Priority is one segmented control, not four floating chips: the selected cell gets a neutral 6% wash plus a 6px dot, no per-cell border. Project and priority share this selection language — neutral selected surface + neutral border + semantic dot — so accent stays reserved for the primary action and navigation, and the wash never mixes the accent hue with a semantic dot color.
 
 ## 6. OVERLAYS
 
@@ -104,7 +104,7 @@ Below 1180px it becomes a `min(400px, viewport - 32px)` modal sheet with a scrim
 | Property | Value |
 |----------|-------|
 | Background | `--panel-bg`, opaque in both themes |
-| Border | 1px left `--border-visible` |
+| Border | 1px left + top `--border-visible`; the top hairline keeps the header from merging into the titlebar, so the window's own rounded corner reads as the titlebar's |
 | Radius | 0 |
 | Header | 48px; project name + close |
 | Body | 12px 20px; content layer (notes / attachments / checklist) then one divider, then the metadata table; scrolls only when real content outgrows the window |
