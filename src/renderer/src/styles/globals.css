@@ -506,7 +506,8 @@ textarea {
 .empty-cta:focus-visible,
 .task-check.done:focus-visible,
 .switch.on:focus-visible,
-.checklist-check.is-done:focus-visible {
+.checklist-check.is-done:focus-visible,
+.quick-add-submit:focus-visible {
   outline-color: var(--on-accent);
   outline-offset: -3px;
 }
@@ -1392,7 +1393,9 @@ textarea {
 .quick-add-shell {
   position: relative;
   isolation: isolate;
-  min-height: 56px;
+  /* .main-inner 是 flex 列：composer 绝不能被压缩（否则短窗口下工具条会被
+     挤出外壳、盖到列表上）。多出来的高度交给下面的列表滚动。 */
+  flex: none;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card-gradient);
@@ -1430,22 +1433,55 @@ textarea {
   opacity: 1;
 }
 
+/* 两层 composer：输入行 + 工具条。工具条里是日期 / 优先级 / 标签 / 移动到
+   四个字段入口和右端的添加按钮；字段一律写成可回卷的文本 token（标签除外，
+   它没有文本语法，走待提交状态）。 */
 .quick-add {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-add-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 54px;
+  height: 46px;
   padding: 0 16px;
 }
 
-.quick-add-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
+.quick-add-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 12px 4px 16px;
+}
+
+.quick-add-toolbar-spacer {
+  flex: 1;
+}
+
+.quick-add-submit {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
   border-radius: 7px;
-  background: rgba(var(--accent-rgb), 0.08);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+  transition:
+    filter 0.16s,
+    opacity 0.16s;
+}
+
+.quick-add-submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.quick-add-submit:disabled {
+  opacity: 0.4;
 }
 
 .quick-add input {
@@ -1471,6 +1507,221 @@ textarea {
   border-radius: 6px;
   color: var(--text-tertiary);
   font-size: 11px;
+}
+
+/* 快速添加右端的日期入口：日历 = 选择器，箭头 = 预设菜单。两者都是幽灵图标按钮，
+   与条上的其它控件同一套 hover 语言；展开时用中性选中底保持开合状态可见。
+   shell 需要自己的层叠序号：列表行是带 transform 的堆叠上下文，晚于 shell
+   出现在 DOM 里，不给序号会把浮层盖住。 */
+.quick-add-shell {
+  z-index: 5;
+}
+
+.quick-add-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.qa-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  transition:
+    color 0.16s,
+    background 0.16s;
+}
+
+.qa-icon-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.qa-icon-btn[aria-expanded='true'] {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+/* 选择器：复用 detail-popover 的浮层词汇，但高度放开到一屏内，避免内层滚动。 */
+.detail-popover.qa-due-popover {
+  max-height: min(520px, calc(100vh - 80px));
+}
+
+/* 选择器里的图标快捷行：今天 18:00 / 今晚 20:00 / 明天 09:00 / 下周一 09:00。
+   点击只回填草稿，仍需确定；已过去的槽位置灰。 */
+.qa-due-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.qa-quick-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+
+.qa-quick-label {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.qa-quick-pick:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.qa-quick-pick[aria-pressed='true'] {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+.qa-quick-pick:disabled {
+  opacity: 0.35;
+}
+
+.detail-popover-action:disabled {
+  opacity: 0.4;
+}
+
+/* 字段菜单：优先级旗标行 + 项目子菜单，沿用参考图的分区写法。
+   复合选择器是必需的：.detail-popover 在文件后面定义 width/padding，同权重
+   会把它覆盖回去，菜单会按 280 宽渲染而定位仍按 220 夹边，右边被窗口切掉。 */
+.detail-popover.qa-field-menu {
+  width: 220px;
+  padding: 6px;
+}
+
+.qa-menu-label {
+  padding: 4px 8px 6px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.qa-flag-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.qa-flag {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+
+.qa-flag[data-priority='1'] {
+  color: var(--priority-low);
+}
+
+.qa-flag[data-priority='2'] {
+  color: var(--priority-mid);
+}
+
+.qa-flag[data-priority='3'] {
+  color: var(--priority-high);
+}
+
+.qa-flag:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.qa-flag[aria-checked='true'] {
+  background: var(--hover-strong);
+}
+
+.qa-flag:disabled {
+  opacity: 0.4;
+}
+
+.qa-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+  transition: background 0.16s;
+}
+
+.qa-menu-row:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.qa-menu-row:disabled {
+  opacity: 0.45;
+}
+
+.qa-menu-row .meta-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+}
+
+.qa-menu-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qa-menu-empty {
+  padding: 6px 8px 10px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+.qa-menu-check {
+  flex: none;
+  color: var(--accent);
+}
+
+.qa-field-menu .qa-flag:focus-visible,
+.qa-field-menu .qa-menu-row:focus-visible,
+.qa-field-menu .qa-menu-back:focus-visible,
+.qa-field-menu .qa-quick-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* ---------- quick add parse strip ---------- */

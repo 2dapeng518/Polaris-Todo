@@ -135,7 +135,9 @@ type TaskState = {
     projectId: string | null,
     priority?: number,
     /** 计划时间段（日历套件 P2 拖拽创建用）：见 Task 注释。 */
-    schedule?: { startAt?: string | null; endAt?: string | null; allDay?: boolean }
+    schedule?: { startAt?: string | null; endAt?: string | null; allDay?: boolean },
+    /** 创建时一并贴上的标签（快速添加的标签菜单用）。 */
+    tagIds?: string[]
   ) => Promise<void>
   // 成功返回更新后的权威任务行；目标任务不在本地列表时返回 null。失败照旧抛错。
   updateTask: (id: string, patch: TaskPatch) => Promise<Task | null>
@@ -596,8 +598,8 @@ export const useTaskStore = create<TaskState>((set, get) => {
 
   setTrashConfirm: (trashConfirm) => set({ trashConfirm }),
 
-  addTask: async (title, dueAt, projectId, priority, schedule) => {
-    const task = await window.polaris.tasks.create({
+  addTask: async (title, dueAt, projectId, priority, schedule, tagIds) => {
+    let task = await window.polaris.tasks.create({
       title,
       dueAt,
       projectId,
@@ -606,6 +608,17 @@ export const useTaskStore = create<TaskState>((set, get) => {
       endAt: schedule?.endAt,
       allDay: schedule?.allDay
     })
+    // 标签只有更新路径（CreateTaskInput 不含 tagIds）：创建后补写。补写失败
+    // 不当作整体失败——任务已经建成本身是成功的，只留日志，别让快速添加弹
+    // 「添加失败」而任务其实在列表里。
+    if (tagIds && tagIds.length > 0) {
+      try {
+        const updated = await window.polaris.tasks.update({ id: task.id, tagIds })
+        if (updated?.task) task = updated.task
+      } catch (error) {
+        console.error('Failed to attach tags to new task:', error)
+      }
+    }
     set((state) => ({ tasks: [task, ...state.tasks], ...clearError() }))
   },
 

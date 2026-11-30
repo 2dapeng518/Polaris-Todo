@@ -3,6 +3,8 @@ import type { Messages } from './zh'
 // 英文词典：键集合与中文母本完全一致，类型约束保证两者不会漂移。
 export const en: Messages = {
   'common.cancel': 'Cancel',
+  'common.confirm': 'OK',
+  'common.done': 'Done',
   'common.save': 'Save',
   'common.add': 'Add',
   'common.delete': 'Delete',
@@ -231,6 +233,14 @@ export const en: Messages = {
 
   'quickAdd.placeholder': 'Add a task… try “tomorrow 3pm”',
   'quickAdd.label': 'Add a task',
+  'quickAdd.duePresets': 'Date presets',
+  'quickAdd.moveTo': 'Move to',
+  'quickAdd.noTags': 'No tags yet',
+  'quickAdd.clearDue': 'Clear',
+  'quickAdd.dateTime': 'Date and time',
+  'quickAdd.nextWeek': 'Next week',
+  'quickAdd.nextMonth': 'Next month',
+  'quickAdd.projectSpaceHint': 'Projects with spaces in the name cannot be recognized in quick add yet',
   'quickAdd.needTitle': 'A task name is required',
   'quickAdd.tooLong': 'Task name is too long',
   'quickAdd.tooLongHint': 'Task name is too long ({max} characters max)',

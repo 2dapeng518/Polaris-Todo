@@ -22,7 +22,7 @@ process.env.TZ = 'Asia/Shanghai'
 // 先注册解析钩子再动态 import（静态 import 会被提升到 register 之前）。
 import { register } from 'node:module'
 register('./ts-resolve-hooks.mjs', import.meta.url)
-const { dismissKeys, formatParsedDue, parseQuickAdd, pruneDismissed } = await import('../src/shared/quickAddParse.ts')
+const { dismissKeys, formatParsedDue, formatQuickAddDueToken, parseQuickAdd, pruneDismissed } = await import('../src/shared/quickAddParse.ts')
 const { isPurgeable } = await import('../src/shared/retention.ts')
 // recurrence 经同一套 ts-resolve-hooks 解析（'rrule' 包依赖由钩子/Node 默认解析接住）。
 const { buildCustomRecurrence, nextMonthlyClamped, nextOccurrence, parseCustomRecurrence } = await import('../src/shared/recurrence.ts')
@@ -428,6 +428,27 @@ for (const [value, timeExplicit, want] of [
   const got = formatParsedDue(value, timeExplicit, now)
   assert(got === want, `${value} → ${want}` + (got === want ? '' : `（实得 ${got}）`))
 }
+console.log('=== 日期 token 回卷真值表（日历按钮写入文本的格式） ===')
+// 与 src/main/harness/assertions.ts 的 tokenTable 同步：期望 token 与回卷值
+// 都用本地墙钟构造，不依赖机器时区。
+{
+  const at = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi).toISOString()
+  const tokenTable = [
+    [at(2026, 12, 3, 14, 30), 'zh-CN', '2026年12月3日 14:30'],
+    [at(2026, 12, 3, 14, 30), 'en', 'Dec 3, 2026 2:30pm'],
+    [at(2026, 12, 3, 0, 30), 'zh-CN', '2026年12月3日 00:30'],
+    [at(2026, 12, 3, 0, 0), 'en', 'Dec 3, 2026 12:00am'],
+    [at(2027, 1, 5, 9, 5), 'zh-CN', '2027年1月5日 09:05'],
+    [at(2026, 12, 31, 23, 59), 'en', 'Dec 31, 2026 11:59pm']
+  ]
+  for (const [iso, locale, want] of tokenTable) {
+    const written = formatQuickAddDueToken(iso, locale)
+    const back = parseQuickAdd(`写报告 ${written}`, { ...ctx, locale })
+    const ok = written === want && back.dueAt === iso && back.title === '写报告'
+    assert(ok, `${locale} ${written} 回卷` + (ok ? '' : `（期望 ${want} / ${JSON.stringify(back.dueAt)}）`))
+  }
+}
+
 {
   const kept = pruneDismissed('#Polaris 写文档', new Map([['project|#polaris', 1]]))
   assert(kept.has('project|#polaris'), '文本还在则撤销保持')

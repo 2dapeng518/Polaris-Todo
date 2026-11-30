@@ -486,6 +486,22 @@ export function dismissKeys(
   return next
 }
 
+/**
+ * 快捷添加的日期 token：把选择器选中的时刻写成解析器一定能认回的文本。
+ *
+ * 始终带年份与分钟，避开两个坑：跨年时省略年份会被解析成「今年」，跨午夜时
+ * 用「今天/明天」会随提交时刻漂移。中英各一套（中英语法本就与界面语言无关，
+ * 这里只是让 token 读起来像用户自己的语言）；回卷真值表在
+ * scripts/verify-pure.mjs 与 harness 的 runParseAssertions 两处同步维护。
+ */
+export function formatQuickAddDueToken(value: string, locale: Locale = DEFAULT_LOCALE): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return locale === 'en'
+    ? format(date, 'MMM d, yyyy h:mmaaa')
+    : format(date, 'yyyy年M月d日 HH:mm')
+}
+
 export function formatParsedDue(
   value: string | null,
   timeExplicit: boolean,

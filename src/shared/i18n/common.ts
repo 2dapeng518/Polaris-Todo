@@ -1,6 +1,8 @@
 // 通用文案：按钮、状态词、应用外壳。中文是母本，英文词典按同一键集合补齐。
 export const common = {
   'common.cancel': '取消',
+  'common.confirm': '确定',
+  'common.done': '完成',
   'common.save': '保存',
   'common.add': '添加',
   'common.delete': '删除',

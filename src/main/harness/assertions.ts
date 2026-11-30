@@ -13,7 +13,13 @@ import {
   listTags,
   listTasks
 } from '../db'
-import { dismissKeys, formatParsedDue, parseQuickAdd, pruneDismissed } from '../../shared/quickAddParse'
+import {
+  dismissKeys,
+  formatParsedDue,
+  formatQuickAddDueToken,
+  parseQuickAdd,
+  pruneDismissed
+} from '../../shared/quickAddParse'
 import { isPurgeable } from '../../shared/retention'
 import { isAutoBackupFileName } from '../../shared/backupNames'
 import {
@@ -32,6 +38,7 @@ export function runParseAssertions(): {
   invariants: boolean
   format: boolean
   english: boolean
+  token: boolean
 } {
   const now = new Date(2026, 10, 12, 10, 30, 0)
   const projects = [
@@ -582,7 +589,30 @@ export function runParseAssertions(): {
     console.error('PARSE_EN_DISMISS_FAIL', JSON.stringify([enDismissed.title, local(enDismissed.dueAt)]))
   }
 
-  return { grammar, invariants, format: formatOk, english }
+  // 选择器写入的日期 token 必须能被解析器原样认回：这是「日历按钮 → 文本」
+  // 唯一的正确性前提。期望 token 与回卷值都写字面量，时钟用本地墙钟构造，
+  // 不依赖机器时区。中英各一套。
+  let token = true
+  const at = (y: number, month: number, day: number, hour: number, minute: number): string =>
+    new Date(y, month - 1, day, hour, minute).toISOString()
+  const tokenTable: Array<[string, 'zh-CN' | 'en', string]> = [
+    [at(2026, 12, 3, 14, 30), 'zh-CN', '2026年12月3日 14:30'],
+    [at(2026, 12, 3, 14, 30), 'en', 'Dec 3, 2026 2:30pm'],
+    [at(2026, 12, 3, 0, 30), 'zh-CN', '2026年12月3日 00:30'],
+    [at(2026, 12, 3, 0, 0), 'en', 'Dec 3, 2026 12:00am'],
+    [at(2027, 1, 5, 9, 5), 'zh-CN', '2027年1月5日 09:05'],
+    [at(2026, 12, 31, 23, 59), 'en', 'Dec 31, 2026 11:59pm']
+  ]
+  for (const [iso, locale, want] of tokenTable) {
+    const written = formatQuickAddDueToken(iso, locale)
+    const back = parseQuickAdd(`写报告 ${written}`, { ...ctx, locale })
+    if (written !== want || back.dueAt !== iso || back.title !== '写报告') {
+      token = false
+      console.error('PARSE_TOKEN_FAIL', JSON.stringify({ iso, locale, want, written, back: back.dueAt, title: back.title }))
+    }
+  }
+
+  return { grammar, invariants, format: formatOk, english, token }
 }
 
 // 保留期边界用字面量期望钉死：isPurgeable 是自动清理的唯一权威，db 层逐行

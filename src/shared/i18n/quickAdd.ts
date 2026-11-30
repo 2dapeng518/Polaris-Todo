@@ -1,7 +1,15 @@
 // 快捷添加：占位符、回执、解析提示。
 export const quickAdd = {
-  'quickAdd.placeholder': '添加任务…',
+  'quickAdd.placeholder': '添加任务… 试试「明天3点」',
   'quickAdd.label': '添加任务',
+  'quickAdd.duePresets': '日期预设',
+  'quickAdd.moveTo': '移动到',
+  'quickAdd.noTags': '还没有标签',
+  'quickAdd.clearDue': '清除',
+  'quickAdd.dateTime': '日期与时间',
+  'quickAdd.nextWeek': '下周',
+  'quickAdd.nextMonth': '下月',
+  'quickAdd.projectSpaceHint': '名称含空格的项目暂不支持在快速添加里识别',
   'quickAdd.needTitle': '需要任务名',
   'quickAdd.tooLong': '任务名太长',
   'quickAdd.tooLongHint': '任务名太长（最多 {max} 字）',

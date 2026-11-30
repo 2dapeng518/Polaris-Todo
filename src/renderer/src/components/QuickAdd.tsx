@@ -1,23 +1,42 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, CornerDownLeft, Plus, X } from './Icon'
+import {
+  CalendarClock,
+  CalendarDays,
+  Check,
+  Flag,
+  FolderPlus,
+  Moon,
+  Sun,
+  Tag,
+  X
+} from './Icon'
 import {
   QUICK_ADD_TITLE_MAX,
   dismissKeys,
   formatParsedDue,
+  formatQuickAddDueToken,
   parseQuickAdd,
   pruneDismissed,
   type ParseChip
 } from '@shared/quickAddParse'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useLocale, useT } from '../stores/useLocaleStore'
+import { addDays, addMonths } from 'date-fns'
 import { isTodayOrOverdue, isUpcoming, todayAt, tomorrowAt } from '../lib/dates'
+import { useAnchoredPopover } from '../lib/useAnchoredPopover'
+import { quickDuePreset } from './detail/presets'
+import { DateTimePicker } from './DateTimePicker'
+import type { MessageKey } from '@shared/i18n'
 
 type QuickAddProps = {
   inputRef: RefObject<HTMLInputElement | null>
 }
 
 type Note = { text: string; kind: 'ok' | 'error' }
+
+/** 输入行下方工具条打开的字段弹层。 */
+type Panel = 'due' | 'priority' | 'tags' | 'move'
 
 // TaskView unmounts QuickAdd in the completed view. The draft must survive that.
 let draftCache: { raw: string; dismissed: ReadonlyMap<string, number> } = {
@@ -64,10 +83,19 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
   latestRef.current = { raw, dismissed }
   const restoreTextRef = useRef<string | null>(null)
 
+  // 输入行下的工具条：日期 / 优先级 / 标签 / 移动到各开自己的弹层。除标签外
+  // 一律写成解析器能回认的 token；标签没有文本语法，走待提交状态。
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [pendingTagIds, setPendingTagIds] = useState<string[]>([])
+  const [draftDue, setDraftDue] = useState<string | null>(null)
+  const [fallbackDue, setFallbackDue] = useState(() => quickDuePreset(t).value)
+  const panelAnchorRef = useRef<HTMLButtonElement | null>(null)
+
   const addTask = useTaskStore((state) => state.addTask)
   const view = useTaskStore((state) => state.view)
   const projectFilter = useTaskStore((state) => state.projectFilter)
   const projects = useTaskStore((state) => state.projects)
+  const tags = useTaskStore((state) => state.tags)
 
   const now = useMemo(readNow, [nowTick])
 
@@ -78,6 +106,33 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
 
   const parseRef = useRef(parse)
   parseRef.current = parse
+
+  // 四个字段弹层共用一套锚定 / 外点 / 滚动收起逻辑（与详情弹层、主题菜单同源）。
+  const closePanel = useCallback(() => setPanel(null), [])
+  const { place: panelPlace, popoverRef } = useAnchoredPopover({
+    active: panel !== null,
+    anchorRef: panelAnchorRef,
+    width: panel === 'due' ? 280 : 220,
+    minTop: 56,
+    estimatedHeight: panel === 'due' ? 500 : 240,
+    outsideIgnoreSelector: '[data-qa-panel-trigger]',
+    onDismiss: closePanel,
+    resetKey: panel
+  })
+
+  // 打开时把焦点落在弹层里：日期面板落在月历漫游格，其余落在第一个可用项。
+  useEffect(() => {
+    if (!panel) return
+    const timer = window.setTimeout(() => {
+      const root = popoverRef.current
+      const target =
+        panel === 'due'
+          ? root?.querySelector<HTMLElement>('.dp-day[tabindex="0"], .dp-today, input')
+          : root?.querySelector<HTMLElement>('button:not(:disabled)')
+      target?.focus()
+    }, 30)
+    return () => window.clearTimeout(timer)
+  }, [panel, popoverRef])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick((tick) => tick + 1), 60_000)
@@ -154,8 +209,152 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     setParseText('')
     setDismissed(new Map())
     setNote(null)
+    setPanel(null)
+    setPendingTagIds([])
     draftCache = { raw: '', dismissed: new Map() }
   }
+
+  const commitText = (next: string, caret: number): void => {
+    setRaw(next)
+    setParseText(next)
+    setDismissed((prev) => pruneDismissed(next, prev))
+    setNote(null)
+    setPanel(null)
+    requestAnimationFrame(() => {
+      const node = inputRef.current
+      if (!node) return
+      node.focus()
+      node.setSelectionRange(caret, caret)
+    })
+  }
+
+  // 所有字段都走文本 token：已有同类 chip 就原地替换它的 spans（片段一定落在
+  // 解析器认得的头/尾位置，换完仍然可解析）；否则追加到输入末尾，光标停在
+  // token 之前，用户接着打字不会把标记挤到句子中间。
+  const writeToken = (token: string, chipId: 'due' | 'priority' | 'project'): void => {
+    const element = inputRef.current
+    const current = element?.value ?? raw
+    // 点击按钮可能紧跟一次 IME 结束，闭包里的 parse 可能落后一帧：用当前文本重算。
+    const fresh = parseQuickAdd(current, { now: readNow(), projects, dismissed, locale })
+    const chip = fresh.chips.find((entry) => entry.id === chipId)
+    if (chip && chip.spans.length > 0) {
+      const start = Math.min(...chip.spans.map((span) => span.start))
+      const end = Math.max(...chip.spans.map((span) => span.end))
+      commitText(`${current.slice(0, start)}${token}${current.slice(end)}`, start)
+      return
+    }
+    const trimmed = current.trimEnd()
+    commitText(trimmed.length === 0 ? token : `${trimmed} ${token}`, trimmed.length)
+  }
+
+  const removeToken = (chipId: 'due' | 'priority' | 'project'): void => {
+    const element = inputRef.current
+    const current = element?.value ?? raw
+    const fresh = parseQuickAdd(current, { now: readNow(), projects, dismissed, locale })
+    const chip = fresh.chips.find((entry) => entry.id === chipId)
+    if (!chip || chip.spans.length === 0) return
+    const start = Math.min(...chip.spans.map((span) => span.start))
+    const end = Math.max(...chip.spans.map((span) => span.end))
+    const next = `${current.slice(0, start)}${current.slice(end)}`.trim()
+    commitText(next, Math.min(start, next.length))
+  }
+
+  const applyDue = (iso: string): void => {
+    const token = formatQuickAddDueToken(iso, locale)
+    if (!token) return
+    writeToken(token, 'due')
+  }
+
+  // 优先级与项目同样落成 token：!高 / !中 / !低 与 #项目名；「无」= 删掉该片段。
+  const applyPriority = (value: number): void => {
+    if (value === 0) {
+      // 没有优先级片段时也要收面板，不能点了「无」毫无反应。
+      setPanel(null)
+      removeToken('priority')
+      return
+    }
+    const word =
+      locale === 'en'
+        ? value === 3
+          ? 'high'
+          : value === 2
+            ? 'medium'
+            : 'low'
+        : value === 3
+          ? '高'
+          : value === 2
+            ? '中'
+            : '低'
+    writeToken(`!${word}`, 'priority')
+  }
+
+  const applyProject = (projectId: string | null): void => {
+    if (!projectId) {
+      removeToken('project')
+      return
+    }
+    const project = projects.find((entry) => entry.id === projectId)
+    // 解析器的项目 token 不接受空格（「#Side Project」只能匹配到「#Side」）。
+    if (!project || /\s/.test(project.name)) return
+    writeToken(`#${project.name}`, 'project')
+  }
+
+  const togglePanel = (kind: Panel, event: MouseEvent<HTMLButtonElement>): void => {
+    if (panel === kind) {
+      setPanel(null)
+      return
+    }
+    // 浮层按点击的那个图标锚定：hook 在打开时读一次矩形。
+    panelAnchorRef.current = event.currentTarget
+    if (kind === 'due') {
+      setDraftDue(parse.dueAt ?? null)
+      setFallbackDue(quickDuePreset(t).value)
+    }
+    setPanel(kind)
+  }
+
+  const toggleTag = (id: string): void => {
+    setPendingTagIds((prev) =>
+      prev.includes(id) ? prev.filter((tagId) => tagId !== id) : [...prev, id]
+    )
+  }
+
+  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const items = Array.from(
+      popoverRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []
+    )
+    if (items.length === 0) return
+    const index = items.indexOf(document.activeElement as HTMLElement)
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    items[(index + step + items.length) % items.length]?.focus()
+  }
+
+  // 选择器里的图标快捷行：今天 / 明天 / 下周 / 下月——保留草稿的时分，只移动
+  // 日期（下月按 date-fns 的月末钳制，1月31日 +1月 = 2月28/29日）。
+  // 点一下只回填草稿，仍然要点「确定」才写进输入框。
+  const quickPicks = useMemo(() => {
+    const base = new Date(draftDue ?? fallbackDue)
+    const date = new Date(now)
+    date.setHours(base.getHours(), base.getMinutes(), 0, 0)
+    return [
+      { value: date.toISOString(), icon: Sun, label: t('dates.today') },
+      { value: addDays(date, 1).toISOString(), icon: Moon, label: t('dates.tomorrow') },
+      { value: addDays(date, 7).toISOString(), icon: CalendarClock, label: t('quickAdd.nextWeek') },
+      { value: addMonths(date, 1).toISOString(), icon: CalendarDays, label: t('quickAdd.nextMonth') }
+    ].map((pick) => ({
+      ...pick,
+      title: formatParsedDue(pick.value, true, now, locale)
+    }))
+  }, [draftDue, fallbackDue, now, locale, t])
+
+  // 「清除」：删掉文本里已经解析出的日期片段（没有就只关面板），不动其它文字。
+  const clearDue = (): void => {
+    setPanel(null)
+    removeToken('due')
+  }
+
 
   const defaultDue = (): string | null =>
     view === 'today' ? todayAt(23, 59) : view === 'upcoming' ? tomorrowAt(9, 0) : null
@@ -170,6 +369,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     // Keep the dismissals the user made: a chip they cancelled must stay
     // cancelled in the task that gets written.
     const activeDismissed = dismissed
+    const activeTagIds = pendingTagIds
     const parsed = parseQuickAdd(submitted, { now: freshNow, projects, dismissed: activeDismissed, locale })
 
     if (parsed.emptyTitle || parsed.tooLong) {
@@ -190,10 +390,14 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     const projectId = parsed.projectId ?? projectFilter
 
     try {
-      await addTask(parsed.title, dueAt, projectId, parsed.priority, {
-        startAt: parsed.startAt,
-        endAt: parsed.endAt
-      })
+      await addTask(
+        parsed.title,
+        dueAt,
+        projectId,
+        parsed.priority,
+        { startAt: parsed.startAt, endAt: parsed.endAt },
+        activeTagIds
+      )
       inputRef.current?.focus()
 
       // View-default hours are invented too, so they are never shown.
@@ -225,6 +429,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
       setRaw(submitted)
       setParseText(submitted)
       setDismissed(activeDismissed)
+      setPendingTagIds(activeTagIds)
       setNote({ kind: 'error', text: t('quickAdd.addFailed') })
       announce(t('quickAdd.addFailed'))
     }
@@ -295,11 +500,18 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     // chip would close the inspector instead of clearing the draft.
     event.preventDefault()
     event.stopPropagation()
+    // 浮层先收：Esc 只关一层，焦点回到触发它的图标。
+    if (panel) {
+      setPanel(null)
+      requestAnimationFrame(() => panelAnchorRef.current?.focus())
+      return
+    }
     clearDraft()
     inputRef.current?.blur()
   }
 
   const blocked = parse.emptyTitle || parse.tooLong
+  const hasDueChip = parse.chips.some((chip) => chip.id === 'due')
   const showStrip = !note && (parse.chips.length + parse.notices.length > 0 || blocked)
   const lead = parse.chips.length > 0 ? t('quickAdd.parsed') : t('quickAdd.notParsed')
   const projectColor = (id: string | null): string =>
@@ -314,9 +526,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
   return (
     <div className="quick-add-shell" onKeyDown={onShellKeyDown}>
       <div className="quick-add">
-        <span className="quick-add-icon">
-          <Plus size={16} strokeWidth={2} aria-hidden="true" />
-        </span>
+        <div className="quick-add-row">
         <input
           ref={inputRef}
           value={raw}
@@ -358,21 +568,75 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           aria-invalid={blocked || undefined}
           aria-errormessage={blocked ? 'qa-error' : undefined}
         />
-        {blocked ? (
+        {blocked && (
           <span className="quick-add-hint">{parse.emptyTitle ? t('quickAdd.needTitle') : t('quickAdd.tooLong')}</span>
-        ) : parse.chips.length > 0 ? (
+        )}
+        {!blocked && parse.chips.length > 0 && (
           <button ref={toggleRef} type="button" className="qa-toggle" onClick={keepAsText}>
             {t('quickAdd.keepAsText')}
           </button>
-        ) : dismissed.size > 0 ? (
+        )}
+        {!blocked && parse.chips.length === 0 && dismissed.size > 0 && (
           <button ref={toggleRef} type="button" className="qa-toggle" onClick={restoreParse}>
             {t('quickAdd.restoreParse')}
           </button>
-        ) : (
-          <span className="quick-add-hint">
-            <CornerDownLeft size={12} aria-hidden="true" /> Enter
-          </span>
         )}
+        </div>
+        <div className="quick-add-toolbar">
+          <button
+            type="button"
+            className="qa-icon-btn"
+            data-qa-panel-trigger
+            aria-label={t('quickAdd.dateTime')}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'due'}
+            onClick={(event) => togglePanel('due', event)}
+          >
+            <CalendarDays size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="qa-icon-btn"
+            data-qa-panel-trigger
+            aria-label={t('detail.priority')}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'priority'}
+            onClick={(event) => togglePanel('priority', event)}
+          >
+            <Flag size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="qa-icon-btn"
+            data-qa-panel-trigger
+            aria-label={t('detail.tags')}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'tags'}
+            onClick={(event) => togglePanel('tags', event)}
+          >
+            <Tag size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="qa-icon-btn"
+            data-qa-panel-trigger
+            aria-label={t('quickAdd.moveTo')}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'move'}
+            onClick={(event) => togglePanel('move', event)}
+          >
+            <FolderPlus size={16} aria-hidden="true" />
+          </button>
+          <span className="quick-add-toolbar-spacer" aria-hidden="true" />
+          <button
+            type="button"
+            className="quick-add-submit"
+            disabled={blocked}
+            onClick={() => void submit()}
+          >
+            {t('common.add')}
+          </button>
+        </div>
       </div>
 
       <AnimatePresence initial={false}>
@@ -442,6 +706,161 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {panel === 'due' && (
+        <div
+          ref={popoverRef}
+          className="detail-popover qa-due-popover"
+          style={{ top: panelPlace.top, left: panelPlace.left }}
+          role="dialog"
+          aria-label={t('quickAdd.dateTime')}
+        >
+          <div className="detail-popover-title">{t('quickAdd.dateTime')}</div>
+          <div className="qa-due-quick" role="group" aria-label={t('quickAdd.duePresets')}>
+            {quickPicks.map((pick) => {
+              const PickIcon = pick.icon
+              return (
+                <button
+                  key={pick.label}
+                  type="button"
+                  className="qa-quick-pick"
+                  title={pick.title}
+                  aria-label={pick.title}
+                  aria-pressed={draftDue === pick.value}
+                  onClick={() => setDraftDue(pick.value)}
+                >
+                  <PickIcon size={16} aria-hidden="true" />
+                  <span className="qa-quick-label">{pick.label}</span>
+                </button>
+              )
+            })}
+          </div>
+          <DateTimePicker
+            value={draftDue}
+            fallback={fallbackDue}
+            label={t('quickAdd.dateTime')}
+            onChange={(iso) => setDraftDue(iso)}
+            onDone={() => applyDue(draftDue ?? fallbackDue)}
+          />
+          <div className="detail-popover-actions">
+            <button
+              type="button"
+              className="detail-popover-action"
+              onClick={() => applyDue(draftDue ?? fallbackDue)}
+            >
+              {t('common.confirm')}
+            </button>
+            <button
+              type="button"
+              className="detail-popover-action"
+              disabled={!hasDueChip}
+              onClick={clearDue}
+            >
+              {t('quickAdd.clearDue')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === 'priority' && (
+        <div
+          ref={popoverRef}
+          className="detail-popover qa-field-menu"
+          style={{ top: panelPlace.top, left: panelPlace.left }}
+          role="dialog"
+          aria-label={t('detail.priority')}
+          onKeyDown={onPanelKeyDown}
+        >
+          <div className="qa-menu-label">{t('detail.priority')}</div>
+          <div className="qa-flag-row" role="group" aria-label={t('detail.priority')}>
+            {[3, 2, 1, 0].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={parse.priority === value}
+                aria-label={t(`detail.priority.${value}` as MessageKey)}
+                className="qa-flag"
+                data-priority={value}
+                onClick={() => applyPriority(value)}
+              >
+                <Flag size={16} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {panel === 'tags' && (
+        <div
+          ref={popoverRef}
+          className="detail-popover qa-field-menu"
+          style={{ top: panelPlace.top, left: panelPlace.left }}
+          role="dialog"
+          aria-label={t('detail.tags')}
+          onKeyDown={onPanelKeyDown}
+        >
+          <div className="qa-menu-label">{t('detail.tags')}</div>
+          {tags.length === 0 && <div className="qa-menu-empty">{t('quickAdd.noTags')}</div>}
+          {tags.map((tag) => {
+            const checked = pendingTagIds.includes(tag.id)
+            return (
+              <button
+                key={tag.id}
+                type="button"
+                aria-pressed={checked}
+                className="qa-menu-row"
+                onClick={() => toggleTag(tag.id)}
+              >
+                <Tag size={14} aria-hidden="true" />
+                <span className="qa-menu-text">{tag.name}</span>
+                {checked && <Check size={14} className="qa-menu-check" aria-hidden="true" />}
+              </button>
+            )
+          })}
+          <div className="detail-popover-actions">
+            <button type="button" className="detail-popover-action" onClick={closePanel}>
+              {t('common.done')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === 'move' && (
+        <div
+          ref={popoverRef}
+          className="detail-popover qa-field-menu"
+          style={{ top: panelPlace.top, left: panelPlace.left }}
+          role="dialog"
+          aria-label={t('quickAdd.moveTo')}
+          onKeyDown={onPanelKeyDown}
+        >
+          <div className="qa-menu-label">{t('quickAdd.moveTo')}</div>
+          <button
+            type="button"
+            className="qa-menu-row"
+            disabled={parse.projectId === null}
+            onClick={() => applyProject(null)}
+          >
+            <span className="qa-menu-text">{t('detail.noProject')}</span>
+          </button>
+          {projects.map((project) => {
+            const spaced = /\s/.test(project.name)
+            return (
+              <button
+                key={project.id}
+                type="button"
+                className="qa-menu-row"
+                disabled={spaced}
+                title={spaced ? t('quickAdd.projectSpaceHint') : project.name}
+                onClick={() => applyProject(project.id)}
+              >
+                <span className="meta-dot" style={{ background: project.color }} aria-hidden="true" />
+                <span className="qa-menu-text">{project.name}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <p id="qa-hint" className="sr-only">
         {t('quickAdd.hint')}

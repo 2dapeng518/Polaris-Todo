@@ -525,8 +525,26 @@ export async function runSmokeTest(): Promise<void> {
       await sleep(320);
       const parseNoRegression =
         chipCount() === 0 && !(document.querySelector('.quick-add-parse') && document.querySelector('.quick-add-note'));
+      // 折叠态 = 只剩 composer 本体：shell 高度必须等于输入区高度 + 上下边框。
+      // 不写死像素值——composer 已是「输入行 + 工具条」两层，且 1.5x 缩放下
+      // 边框是分数像素，写死常量会在别的机器上假失败。
+      const collapsedShell = document.querySelector('.quick-add-shell');
+      const collapsedRowEl = document.querySelector('.quick-add');
+      const collapsedStyle = getComputedStyle(collapsedShell);
+      const collapsedBorders =
+        parseFloat(collapsedStyle.borderTopWidth) + parseFloat(collapsedStyle.borderBottomWidth);
       const parseCollapsedHeight =
-        Math.abs(document.querySelector('.quick-add-shell').getBoundingClientRect().height - 56) < 0.6;
+        Math.abs(
+          collapsedShell.getBoundingClientRect().height -
+            (collapsedRowEl.getBoundingClientRect().height + collapsedBorders)
+        ) < 0.6;
+      const parseCollapsedMetrics = {
+        shell: collapsedShell.getBoundingClientRect().height,
+        composer: collapsedRowEl.getBoundingClientRect().height,
+        borders: collapsedBorders,
+        strip: document.querySelector('.quick-add-parse')?.getBoundingClientRect().height ?? null,
+        note: document.querySelector('.quick-add-note')?.getBoundingClientRect().height ?? null
+      };
       enter(quickEl);
       await waitFor(() => [...document.querySelectorAll('.task-title')].some((el) => el.textContent === plainTitle));
       const taskF = (await window.polaris.tasks.list()).find((t) => t.title === plainTitle);
@@ -1001,7 +1019,7 @@ export async function runSmokeTest(): Promise<void> {
             const offset = parseFloat(cs.outlineOffset) || 0;
             if (fill && fill.a > 0.85 && sameColor(ring, fill)) bad.push(el.className + ' [fill]');
             if (offset > 0 && parseFloat(cs.borderTopWidth) > 0 && border && border.a > 0.5 && sameColor(ring, border)) {
-              bad.push(el.className + ' [border]');
+              bad.push(el.className + ' [border] ' + JSON.stringify({ ring: cs.outlineColor, border: cs.borderTopColor, offset }));
             }
           }
           if (prev && prev.focus) prev.focus();
@@ -1057,6 +1075,7 @@ export async function runSmokeTest(): Promise<void> {
         parseProjectMapped,
         parseNoRegression,
         parseCollapsedHeight,
+        parseCollapsedMetrics,
         parseViewDefault,
         parseEmptyTitleBlocked,
         parseEmptyTitleAnnounced,
@@ -4178,9 +4197,16 @@ export async function runSmokeTest(): Promise<void> {
           await settledFrames(mainWindow.webContents)
           const metrics = await mainWindow.webContents.executeJavaScript(`(() => {
             const shell = document.querySelector('.quick-add-shell');
-            return { height: shell ? shell.getBoundingClientRect().height : -1, dpr: window.devicePixelRatio };
+            const composer = document.querySelector('.quick-add');
+            const cs = shell ? getComputedStyle(shell) : null;
+            const borders = cs ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
+            return {
+              height: shell ? shell.getBoundingClientRect().height : -1,
+              expected: composer ? composer.getBoundingClientRect().height + borders : -1,
+              dpr: window.devicePixelRatio
+            };
           })()`)
-          const ok = Math.abs(metrics.height - 56) <= 1 && Math.abs(metrics.dpr - scale) < 0.01
+          const ok = Math.abs(metrics.height - metrics.expected) <= 1 && Math.abs(metrics.dpr - scale) < 0.01
           if (!ok) {
             allOk = false
             console.error('SCALING_FRAME_FAIL', JSON.stringify({ scale, height: metrics.height, dpr: metrics.dpr }))
@@ -6170,6 +6196,7 @@ export async function runSmokeTest(): Promise<void> {
       mcpTokenRegenerate: mcpTokenRegenerate === true,
       recurrenceClampTable: recurrenceOk === true,
       parseGrammarTable: parseAssertions.grammar === true,
+      parseTokenRoundTrip: parseAssertions.token === true,
       parseGrammarEnTable: parseAssertions.english === true,
       parseInvariants: parseAssertions.invariants === true,
       parseFormatNull: parseAssertions.format === true,
@@ -6373,6 +6400,7 @@ export async function runSmokeTest(): Promise<void> {
           icsExportWorks,
           sampleLoadWorks,
           parseGrammarTable: parseAssertions.grammar,
+          parseTokenRoundTrip: parseAssertions.token,
           parseInvariants: parseAssertions.invariants,
           parseFormatNull: parseAssertions.format,
           parseGrammarEnTableJson: parseAssertions.english,
