@@ -1,6 +1,15 @@
-import { ipcMain } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import { z } from 'zod'
 import { isValidRecurrenceRule } from '../shared/recurrence'
+import {
+  addAttachmentData,
+  addAttachmentPaths,
+  listAttachments,
+  openAttachment,
+  pickAttachments,
+  removeAttachment,
+  removeTaskAttachmentDirs
+} from './attachments'
 import {
   createProject,
   createSubtask,
@@ -103,6 +112,26 @@ const createTagSchema = z.object({
   name: z.string().min(1).max(40)
 })
 
+const attachmentTaskSchema = z.object({
+  taskId: z.string().min(1)
+})
+
+const attachmentPathsSchema = z.object({
+  taskId: z.string().min(1),
+  paths: z.array(z.string().min(1)).max(500)
+})
+
+const attachmentDataSchema = z.object({
+  taskId: z.string().min(1),
+  fileName: z.string().min(1).max(400),
+  mimeType: z.string().max(200),
+  // 反序列化后的字节在 Node 侧可能是 ArrayBuffer，也可能是视图；两者都收。
+  data: z.custom<ArrayBuffer>(
+    (value) => value instanceof ArrayBuffer || ArrayBuffer.isView(value),
+    '附件内容无效'
+  )
+})
+
 // Split out so the smoke test can drop this one channel to exercise the
 // renderer's failed-submit path, then put it back.
 export function registerTaskCreate(): void {
@@ -138,19 +167,20 @@ export function registerIpc(): void {
   })
 
   // Expired rows are purged before listing so the trash the user sees never
-  // contains a task past its retention window.
+  // contains a task past its retention window. Hard-deleted tasks' attachment
+  // directories follow the rows out — db only cascades the metadata.
   ipcMain.handle('tasks:list-deleted', () => {
-    purgeExpiredDeleted(new Date().toISOString())
+    removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
     return listDeletedTasks()
   })
 
   ipcMain.handle('tasks:delete-forever', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
-    deleteTaskForever(id)
+    removeTaskAttachmentDirs(deleteTaskForever(id))
   })
 
   ipcMain.handle('tasks:empty-trash', () => {
-    emptyTrash()
+    removeTaskAttachmentDirs(emptyTrash())
   })
 
   ipcMain.handle('subtasks:list', (_event, input) => {
@@ -196,5 +226,37 @@ export function registerIpc(): void {
   ipcMain.handle('tags:remove', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
     deleteTag(id)
+  })
+
+  ipcMain.handle('attachments:list', (_event, input) => {
+    const { taskId } = attachmentTaskSchema.parse(input)
+    return listAttachments(taskId)
+  })
+
+  // 原生多选对话框的父窗口从调用方取：设置/提醒窗口没有附件区，只有主窗
+  // 可能发起；取不到就退回无父窗口对话框。
+  ipcMain.handle('attachments:pick', (event, input) => {
+    const { taskId } = attachmentTaskSchema.parse(input)
+    const owner = BrowserWindow.fromWebContents(event.sender)
+    return pickAttachments(taskId, owner && !owner.isDestroyed() ? owner : null)
+  })
+
+  ipcMain.handle('attachments:add-paths', (_event, input) => {
+    const { taskId, paths } = attachmentPathsSchema.parse(input)
+    return addAttachmentPaths(taskId, paths)
+  })
+
+  ipcMain.handle('attachments:add-data', (_event, input) => {
+    return addAttachmentData(attachmentDataSchema.parse(input))
+  })
+
+  ipcMain.handle('attachments:remove', (_event, input) => {
+    const { id } = taskIdSchema.parse(input)
+    removeAttachment(id)
+  })
+
+  ipcMain.handle('attachments:open', (_event, input) => {
+    const { id } = taskIdSchema.parse(input)
+    return openAttachment(id)
   })
 }

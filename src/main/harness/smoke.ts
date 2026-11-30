@@ -5,6 +5,7 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, type NativeImage } from 'electron'
 import { join } from 'node:path'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, unlink, utimes } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import {
   createProject,
@@ -32,6 +33,7 @@ import {
   writeDbSyncStamp
 } from '../db'
 import { registerIpc, registerTaskCreate } from '../ipc'
+import { getAttachmentsDirectory, removeTaskAttachmentDirs } from '../attachments'
 import { request as httpRequest } from 'node:http'
 import { getMcpState, MCP_ENDPOINT, MCP_PORT, setMcpEnabled } from '../mcp'
 import {
@@ -104,7 +106,13 @@ function resetTaskIpc(): void {
     'projects:delete',
     'tags:list',
     'tags:create',
-    'tags:remove'
+    'tags:remove',
+    'attachments:list',
+    'attachments:pick',
+    'attachments:add-paths',
+    'attachments:add-data',
+    'attachments:remove',
+    'attachments:open'
   ]) {
     ipcMain.removeHandler(channel)
   }
@@ -189,7 +197,11 @@ export async function runSmokeTest(): Promise<void> {
       await waitFor(() => document.querySelector('.detail-title'));
       await sleep(150);
       const detailOpened = document.querySelector('.detail-title')?.value === title;
-      const notes = document.querySelector('.detail-notes');
+      // 空备注必须是单行的紧凑高度（一行约 37px）。宽屏详情列有 0→360px 的
+      // grid 过渡，自动增高若只在挂载时测量，会按窄宽折行把空框锁成 123px。
+      const detailNotesEl = document.querySelector('.detail-notes');
+      const detailNotesCompact = detailNotesEl?.value === '' && detailNotesEl.clientHeight <= 48;
+      const notes = detailNotesEl;
       notes.focus();
       const noteSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
       noteSetter.call(notes, '冒烟备注');
@@ -1086,6 +1098,7 @@ export async function runSmokeTest(): Promise<void> {
         initial,
         afterAdd,
         detailOpened,
+        detailNotesCompact,
         detailEditSaved,
         detailClosed,
         done,
@@ -2679,7 +2692,7 @@ export async function runSmokeTest(): Promise<void> {
       ipcMain.removeHandler('tasks:list-deleted')
       ipcMain.handle('tasks:list-deleted', () => {
         focusGateTrashCalls += 1
-        purgeExpiredDeleted(new Date().toISOString())
+        removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
         return listDeletedTasks()
       })
       try {
@@ -5928,6 +5941,135 @@ export async function runSmokeTest(): Promise<void> {
       console.error('UPDATE_CHECK_ERROR', error)
     }
 
+    // ---------- 附件（0.33.0） ----------
+    // 真实链路：建任务 → 详情写入 1x1 PNG + txt → 缩略图经 polaris-attachment://
+    // 协议真的解码出像素 → 灯箱开合 → 逐条删除 → 硬删任务后磁盘目录被清掉。
+    let attachmentWorks = false
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const wc = mainWindow.webContents
+      const attachmentUi = (await wc.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        const todayNav = [...document.querySelectorAll('.nav-item')].find((el) => {
+          const text = (el.textContent || '').trim();
+          return text.startsWith('今天') || text.startsWith('Today');
+        });
+        todayNav?.click();
+        await sleep(400);
+        const created = await window.polaris.tasks.create({
+          title: '附件冒烟任务',
+          // 「今天」视图只收今天/逾期；无日期任务不在此列。
+          dueAt: new Date(new Date().setHours(23, 59, 0, 0)).toISOString()
+        });
+        window.dispatchEvent(new Event('focus'));
+        const row = await waitFor(() => {
+          const found = findRow('附件冒烟任务');
+          return found && typeof found.querySelector === 'function' ? found : false;
+        });
+        const open = row ? row.querySelector('.task-open') : null;
+        if (!open) return { created: false, rowKind: typeof row };
+        open.click();
+        const detailReady = await waitFor(
+          () => document.querySelector('.detail-title')?.value === '附件冒烟任务'
+        );
+        if (!detailReady) return { created: true, detail: false };
+        const section = await waitFor(() => document.querySelector('.detail-attachments'));
+        if (!section) return { created: true, detail: true, section: false };
+
+        // 走真实拖放入口（File 无磁盘路径 → preload 的 pathForFile 返回空 →
+        // 组件自动退化到字节通道），不直调 IPC：附件区是本地 state，直调 IPC
+        // 绕过了组件自己的 applyResult，列表不会刷新。
+        const dropHost = document.querySelector('.detail-body');
+        if (!dropHost) return { created: true, detail: true, section: true, dropHost: false };
+        const dropFiles = (files) => {
+          const dt = new DataTransfer();
+          for (const file of files) dt.items.add(file);
+          dropHost.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          dropHost.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          dropHost.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        };
+        const png = Uint8Array.from(
+          atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+          (char) => char.charCodeAt(0)
+        );
+        dropFiles([new File([png], 'shot.png', { type: 'image/png' })]);
+        const thumb = await waitFor(() => document.querySelector('.attachment-thumb img'));
+        // executeJavaScript 的返回值在个别 Electron 版本会被折叠成布尔；
+        // 这里按能力探测，避免把「元素存在」误当成可调用对象。
+        const thumbUsable = Boolean(thumb) && typeof thumb === 'object' && 'complete' in thumb;
+        const thumbLoaded = thumbUsable
+          ? await waitFor(() => thumb.complete && thumb.naturalWidth > 0, 4000)
+          : false;
+        document.querySelector('.attachment-thumb-open')?.click();
+        const lightbox = await waitFor(() => document.querySelector('.attachment-lightbox'));
+        const lightboxImg = document.querySelector('.attachment-lightbox img');
+        const lightboxLoaded = lightboxImg
+          ? await waitFor(() => lightboxImg.complete && lightboxImg.naturalWidth > 0, 4000)
+          : false;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        const lightboxClosed = await waitFor(() => !document.querySelector('.attachment-lightbox'));
+
+        dropFiles([new File(['polaris attachment'], 'notes.txt', { type: 'text/plain' })]);
+        const fileRow = await waitFor(() => document.querySelector('.attachment-file .attachment-file-name'));
+        const fileLabel = fileRow?.textContent ?? '';
+        const sizeLabel = document.querySelector('.attachment-file-size')?.textContent ?? '';
+
+        document.querySelector('.attachment-thumb .attachment-remove')?.click();
+        const imageGone = await waitFor(() => !document.querySelector('.attachment-thumb'));
+        document.querySelector('.attachment-file .attachment-remove')?.click();
+        const allGone = await waitFor(() => !document.querySelector('.attachment-file'));
+        const countGone = !document.querySelector('[data-attachment-count]');
+
+        document.querySelector('.detail-close')?.click();
+        await sleep(300);
+        await window.polaris.tasks.remove(created.id);
+        await window.polaris.tasks.deleteForever(created.id);
+        window.dispatchEvent(new Event('focus'));
+        return {
+          created: true,
+          detail: true,
+          section: true,
+          imageAdded: Boolean(thumb),
+          thumbLoaded: thumbLoaded === true,
+          lightboxOpened: Boolean(lightbox),
+          lightboxLoaded: lightboxLoaded === true,
+          lightboxClosed: lightboxClosed === true,
+          textAdded: Boolean(fileRow),
+          fileLabel: fileLabel.includes('notes.txt'),
+          sizeLabel: sizeLabel.length > 0,
+          imageGone: imageGone === true,
+          allGone: allGone === true,
+          countGone,
+          taskId: created.id
+        };
+      })()`)) as Record<string, unknown> | null
+      const taskId = attachmentUi?.['taskId']
+      let dirGone = false
+      if (typeof taskId === 'string' && taskId.length > 0) {
+        // deleteForever 是同步 IPC，回到主进程时目录清理已经跑完。
+        dirGone = !existsSync(join(getAttachmentsDirectory(), taskId))
+      }
+      const ui = attachmentUi ?? {}
+      attachmentWorks =
+        ui['created'] === true &&
+        ui['detail'] === true &&
+        ui['section'] === true &&
+        ui['imageAdded'] === true &&
+        ui['thumbLoaded'] === true &&
+        ui['lightboxOpened'] === true &&
+        ui['lightboxLoaded'] === true &&
+        ui['lightboxClosed'] === true &&
+        ui['textAdded'] === true &&
+        ui['fileLabel'] === true &&
+        ui['sizeLabel'] === true &&
+        ui['imageGone'] === true &&
+        ui['allGone'] === true &&
+        ui['countGone'] === true &&
+        dirGone
+      if (!attachmentWorks) {
+        console.error('ATTACHMENT_FAIL', JSON.stringify({ ...attachmentUi, dirGone }))
+      }
+    }
+
     // 逐条具名，而不是串成一条 && 链：失败时必须能一眼看出是哪条断言。
     // 只筛 result 里 value === false 是不够的 —— afterAdd / afterDelete /
     // commandCount 是数值比较，版本号是字符串比较，它们失败时 JSON 里
@@ -5940,6 +6082,7 @@ export async function runSmokeTest(): Promise<void> {
       viewTitle: result.viewTitle === '今天',
       afterAdd: result.afterAdd === result.initial + 1,
       detailOpened: result.detailOpened === true,
+      detailNotesCompact: result.detailNotesCompact === true,
       detailEditSaved: result.detailEditSaved === true,
       detailClosed: result.detailClosed === true,
       done: result.done === true,
@@ -6106,7 +6249,9 @@ export async function runSmokeTest(): Promise<void> {
       updateNotesRendered: updateNotesRendered === true,
       updateInstallGuard: updateInstallGuard === true,
       // 四象限偏好套件：编辑弹窗/级联/分组/快速添加/恢复默认的门控断言。
-      matrixPrefsWorks: matrixPrefsWorks === true
+      matrixPrefsWorks: matrixPrefsWorks === true,
+      // 附件：预览协议真实解码 + 灯箱 + 删除 + 硬删清目录。
+      attachmentWorks: attachmentWorks === true
     }
     const failed = Object.keys(checks).filter((name) => !checks[name])
     const ok = failed.length === 0
@@ -6222,6 +6367,7 @@ export async function runSmokeTest(): Promise<void> {
           tagBackupWorks,
           matrixWorks,
           matrixPrefsWorks,
+          attachmentWorks,
           calendarWorks,
           calendarSuiteWorks,
           icsExportWorks,

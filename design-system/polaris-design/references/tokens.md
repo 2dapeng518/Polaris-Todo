@@ -286,8 +286,8 @@ Rules:
 
 | Attribute | Value |
 |-----------|-------|
-| Description | Lucide outline icons with a 1.75px stroke override, rounded caps, geometric-clean. The task checkbox check uses 2.2px. |
-| Stroke weight | Regular, 1.75px |
+| Description | Lucide outline icons with a 1.75px stroke override, rounded caps, geometric-clean. Checks and the primary complete action use 2.2px; small trailing affordances use 1.5px. |
+| Stroke weight | 1.75px regular; 2.2px strong (`--icon-stroke-strong`); 1.5px light (`--icon-stroke-light`) |
 | Corner treatment | Soft |
 | Fill style | Outline |
 | Form language | Geometric |
@@ -296,7 +296,7 @@ Rules:
 ### Kit
 
 - **Kit:** Lucide (`lucide-react`)
-- **Weight:** 1.75px override; check 2.2px
+- **Weight:** 1.75px override; 2.2px for checks and the primary complete action; 1.5px for small trailing affordances (row chevrons, add `+`, close, inline remove)
 - **Match:** High. Polaris already uses Lucide; the override is the brand's adjustment.
 - **Rule:** One kit only. No mixing with Phosphor, Heroicons, or emoji.
 
@@ -304,14 +304,15 @@ Rules:
 
 | Context | Size |
 |---------|------|
-| Inline metadata | 10px |
+| Inline metadata and chip glyphs | 10px |
+| Trailing affordances (chevron, add `+`) | 12px |
 | Buttons and rows | 14px |
-| Navigation | 16px |
+| Navigation, object and close icons | 16px |
 | Large empty-state icon | 20px |
 
 ### Color rule
 
-Icons inherit `--text2` by default. Active navigation icons and reminder bells use `--accent`. Never color an icon differently from the text it describes unless the color carries a semantic state.
+Icons inherit `--text2` by default. Active navigation icons and reminder bells use `--accent`. Never color an icon differently from the text it describes unless the color carries a semantic state. Trailing affordances are the exception in form, not color: they may sit at 55–80% opacity because they describe no text of their own.
 
 ### Do not
 

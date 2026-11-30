@@ -3,6 +3,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
   type RefObject
 } from 'react'
@@ -10,6 +12,7 @@ import {
   Bell,
   CalendarDays,
   Check,
+  Paperclip,
   Repeat2,
   RotateCcw,
   Trash2,
@@ -18,14 +21,16 @@ import {
 import type { Task } from '@shared/types'
 import { nextOccurrence, recurrenceLabel } from '@shared/recurrence'
 import { useTaskStore } from '../stores/useTaskStore'
-import { formatCompletedAt, formatDue } from '../lib/dates'
+import { formatCompletedAt, formatDue, isOverdue } from '../lib/dates'
 import { useAnchoredPopover } from '../lib/useAnchoredPopover'
+import { useAutoGrow } from '../lib/useAutoGrow'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { useTaskDraft } from '../lib/useTaskDraft'
 import { useLocale, useT } from '../stores/useLocaleStore'
 import type { MessageKey } from '@shared/i18n'
 import { SubtaskList } from './SubtaskList'
+import { AttachmentSection, type AttachmentSectionHandle } from './detail/AttachmentSection'
 import { DuePopover, DUE_ESTIMATED_HEIGHT } from './detail/DuePopover'
 import { TimePopover, TIME_ESTIMATED_HEIGHT } from './detail/TimePopover'
 import { ReminderPopover, REMINDER_ESTIMATED_HEIGHT } from './detail/ReminderPopover'
@@ -117,6 +122,11 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const flushedRef = useRef(false)
   const flushRef = useRef<() => Promise<boolean>>(async () => true)
+  // 附件：添加入口（按钮/拖放/粘贴）都在附件区，拖放与粘贴由本组件统一监听
+  // 详情面板，拖到标题、备注或空白处都能加。
+  const attachmentRef = useRef<AttachmentSectionHandle | null>(null)
+  const [dropActive, setDropActive] = useState(false)
+  const dragDepth = useRef(0)
 
   const project = task.projectId
     ? projects.find((candidate) => candidate.id === task.projectId)
@@ -174,19 +184,10 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
     }
   }, [])
 
-  useEffect(() => {
-    const element = titleRef.current
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, 62)}px`
-  }, [title, titleRef])
-
-  useEffect(() => {
-    const element = notesRef.current
-    if (!element) return
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, window.innerHeight * 0.4)}px`
-  }, [notes])
+  // 标题上限约两行（62px），备注上限 40vh。宽度变化（宽屏第三列 0→360px 的
+  // grid 过渡）由 hook 重新测量，避免窄宽折行量出假高度并锁死。
+  useAutoGrow(titleRef, title, 62)
+  useAutoGrow(notesRef, notes, () => window.innerHeight * 0.4)
 
   const close = useCallback(async () => {
     const ok = await flushAll()
@@ -272,6 +273,9 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || paletteOpen) return
+      // 灯箱自己处理 Esc；它的监听在 document 捕获阶段，但如果事件是先派发到
+      // window（自动化/合成事件），这里再兜一层，绝不让关预览顺手关掉详情。
+      if (document.querySelector('.attachment-lightbox')) return
       event.preventDefault()
       if (popoverKind) {
         closePopover(true)
@@ -312,13 +316,66 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
     })
   }
 
-  const quickDue = quickDuePreset(t)
-  const summary = [
-    task.dueAt ? formatDue(task.dueAt, locale) : t('detail.noDue'),
-    task.priority ? priorityLabel(task.priority, t) : null
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const hasFileDrag = (event: ReactDragEvent<HTMLDivElement>): boolean =>
+    event.dataTransfer.types.includes('Files')
+
+  const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFileDrag(event)) return
+    event.preventDefault()
+    dragDepth.current += 1
+    setDropActive(true)
+  }
+
+  const handleDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFileDrag(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFileDrag(event)) return
+    // 拖出面板（relatedTarget 在面板外或为空）直接收提示；否则子元素间的
+    // enter/leave 成对计数，避免 overlay 因计数漂移残留。
+    const next = event.relatedTarget as Node | null
+    if (!next || !event.currentTarget.contains(next)) {
+      dragDepth.current = 0
+      setDropActive(false)
+      return
+    }
+    dragDepth.current = Math.max(0, dragDepth.current - 1)
+    if (dragDepth.current === 0) setDropActive(false)
+  }
+
+  const handleDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFileDrag(event)) return
+    event.preventDefault()
+    dragDepth.current = 0
+    setDropActive(false)
+    const files = Array.from(event.dataTransfer.files)
+    if (files.length > 0) attachmentRef.current?.addFiles(files)
+  }
+
+  // 截图粘贴：files 优先；部分平台只把图片放进 items（kind=file）。
+  const handlePaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    const files = Array.from(event.clipboardData.files)
+    if (files.length === 0) {
+      for (const item of Array.from(event.clipboardData.items)) {
+        if (item.kind !== 'file') continue
+        const file = item.getAsFile()
+        if (file) files.push(file)
+      }
+    }
+    if (files.length === 0) return
+    event.preventDefault()
+    attachmentRef.current?.addFiles(files)
+  }
+
+  // 快捷截止会跳过与当前截止相同的槽位：没有更晚的槽位时返回 null，按钮隐藏。
+  const quickDue = quickDuePreset(t, task.dueAt)
+  // 摘要只说状态，不再复述日期（日期在下方「截止」行，面板一屏内始终可见）：
+  // 逾期报逾期（warning），优先级给色点，重复给图标；三样都没有就不占这一行。
+  const overdue = Boolean(task.dueAt) && !task.completed && isOverdue(task.dueAt)
+  const showSummary = overdue || task.priority > 0 || Boolean(task.recurrenceRule)
 
   return (
     <>
@@ -359,7 +416,14 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
         </div>
       </div>
 
-      <div className="detail-body">
+      <div
+        className="detail-body"
+        onPaste={handlePaste}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
         <h2 className="sr-only" id="task-detail-heading">
           {title.trim() || task.title || t('detail.taskDetails')}
         </h2>
@@ -385,7 +449,25 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
           }}
         />
 
-        <div className="detail-summary">{summary}</div>
+        {showSummary && (
+          <div className="detail-summary">
+            {overdue && <span className="detail-summary-due is-overdue">{t('dates.overdue')}</span>}
+            {task.priority > 0 && (
+              <span className="detail-summary-priority" data-priority={task.priority}>
+                <span className="detail-summary-dot" aria-hidden="true" />
+                {priorityLabel(task.priority, t)}
+              </span>
+            )}
+            {task.recurrenceRule && (
+              <span
+                className="detail-summary-repeat"
+                title={recurrenceLabel(task.recurrenceRule, locale)}
+              >
+                <Repeat2 size={10} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="detail-actions">
           <button
@@ -394,39 +476,41 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
             aria-pressed={task.completed}
           >
             {task.completed ? (
-              <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
+              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
             ) : (
-              <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+              <Check size={14} strokeWidth={2.4} aria-hidden="true" />
             )}
             {task.completed ? t('detail.completedUndo') : t('detail.complete')}
           </button>
+          {quickDue && (
+            <button
+              className="detail-action detail-action-ghost"
+              onClick={() => {
+                // 快捷截止与日期弹层同一语义：已有截止和提醒时，提醒按相同偏移
+                // 一起平移；只改 dueAt 会让提醒漂到新截止之后（或之前）。
+                const nextDue = quickDue.value
+                if (!task.dueAt || !task.remindAt) {
+                  void persist({ dueAt: nextDue })
+                  return
+                }
+                const offset =
+                  new Date(task.remindAt).getTime() - new Date(task.dueAt).getTime()
+                if (!Number.isFinite(offset)) {
+                  void persist({ dueAt: nextDue })
+                  return
+                }
+                void persist({
+                  dueAt: nextDue,
+                  remindAt: new Date(new Date(nextDue).getTime() + offset).toISOString()
+                })
+              }}
+            >
+              <CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" />
+              {quickDue.label}
+            </button>
+          )}
           <button
-            className="detail-action"
-            onClick={() => {
-              // 快捷截止与日期弹层同一语义：已有截止和提醒时，提醒按相同偏移
-              // 一起平移；只改 dueAt 会让提醒漂到新截止之后（或之前）。
-              const nextDue = quickDue.value
-              if (!task.dueAt || !task.remindAt) {
-                void persist({ dueAt: nextDue })
-                return
-              }
-              const offset =
-                new Date(task.remindAt).getTime() - new Date(task.dueAt).getTime()
-              if (!Number.isFinite(offset)) {
-                void persist({ dueAt: nextDue })
-                return
-              }
-              void persist({
-                dueAt: nextDue,
-                remindAt: new Date(new Date(nextDue).getTime() + offset).toISOString()
-              })
-            }}
-          >
-            <CalendarDays size={13} strokeWidth={1.8} aria-hidden="true" />
-            {quickDue.label}
-          </button>
-          <button
-            className="detail-action"
+            className={`detail-action detail-action-ghost ${task.remindAt ? 'is-active' : ''}`}
             aria-haspopup={task.remindAt ? 'dialog' : undefined}
             aria-expanded={task.remindAt ? popoverKind === 'reminder' : undefined}
             onClick={(event) => {
@@ -437,14 +521,14 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
               void persist({ remindAt: defaultReminderAt(task) })
             }}
           >
-            <Bell size={13} strokeWidth={1.8} aria-hidden="true" />
+            <Bell size={14} strokeWidth={1.8} aria-hidden="true" />
             {task.remindAt ? t('detail.reminded') : t('detail.reminder')}
           </button>
         </div>
 
         {task.completed && (
           <div className="detail-completed-at">
-            <Check size={12} strokeWidth={2} aria-hidden="true" />
+            <Check size={11} strokeWidth={2} aria-hidden="true" />
             {task.completedAt
               ? t('detail.completedAt', { time: formatCompletedAt(task.completedAt, locale) })
               : t('detail.completedAtUnknown')}
@@ -468,60 +552,57 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
           />
         </div>
 
+        <AttachmentSection taskId={task.id} handleRef={attachmentRef} />
+
         <SubtaskList taskId={task.id} total={task.subtaskTotal} done={task.subtaskDone} />
 
-        <TagEditor task={task} persist={persist} />
-
-        <div className="detail-schedule">
-          <ScheduleRow
-            label={t('detail.due')}
-            value={task.dueAt ? formatDue(task.dueAt, locale) : t('detail.addDue')}
-            relative={task.dueAt ? relativeTime(task.dueAt, locale) : undefined}
-            muted={!task.dueAt}
-            expanded={popoverKind === 'due'}
-            onOpen={(event) => openPopover('due', event)}
-          />
-          <ScheduleRow
-            label={t('detail.time')}
-            value={task.startAt || task.endAt ? timeSummary(task, t) : t('detail.addTime')}
-            muted={!task.startAt && !task.endAt}
-            expanded={popoverKind === 'time'}
-            onOpen={(event) => openPopover('time', event)}
-          />
-          <ScheduleRow
-            label={t('detail.reminder')}
-            value={task.remindAt ? reminderSummary(task, t, locale) : t('detail.addReminder')}
-            relative={task.remindAt ? relativeTime(task.remindAt, locale) : undefined}
-            muted={!task.remindAt}
-            expanded={popoverKind === 'reminder'}
-            onOpen={(event) => openPopover('reminder', event)}
-          />
-          <ScheduleRow
-            label={t('detail.repeat')}
-            value={task.recurrenceRule ? recurrenceLabel(task.recurrenceRule, locale) : t('detail.noRepeat')}
-            relative={
-              task.recurrenceRule && nextRecurrence
-                ? t('detail.nextOccurrence', { date: formatDue(nextRecurrence.toISOString(), locale) })
-                : undefined
-            }
-            muted={!task.recurrenceRule}
-            expanded={popoverKind === 'repeat'}
-            onOpen={(event) => openPopover('repeat', event)}
-          />
-        </div>
-
-        {task.completed && completedNext && (
-          <div className="detail-next" role="status">
-            <Repeat2 size={12} strokeWidth={1.8} aria-hidden="true" />
-            {t('detail.recurrenceCreated', { date: completedNext })}
-          </div>
-        )}
-
+        {/* 内容层（备注/附件/清单）到此为止；下面是归档层：标签、日程、项目、
+            优先级共用同一条 58px 标签列，一行一个字段，整块一屏可读。 */}
         <div className="detail-divider" />
 
-        <div className="detail-organize">
-          <div>
-            <div className="detail-group-label">{t('detail.project')}</div>
+        <div className="detail-meta">
+          <TagEditor task={task} persist={persist} />
+
+          <div className="detail-schedule">
+            <ScheduleRow
+              label={t('detail.due')}
+              value={task.dueAt ? formatDue(task.dueAt, locale) : t('detail.addDue')}
+              relative={task.dueAt ? relativeTime(task.dueAt, locale) : undefined}
+              muted={!task.dueAt}
+              expanded={popoverKind === 'due'}
+              onOpen={(event) => openPopover('due', event)}
+            />
+            <ScheduleRow
+              label={t('detail.time')}
+              value={task.startAt || task.endAt ? timeSummary(task, t) : t('detail.addTime')}
+              muted={!task.startAt && !task.endAt}
+              expanded={popoverKind === 'time'}
+              onOpen={(event) => openPopover('time', event)}
+            />
+            <ScheduleRow
+              label={t('detail.reminder')}
+              value={task.remindAt ? reminderSummary(task, t, locale) : t('detail.addReminder')}
+              relative={task.remindAt ? relativeTime(task.remindAt, locale) : undefined}
+              muted={!task.remindAt}
+              expanded={popoverKind === 'reminder'}
+              onOpen={(event) => openPopover('reminder', event)}
+            />
+            <ScheduleRow
+              label={t('detail.repeat')}
+              value={task.recurrenceRule ? recurrenceLabel(task.recurrenceRule, locale) : t('detail.noRepeat')}
+              relative={
+                task.recurrenceRule && nextRecurrence
+                  ? t('detail.nextOccurrence', { date: formatDue(nextRecurrence.toISOString(), locale) })
+                  : undefined
+              }
+              muted={!task.recurrenceRule}
+              expanded={popoverKind === 'repeat'}
+              onOpen={(event) => openPopover('repeat', event)}
+            />
+          </div>
+
+          <div className="detail-field">
+            <span className="detail-field-label">{t('detail.project')}</span>
             <div className="detail-chips" role="group" aria-label={t('detail.project')}>
               <button
                 className={`detail-chip ${task.projectId ? '' : 'active'}`}
@@ -548,8 +629,8 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
             </div>
           </div>
 
-          <div>
-            <div className="detail-group-label">{t('detail.priority')}</div>
+          <div className="detail-field">
+            <span className="detail-field-label">{t('detail.priority')}</span>
             <div className="detail-priority" role="group" aria-label={t('detail.priority')}>
               {PRIORITIES.map((priority) => (
                 <button
@@ -567,17 +648,31 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
             </div>
           </div>
         </div>
+
+        {task.completed && completedNext && (
+          <div className="detail-next" role="status">
+            <Repeat2 size={12} strokeWidth={1.8} aria-hidden="true" />
+            {t('detail.recurrenceCreated', { date: completedNext })}
+          </div>
+        )}
       </div>
 
       <div className="detail-footer">
         <button className="detail-delete" onClick={() => void handleDelete()}>
-          <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
+          <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
           {t('detail.delete')}
         </button>
         <span className="detail-esc">
           <kbd>Esc</kbd> {t('detail.collapse')}
         </span>
       </div>
+
+      {dropActive && (
+        <div className="detail-drop-overlay" aria-hidden="true">
+          <Paperclip size={20} strokeWidth={1.7} />
+          <span>{t('detail.attachmentDropHint')}</span>
+        </div>
+      )}
 
       {popoverKind && (
         <div

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, screen, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
 import { join } from 'node:path'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
@@ -23,6 +23,12 @@ import {
 import { csvExportFromBackup } from '../shared/csvExport'
 import { icsExportFromBackup } from '../shared/icsExport'
 import { registerIpc } from './ipc'
+import {
+  initAttachments,
+  registerAttachmentProtocol,
+  removeTaskAttachmentDirs
+} from './attachments'
+import { ATTACHMENT_SCHEME } from '../shared/attachments'
 import { disposeMcp, getMcpState, getMcpToken, initMcp, regenerateMcpToken, setMcpEnabled } from './mcp'
 import {
   applyDataDirectory,
@@ -74,6 +80,16 @@ import { TRAY_ICON_DATA_URL } from './tray-icon'
 // harness/ 目录的 console 是冒烟输出协议（POLARIS_SMOKE_*）的一部分，不在此列。
 log.initialize()
 log.transports.file.maxSize = 1024 * 1024
+
+// 附件自定义协议必须在 app ready 之前登记：standard + secure 让 <img> 把它
+// 当普通来源，stream 让协议处理器可以返回字节响应。处理器本身在 ready 后
+// 由 registerAttachmentProtocol 挂上（attachments.ts）。
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: ATTACHMENT_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+  }
+])
 
 // 仅类型导出：harness 的 HarnessContext 要引用同一份 schema 类型（safeParse
 // 检查 v1/v2 缺省字段）。类型在编译期擦除，不产生任何运行时反向依赖。
@@ -627,8 +643,12 @@ app.whenReady().then(() => {
   const externalDbChange = detectExternalDbChange(dataDirectory)
   // 损坏库会被改名隔离并重建空库；quarantinedPath 非空时启动后告知用户。
   const { quarantinedPath } = initDatabase(dataDirectory)
+  // 附件存储根跟着数据目录走：initDatabase 之后任何附件 IPC 之前就位。
+  initAttachments(dataDirectory)
+  registerAttachmentProtocol()
   // Missed retention windows are caught up on launch, same as missed reminders.
-  purgeExpiredDeleted(new Date().toISOString())
+  // Attachment directories follow the purged rows out of the trash.
+  removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
   initAppTheme()
   initAppLocale()
   registerIpc()

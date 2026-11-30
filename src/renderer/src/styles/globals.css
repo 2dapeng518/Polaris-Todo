@@ -389,6 +389,7 @@
 html {
   --icon-stroke: 1.75;
   --icon-stroke-strong: 2.2;
+  --icon-stroke-light: 1.5;
 }
 
 .lucide {
@@ -396,8 +397,22 @@ html {
 }
 
 .task-check .lucide,
-.reminder-primary .lucide {
+.reminder-primary .lucide,
+.detail-action-primary .lucide,
+.checklist-check .lucide {
   stroke-width: var(--icon-stroke-strong);
+}
+
+/* 详情面板的附带图标细一档：行尾箭头、行尾加号、删除与关闭这类 12–16px 的
+   功能图标，和正文图标同粗细会显得笔画过重、抢正文。 */
+.detail-row-chevron,
+.detail-close .lucide,
+.checklist-add-submit .lucide,
+.checklist-remove .lucide,
+.detail-tag-add-submit .lucide,
+.attachment-remove .lucide,
+.attachment-error-close .lucide {
+  stroke-width: var(--icon-stroke-light);
 }
 
 /* 勾选描边：对勾画出来而不是弹出来，完成动作的确认感更强。
@@ -514,7 +529,8 @@ textarea {
 .detail-title:focus-visible,
 .detail-notes:focus-visible,
 .checklist-title:focus-visible,
-.checklist-add:focus-visible {
+.checklist-add:focus-visible,
+.detail-tags .detail-tag-input:focus-visible {
   outline: 0;
   background: rgba(var(--accent-rgb), 0.035);
   box-shadow:
@@ -522,7 +538,6 @@ textarea {
     0 0 0 3px rgba(var(--accent-rgb), 0.07);
 }
 
-.detail-tags .detail-tag-input:focus-visible,
 .project-form input:focus-visible,
 .dp-clock:focus-within {
   outline: 0;
@@ -1983,6 +1998,7 @@ textarea {
 }
 
 .detail-pane {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -2105,7 +2121,14 @@ textarea {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 16px 20px 20px;
+  padding: 12px 20px;
+}
+
+/* 正文是唯一的滚动容器：子项按自然高度排布，绝不压缩。默认 flex-shrink:1
+   会在内容超长时把标题 textarea 从 62px 压回 min-height（30px），两行标题
+   被裁；溢出只该由 .detail-body 自己滚。 */
+.detail-body > * {
+  flex: none;
 }
 
 .detail-title {
@@ -2136,23 +2159,67 @@ textarea {
   color: var(--text-tertiary);
 }
 
+/* -0.02em 是给 Manrope 的拉丁标题调的；中文 24px/600 再收字距会粘笔，
+   按文档语言归零（LocaleSync 把 locale 写到 html[lang]）。 */
+.detail-title:lang(zh) {
+  letter-spacing: 0;
+}
+
 .detail-title:focus-visible {
   border-radius: 6px;
 }
 
 .detail-summary {
-  margin: 6px 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
   color: var(--text-tertiary);
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+/* 摘要只回答「要不要现在处理」：逾期用 attention 色（与列表行 .meta-overdue
+   同一信号），优先级只给色点，重复只给图标——完整日期在下方字段行里。 */
+.detail-summary-due.is-overdue {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.detail-summary-priority,
+.detail-summary-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.detail-summary-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.detail-summary-priority[data-priority='1'] .detail-summary-dot {
+  background: var(--priority-low);
+}
+
+.detail-summary-priority[data-priority='2'] .detail-summary-dot {
+  background: var(--priority-mid);
+}
+
+.detail-summary-priority[data-priority='3'] .detail-summary-dot {
+  background: var(--priority-high);
+}
+
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .detail-action {
@@ -2165,7 +2232,7 @@ textarea {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: default;
   transition:
@@ -2206,6 +2273,25 @@ textarea {
   filter: none;
 }
 
+/* 次要动作降为 ghost：完成是唯一实心主行动。「今天 18:00」只是快捷设置，
+   「已提醒」是状态而不是按钮——状态用 accent 点表示，不再做成第三个胶囊。 */
+.detail-action-ghost {
+  height: 30px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.detail-action-ghost:hover {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.detail-action-ghost.is-active {
+  color: var(--accent);
+}
+
 .detail-completed-at {
   display: flex;
   align-items: center;
@@ -2223,7 +2309,7 @@ textarea {
 }
 
 .detail-notes-wrap {
-  margin: 0 -10px 4px;
+  margin: 0 -10px;
 }
 
 .detail-notes {
@@ -2249,6 +2335,345 @@ textarea {
   color: var(--text-tertiary);
 }
 
+/* ---------- attachments ---------- */
+/* 附件区在备注与检查清单之间：图片走 78px 缩略图网格，其余走文件行。
+   拖放时整个详情面板盖一层 dashed accent 提示（pointer-events: none，
+   drop 事件仍落在下面的 detail-body 上）。 */
+
+.detail-attachments {
+  margin-top: 8px;
+}
+
+.detail-attachments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-attachments-head .detail-group-label {
+  margin-bottom: 0;
+}
+
+.detail-attachments-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attachment-count {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-attachment-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+  transition:
+    color 0.16s,
+    border-color 0.16s,
+    background 0.16s;
+}
+
+.detail-attachment-add:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.detail-attachment-add:disabled {
+  opacity: 0.45;
+}
+
+/* 附件空态与备注/清单同一语言：一行淡提示，不再套虚线框——虚线框留给
+   真正拖拽经过时的 overlay（drop 目标），常驻只会变成第二个重色块。 */
+.attachment-empty {
+  margin: 6px 0 0;
+  padding: 6px 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.attachment-thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+.attachment-thumb-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+/* 环画在图片内侧：缩略图容器 overflow: hidden，外侧环会被裁掉。 */
+.attachment-thumb-open:focus-visible {
+  outline-offset: -3px;
+}
+
+.attachment-thumb-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.attachment-thumb-open:hover img {
+  transform: scale(1.04);
+}
+
+.attachment-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(4, 6, 10, 0.62);
+  color: #ffffff;
+  opacity: 0;
+  cursor: default;
+  transition:
+    opacity 0.14s,
+    background 0.14s;
+}
+
+.attachment-thumb:hover .attachment-remove,
+.attachment-thumb:focus-within .attachment-remove,
+.attachment-file:hover .attachment-remove,
+.attachment-file:focus-within .attachment-remove {
+  opacity: 1;
+}
+
+.attachment-remove:hover {
+  background: rgba(4, 6, 10, 0.84);
+}
+
+.attachment-remove:focus-visible {
+  opacity: 1;
+}
+
+.attachment-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  transition:
+    border-color 0.16s,
+    background 0.16s;
+}
+
+.attachment-file:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+}
+
+.attachment-file-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 36px 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+}
+
+.attachment-file-open .lucide {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.attachment-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-file-size {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.attachment-remove-file {
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.attachment-remove-file:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.attachment-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(var(--danger-rgb), 0.3);
+  border-radius: 7px;
+  background: rgba(var(--danger-rgb), 0.08);
+  color: var(--danger);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.attachment-error-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+
+.attachment-error-close:hover {
+  background: rgba(var(--danger-rgb), 0.14);
+}
+
+.detail-drop-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.07);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.attachment-lightbox {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: rgba(4, 6, 10, 0.82);
+  animation: detail-in 160ms var(--ease-out);
+}
+
+.attachment-lightbox-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(92vw, 1200px);
+  max-height: 88vh;
+  margin: 0;
+}
+
+.attachment-lightbox-figure img {
+  max-width: 100%;
+  max-height: calc(88vh - 44px);
+  border-radius: 10px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  object-fit: contain;
+}
+
+.attachment-lightbox-figure figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+}
+
+.attachment-lightbox-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-lightbox-size {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.attachment-lightbox-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  cursor: default;
+  transition: background 0.14s;
+}
+
+.attachment-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
 /* 聚焦视觉走文件顶部「柔和聚焦」组规则。 */
 
 /* ---------- checklist ---------- */
@@ -2256,7 +2681,7 @@ textarea {
    排序固定为添加顺序（sort_order 由 DB 递增，MVP 不做重排）。 */
 
 .detail-checklist {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .detail-checklist-head {
@@ -2389,13 +2814,13 @@ textarea {
 
 .checklist-add {
   width: 100%;
-  height: 30px;
+  height: 26px;
   padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   transition:
     box-shadow 0.16s var(--ease-out),
     background 0.16s;
@@ -2416,20 +2841,21 @@ textarea {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--accent);
+  color: var(--text-tertiary);
   cursor: default;
   transition:
     background 0.16s,
+    color 0.16s,
     opacity 0.16s;
 }
 
 .checklist-add-submit:hover:not(:disabled) {
-  background: rgba(var(--accent-rgb), 0.1);
+  background: var(--hover);
+  color: var(--accent);
 }
 
 .checklist-add-submit:disabled {
-  color: var(--text-tertiary);
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .checklist-add-submit:focus-visible {
@@ -2437,20 +2863,50 @@ textarea {
   outline-offset: 2px;
 }
 
+/* 归档层：标签、日程、项目、优先级共用一条 58px 标签列，行高 32，
+   整块一屏读完——固定字段不该逼用户上下滚动。 */
+.detail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-field {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+/* 标签行可能有两三行内容：标签对齐首行 chips，而不是整块的垂直中心。 */
+.detail-field-tags {
+  align-items: start;
+}
+
+.detail-field-tags .detail-field-label {
+  margin-top: 6px;
+}
+
 .detail-schedule {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 2px;
+  gap: 4px;
+  margin-top: 0;
 }
 
 .detail-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 12px;
+  /* 标签列 58px 而不是 64px：等宽数字比 Inter 宽，配「已逾期 · 11月12日 18:00」
+     + 相对时间 + 箭头时，64px 会把主值挤到省略号（差 0.1px 也会省略）。 */
+  grid-template-columns: 58px minmax(0, 1fr) 12px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  height: 36px;
+  height: 32px;
   margin: 0 -8px;
   padding: 0 8px;
   border: 0;
@@ -2471,7 +2927,8 @@ textarea {
   outline-offset: -2px;
 }
 
-.detail-row-label {
+.detail-row-label,
+.detail-field-label {
   color: var(--text-tertiary);
   font-size: 11px;
   font-weight: 600;
@@ -2484,7 +2941,12 @@ textarea {
   gap: 6px;
   min-width: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
+  /* 时间读数与列表行 .meta-time 同一套字：Geist Mono + tabular；
+     中文会自动回退 Noto Sans SC，不受等宽字形影响。12px 而非 13px：
+     等宽数字比 Inter 宽，13px 会把「已逾期 · 11月12日 18:00」挤出省略号。 */
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .detail-row-value.muted {
@@ -2492,6 +2954,9 @@ textarea {
 }
 
 .detail-row-main {
+  /* 吃掉值列的剩余宽度：贴内容收缩会让盒宽正好等于文字宽，浮点舍入后
+     差零点几像素就会被 text-overflow 截成省略号。 */
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2508,7 +2973,7 @@ textarea {
 .detail-row-chevron {
   justify-self: end;
   color: var(--text-tertiary);
-  opacity: 0.7;
+  opacity: 0.62;
 }
 
 .detail-next {
@@ -2525,14 +2990,8 @@ textarea {
 
 .detail-divider {
   height: 1px;
-  margin: 14px 0 10px;
+  margin: 10px 0 8px;
   background: var(--line);
-}
-
-.detail-organize {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .detail-group-label {
@@ -2629,7 +3088,8 @@ textarea {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: default;
   transition:
     color 0.16s,
@@ -4909,12 +5369,14 @@ button.calendar-daynum:hover {
   }
 }
 
-/* 标签编辑区：已贴 chip + 新建输入框 + 建议 chip。与项目 chips 同一套
-   28px/8px 圆角语言，输入框压到 30px 以免详情列过高。 */
+/* 标签编辑区：已贴 chip + 新建输入行 + 建议 chip。输入行与检查清单的
+   「添加子任务…」同一语言——无框、行尾 +：标签是可选元数据，不该成为
+   详情面板里唯一满宽描边的控件。 */
 .detail-tags {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .detail-tag-chip {
@@ -4927,23 +5389,54 @@ button.calendar-daynum:hover {
   color: var(--accent);
 }
 
+.detail-tag-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 6px;
+}
+
 .detail-tags .detail-tag-input {
   width: 100%;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-1);
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text);
   font-size: 12px;
   transition:
-    border-color 0.16s,
     background 0.16s,
     box-shadow 0.16s var(--ease-out);
 }
 
 .detail-tags .detail-tag-input::placeholder {
   color: var(--text-tertiary);
+}
+
+.detail-tag-add-submit {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  transition:
+    color 0.16s,
+    background 0.16s;
+}
+
+.detail-tag-add-submit:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.detail-tag-add-submit:disabled {
+  opacity: 0.35;
 }
 
 /* 聚焦视觉走文件顶部「柔和聚焦」组规则。 */
@@ -4967,51 +5460,82 @@ button.calendar-daynum:hover {
   color: var(--text);
 }
 
+/* 优先级做成单一分段控件：四个格子共用一条外框，未选中时不再是一排白块；
+   选中用 6px 色点 + 轻底表示，不整块染色，也不再和删除共用 danger 实色。 */
 .detail-priority {
   display: flex;
-  gap: 6px;
-}
-
-.detail-priority button {
-  flex: 1;
-  height: 30px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-1);
+}
+
+.detail-priority button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   cursor: default;
   transition:
     color 0.16s,
-    border-color 0.16s,
     background 0.16s;
 }
 
+.detail-priority button + button {
+  border-left: 1px solid var(--line);
+}
+
+/* 圆角落在首尾格上：容器不设 overflow: hidden，焦点环才不会被裁掉。 */
+.detail-priority button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.detail-priority button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
 .detail-priority button:hover {
-  border-color: var(--line-strong);
+  background: var(--hover);
   color: var(--text);
 }
 
 .detail-priority button.active {
-  border-color: var(--line-strong);
   background: var(--surface-2);
   color: var(--text);
 }
 
+.detail-priority button.active::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* 「无」没有色义，不给点。 */
+.detail-priority button.active[data-priority="0"]::before {
+  display: none;
+}
+
 .detail-priority button.active[data-priority="1"] {
-  border-color: var(--priority-low);
   background: rgba(var(--priority-low-rgb), 0.07);
   color: var(--priority-low);
 }
 
 .detail-priority button.active[data-priority="2"] {
-  border-color: var(--priority-mid);
   background: rgba(var(--priority-mid-rgb), 0.07);
   color: var(--priority-mid);
 }
 
 .detail-priority button.active[data-priority="3"] {
-  border-color: var(--priority-high);
   background: rgba(var(--danger-rgb), 0.08);
   color: var(--priority-high);
 }

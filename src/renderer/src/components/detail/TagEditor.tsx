@@ -51,65 +51,79 @@ export function TagEditor({ task, persist }: TagEditorProps) {
   )
 
   return (
-    <div className="detail-tags">
-      <div className="detail-group-label">{t('detail.tags')}</div>
-      {task.tags.length > 0 && (
-        <div className="detail-chips" role="group" aria-label={t('detail.tagsAdded')}>
-          {task.tags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="detail-chip detail-tag-chip"
-              data-detail-tag={tag.name}
-              aria-label={t('detail.removeTag', { name: tag.name })}
-              onClick={() => applyTagIds((ids) => ids.filter((id) => id !== tag.id))}
-            >
-              <Tag size={11} strokeWidth={1.8} aria-hidden="true" />
-              {tag.name}
-              <X size={10} strokeWidth={2} aria-hidden="true" />
-            </button>
-          ))}
+    <div className="detail-field detail-field-tags">
+      <span className="detail-field-label">{t('detail.tags')}</span>
+      <div className="detail-tags">
+        {task.tags.length > 0 && (
+          <div className="detail-chips" role="group" aria-label={t('detail.tagsAdded')}>
+            {task.tags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                className="detail-chip detail-tag-chip"
+                data-detail-tag={tag.name}
+                aria-label={t('detail.removeTag', { name: tag.name })}
+                onClick={() => applyTagIds((ids) => ids.filter((id) => id !== tag.id))}
+              >
+                <Tag size={10} strokeWidth={1.8} aria-hidden="true" />
+                {tag.name}
+                <X size={10} strokeWidth={2} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="detail-tag-add-row">
+          <input
+            className="detail-tag-input"
+            value={tagDraft}
+            maxLength={40}
+            placeholder={t('detail.tagPlaceholder')}
+            aria-label={t('detail.tagLabel')}
+            onChange={(event) => setTagDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void commitTagDraft()
+              } else if (event.key === 'Escape' && tagDraft) {
+                // 只有草稿非空时才拦 Esc；空草稿的 Esc 仍是「保存并收起」。
+                event.stopPropagation()
+                setTagDraft('')
+              }
+            }}
+          />
+          {/* 行尾 + 与检查清单的添加行同一语言：回车之外也给一个可点的提交。 */}
+          <button
+            type="button"
+            className="detail-tag-add-submit"
+            aria-label={t('detail.tagAdd')}
+            disabled={!tagDraft.trim()}
+            onClick={() => void commitTagDraft()}
+          >
+            <Plus size={12} strokeWidth={1.8} aria-hidden="true" />
+          </button>
         </div>
-      )}
-      <input
-        className="detail-tag-input"
-        value={tagDraft}
-        maxLength={40}
-        placeholder={t('detail.tagPlaceholder')}
-        aria-label={t('detail.tagLabel')}
-        onChange={(event) => setTagDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            void commitTagDraft()
-          } else if (event.key === 'Escape' && tagDraft) {
-            // 只有草稿非空时才拦 Esc；空草稿的 Esc 仍是「保存并收起」。
-            event.stopPropagation()
-            setTagDraft('')
-          }
-        }}
-      />
-      {tagSuggestions.length > 0 && (
-        <div
-          className="detail-chips detail-tag-suggestions"
-          role="group"
-          aria-label={t('detail.tagSuggestions')}
-        >
-          {tagSuggestions.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              className="detail-chip"
-              aria-label={t('detail.addTagNamed', { name: tag.name })}
-              onClick={() => applyTagIds((ids) => [...ids, tag.id])}
-            >
-              <Plus size={10} strokeWidth={2} aria-hidden="true" />
-              {tag.name}
-            </button>
-          ))}
-        </div>
-      )}
+        {tagSuggestions.length > 0 && (
+          <div
+            className="detail-chips detail-tag-suggestions"
+            role="group"
+            aria-label={t('detail.tagSuggestions')}
+          >
+            {tagSuggestions.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                className="detail-chip"
+                aria-label={t('detail.addTagNamed', { name: tag.name })}
+                onClick={() => applyTagIds((ids) => [...ids, tag.id])}
+              >
+                <Plus size={10} strokeWidth={2} aria-hidden="true" />
+                {tag.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

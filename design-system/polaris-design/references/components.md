@@ -85,13 +85,13 @@ Main header: display 34px / 1.15 / 600. Eyebrow 11px uppercase. No decorative ba
 |-----------|--------|--------|------------|------|
 | Project chip | 28px | 8px | `--surface1` | `--text2` |
 | Project chip active | 28px | 8px | `--accent-subtle` | `--accent` |
-| Priority segment | 30px | 8px | `--surface1` | `--text2` |
-| Priority low active | 30px | 8px | indigo tint | `--priority-low` |
-| Priority mid active | 30px | 8px | amber tint | `--priority-mid` |
-| Priority high active | 30px | 8px | rose tint | `--priority-high` |
+| Priority segment | 28px | 8px (frame) | one shared frame, 1px separators | `--text2` |
+| Priority low active | 28px | 8px (frame) | indigo tint | `--priority-low` |
+| Priority mid active | 28px | 8px (frame) | amber tint | `--priority-mid` |
+| Priority high active | 28px | 8px (frame) | rose tint | `--priority-high` |
 | Status pill | 18px | 999px | status tint | status foreground |
 
-Chips are not pills. Only status badges use the 999px pill.
+Chips are not pills. Only status badges use the 999px pill. Priority is one segmented control, not four floating chips: selected cell gets a 6px dot plus a tint, no per-cell border.
 
 ## 6. OVERLAYS
 
@@ -107,19 +107,24 @@ Below 1180px it becomes a `min(400px, viewport - 32px)` modal sheet with a scrim
 | Border | 1px left `--border-visible` |
 | Radius | 0 |
 | Header | 48px; project name + close |
-| Body | scrolls; 16px 20px 20px |
+| Body | 12px 20px; content layer (notes / attachments / checklist) then one divider, then the metadata table; scrolls only when real content outgrows the window |
 | Footer | 40px, fixed; ghost delete + Esc hint |
 | Title | Manrope 24px / 1.2 / 600, max 2 lines |
-| Summary | 11px `--text3`, one line |
-| Actions | 32px; one solid accent, others ghost |
+| Summary | status only, one flex line at 11px `--text3`: overdue uses `--warning`; the due date itself lives in the metadata row; priority adds a 6px dot, recurrence an icon; the line is omitted entirely when there is nothing to say |
+| Actions | 32px solid accent for complete; secondary date/reminder are 30px ghost with 12px / 600 labels; the quick-due slot hides itself when the task already sits in that slot; a set reminder is accent text and icon, not a third button |
 | Notes | 13px; empty one line, max 40vh |
-| Schedule rows | 36px; label 64px / 11px, value 13px |
+| Metadata rows | tags / due / time / reminder / repeat / project / priority share one 58px label column, 32px rows, 4px apart — the fixed field set fits one screen at 1280×840 |
+| Schedule rows | 32px; label 58px / 11px, value 12px Geist Mono tabular |
+| Tag input | ghost row inside the tags cell (26px, no border, 12px text), trailing 24px `+` — same language as the checklist add row |
+| Attachment thumbs | 64px square, 1px border, 8px radius |
 | Popover | 280px, Level 2 shadow, `role="dialog"`; due 368 / reminder 402 / confirm-clear 408, cap 420, no scrolling |
-| Chips | 28px; priority segments 30px |
+| Chips | project 28px / 12px 500; priority is a 28px segmented control at the same weight |
 | Delete | Ghost footer, danger on hover/focus, 6s undo |
 | Focus | Wide: no trap; narrow: trap and restore |
 
-The six repeated fields stay readable: project and priority are inline one-click controls; deadline, reminder, and recurrence use human-readable rows with anchored popovers. The footer never scrolls with the body.
+Type ladder: title 24 / 600 · notes 13 / 400 · commands 12 / 600 · selectable values 12 / 500 · data 12 mono · labels 11 / 600 tracked · meta 11 / 400. Icons follow the same ladder (see `tokens.md`): 14px at 1.75 for leading/actions, 12px at 1.5 for trailing affordances, 10px glyphs inside chips, 2.2 only for checks and the primary complete action.
+
+The six repeated fields stay readable: project and priority are inline one-click controls; deadline, reminder, and recurrence use human-readable rows with anchored popovers. The metadata rows keep one label column so the whole archive layer is scanned in a single pass; the footer never scrolls with the body.
 
 ### Command palette
 

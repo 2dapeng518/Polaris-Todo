@@ -1,4 +1,5 @@
-// 纯函数快速校验层：quick-add 解析 / 回收站保留期 / 重复规则 / CSV 导出真值表。
+// 纯函数快速校验层：quick-add 解析 / 回收站保留期 / 重复规则 / CSV 导出 /
+// 附件限制与文件名清洗真值表。
 // 与 verify-datetime 同一套路 —— Node type-stripping 直接 import shared 纯函数、
 // 注入固定时钟，不启动 Electron，秒级反馈；CI（.github/workflows/ci.yml）已挂。
 // 用法：node scripts/verify-pure.mjs
@@ -29,6 +30,15 @@ const { CSV_EXPORT_HEADERS, buildCsvExport, csvExportFromBackup, csvField, forma
 const { buildIcsExport, icsDate, icsEscape, icsExportFromBackup, icsFold, icsInstant } = await import('../src/shared/icsExport.ts')
 const { isAutoBackupFileName } = await import('../src/shared/backupNames.ts')
 const { MCP_CLIENT_TEMPLATES, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
+const {
+  ATTACHMENT_MAX_BYTES,
+  attachmentExtension,
+  formatFileSize,
+  guessMimeType,
+  isAttachmentOverLimit,
+  isPreviewableImage,
+  sanitizeAttachmentName
+} = await import('../src/shared/attachments.ts')
 
 let fail = 0
 const assert = (cond, msg) => { if (!cond) { fail++; console.log('  FAIL ' + msg) } else console.log('  PASS ' + msg) }
@@ -920,6 +930,51 @@ console.log('\n=== MCP 客户端配置真值表 ===')
     '无前缀旧 token 掩码不补 sk-'
   )
 }
+
+console.log('\n=== 附件纯函数真值表（文件名清洗 / mime / 体积 / 上限） ===')
+// [raw, expected]：反斜杠与正斜杠都当路径分隔符；Windows 非法字符与控制字符剔除；
+// 清成空串落保底名；超长裁到 200。
+for (const [raw, expected] of [
+  ['../../etc/passwd', 'passwd'],
+  ['C:\\Users\\me\\报告.pdf', '报告.pdf'],
+  ['截图 2026-11-30 10.30.00.png', '截图 2026-11-30 10.30.00.png'],
+  ['a<b>c:d"e|f?g*h.txt', 'abcdefgh.txt'],
+  ['   ', 'file'],
+  ['..', 'file'],
+  ['x'.repeat(260) + '.png', 'x'.repeat(200)]
+]) {
+  assert(sanitizeAttachmentName(raw) === expected, `清洗 ${JSON.stringify(raw.slice(0, 24))} → ${JSON.stringify(expected.slice(0, 24))}`)
+}
+// 扩展名只认 1–12 位字母数字，大小写归一。
+assert(attachmentExtension('报告.PDF') === '.pdf', '.PDF 归一为 .pdf')
+assert(attachmentExtension('noext') === '', '无扩展名返回空串')
+assert(attachmentExtension('a.verylongextension') === '', '超过 12 位的扩展名忽略')
+assert(attachmentExtension('a.tar.gz') === '.gz', '多段扩展名只取最后一段')
+// mime 兜底推断：图片/文本按扩展名，未知 octet-stream。
+assert(guessMimeType('photo.JPG') === 'image/jpeg', 'JPG → image/jpeg')
+assert(guessMimeType('note.txt') === 'text/plain', 'txt → text/plain')
+assert(guessMimeType('blob.unknown') === 'application/octet-stream', '未知扩展名 → octet-stream')
+// 可预览图片白名单：SVG 故意排除（协议不返回可执行的 svg 文档）。
+assert(isPreviewableImage('image/png'), 'PNG 可预览')
+assert(isPreviewableImage('IMAGE/GIF'), 'GIF 大小写不敏感')
+assert(!isPreviewableImage('image/svg+xml'), 'SVG 不进缩略图/灯箱')
+assert(!isPreviewableImage('application/pdf'), 'PDF 不是图片')
+// 体积格式化：整数档不带小数，个位档保留一位；上限 20MB 的展示文案与常量一致。
+for (const [bytes, expected] of [
+  [0, '0 B'],
+  [512, '512 B'],
+  [1024, '1.0 KB'],
+  [1536, '1.5 KB'],
+  [1024 * 1024, '1.0 MB'],
+  [10 * 1024 * 1024, '10 MB'],
+  [ATTACHMENT_MAX_BYTES, '20 MB']
+]) {
+  assert(formatFileSize(bytes) === expected, `${bytes} → ${expected}`)
+}
+// 上限边界：恰好 20MB 允许，多 1 字节拒绝；NaN 也算超额（防坏数据）。
+assert(!isAttachmentOverLimit(ATTACHMENT_MAX_BYTES), '恰好 20MB 允许')
+assert(isAttachmentOverLimit(ATTACHMENT_MAX_BYTES + 1), '20MB + 1 字节拒绝')
+assert(isAttachmentOverLimit(Number.NaN), 'NaN 体积按超额处理')
 
 console.log('\n' + (fail === 0 ? '纯函数真值表全部成立 ✓' : fail + ' 项失败 ✗'))
 process.exit(fail === 0 ? 0 : 1)

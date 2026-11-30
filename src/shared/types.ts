@@ -42,6 +42,47 @@ export type Task = {
   tags: Tag[]
 }
 
+/** 任务附件：文件落在数据目录的 attachments/<taskId>/ 下，库里只存元数据。
+ *  附件不随 CSV/ICS 导出，也不进 JSON 备份（二进制体积与备份保留策略冲突）。 */
+export type Attachment = {
+  id: string
+  taskId: string
+  /** 用户原始文件名（已清洗路径与非法字符），展示与另存用。 */
+  fileName: string
+  mimeType: string
+  size: number
+  createdAt: string
+  /** 自定义协议地址（polaris-attachment://<id>），图片直接作 <img src>。 */
+  url: string
+}
+
+/** 添加附件被拒的原因；文案映射在渲染层，主进程只回原因码。 */
+export type AttachmentRejectReason =
+  | 'too-large'
+  | 'limit'
+  | 'empty'
+  | 'read-failed'
+  | 'write-failed'
+
+export type AttachmentRejection = {
+  fileName: string
+  reason: AttachmentRejectReason
+}
+
+/** 批量添加的结果：部分成功是常态（一次拖 30 个文件，前 20 个进、其余按上限拒）。 */
+export type AttachmentAddResult = {
+  added: Attachment[]
+  rejected: AttachmentRejection[]
+}
+
+export type AddAttachmentDataInput = {
+  taskId: string
+  fileName: string
+  /** 剪贴板/拖放的浏览器侧 mime；空串时主进程按扩展名兜底推断。 */
+  mimeType: string
+  data: ArrayBuffer
+}
+
 /** A global label. Tags have no colour, due date or hierarchy — they are an
  *  organisation axis orthogonal to projects, so a task can carry several. */
 export type Tag = {
@@ -333,6 +374,23 @@ export type PolarisApi = {
     list: () => Promise<Tag[]>
     create: (input: CreateTagInput) => Promise<Tag>
     remove: (id: string) => Promise<void>
+  }
+  attachments: {
+    /** 单任务附件列表（按创建时间升序）。 */
+    list: (taskId: string) => Promise<Attachment[]>
+    /** 原生多选文件对话框；取消返回空 added。 */
+    pick: (taskId: string) => Promise<AttachmentAddResult>
+    /** 拖放入口：绝对路径由 preload 的 webUtils.getPathForFile 取到。 */
+    addPaths: (taskId: string, paths: string[]) => Promise<AttachmentAddResult>
+    /** 粘贴/无路径拖放入口：浏览器侧 File 的字节直接传给主进程落盘。 */
+    addData: (input: AddAttachmentDataInput) => Promise<AttachmentAddResult>
+    /** 删除附件行与磁盘文件；任务未硬删时附件目录随之为空。 */
+    remove: (id: string) => Promise<void>
+    /** 用系统默认程序打开附件，返回空串表示成功（shell.openPath 语义）。 */
+    open: (id: string) => Promise<string>
+    /** 拖放时取本地绝对路径（Electron webUtils，只存在于 preload）；虚拟文件
+     *  （浏览器拖来的 blob）返回空串，调用方回退到 addData 的字节通道。 */
+    pathForFile: (file: unknown) => string
   }
   data: {
     /** 当前写修订号（迁移 7 触发器维护，单调递增）。focus 门控的廉价探针：

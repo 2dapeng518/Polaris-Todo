@@ -92,7 +92,7 @@ export function SubtaskList({ taskId, total, done }: SubtaskListProps) {
           disabled={!draft.trim()}
           aria-label={t('detail.subtaskAdd')}
         >
-          <Plus size={13} strokeWidth={2} aria-hidden="true" />
+          <Plus size={12} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
     </div>

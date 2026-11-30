@@ -1,5 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
+  AddAttachmentDataInput,
   AppTheme,
   AutoBackupDeleteResult,
   AutoBackupListResult,
@@ -53,6 +54,24 @@ const api: PolarisApi = {
     list: () => ipcRenderer.invoke('tags:list'),
     create: (input: CreateTagInput) => ipcRenderer.invoke('tags:create', input),
     remove: (id: string) => ipcRenderer.invoke('tags:remove', { id })
+  },
+  attachments: {
+    list: (taskId: string) => ipcRenderer.invoke('attachments:list', { taskId }),
+    pick: (taskId: string) => ipcRenderer.invoke('attachments:pick', { taskId }),
+    addPaths: (taskId: string, paths: string[]) =>
+      ipcRenderer.invoke('attachments:add-paths', { taskId, paths }),
+    addData: (input: AddAttachmentDataInput) => ipcRenderer.invoke('attachments:add-data', input),
+    remove: (id: string) => ipcRenderer.invoke('attachments:remove', { id }),
+    open: (id: string) => ipcRenderer.invoke('attachments:open', { id }),
+    // webUtils 只在 preload 可用：渲染层拿到的 File 对象在这里换成磁盘路径。
+    // 虚拟文件（拖自浏览器）返回空串，由调用方改走字节通道。
+    pathForFile: (file: unknown) => {
+      try {
+        return webUtils.getPathForFile(file as File)
+      } catch {
+        return ''
+      }
+    }
   },
   data: {
     getRevision: (): Promise<number> => ipcRenderer.invoke('data:revision'),

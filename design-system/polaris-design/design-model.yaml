@@ -255,8 +255,8 @@ tokens:
 
   iconography:
     observed_style:
-      description: "Lucide outline icons with a 1.75px stroke override, rounded caps and a geometric-clean construction. The 20px task checkbox uses a 2.2px check as the only exception."
-      stroke_weight: "regular (1.75px)"
+      description: "Lucide outline icons with a 1.75px stroke override, rounded caps and a geometric-clean construction. Checks and the primary complete action use 2.2px; small trailing affordances (row chevrons, add +, close, inline remove) use 1.5px."
+      stroke_weight: "regular (1.75px); strong (2.2px); light affordance (1.5px)"
       corner_treatment: "soft"
       fill_style: "outline"
       form_language: "geometric"
@@ -268,7 +268,7 @@ tokens:
       match_reasoning: "Polaris already uses Lucide; the observed 1.75px stroke is a deliberate lightening of Lucide's 2px default. Keeping the same kit means no visual migration and full glyph coverage."
       cdn: "https://unpkg.com/lucide-static@1.8.0/font/lucide.css"
       icon_class_prefix: "icon icon-"
-    disclaimer: "Polaris uses Lucide as its actual open-source icon kit, not a proprietary set. The 1.75px stroke and the 2.2px check are the brand's overrides."
+    disclaimer: "Polaris uses Lucide as its actual open-source icon kit, not a proprietary set. The 1.75px stroke, the 2.2px check and the 1.5px trailing affordance are the brand's overrides."
 
 components:
   button_primary:

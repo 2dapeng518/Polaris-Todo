@@ -19,6 +19,7 @@ import { app } from 'electron'
 import log from 'electron-log/main'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -64,6 +65,24 @@ let restartTarget: string | null = null
 let restartAdopted = false
 
 const pointerPath = (): string => join(defaultDir, POINTER_NAME)
+
+/** 附件目录跟随数据目录：任务附件存在库外，只复制 polaris.db 会让迁移后的
+ *  任务详情全是空壳。目录不存在时 cp 跳过，绝不因为「没有附件」挡住迁移。 */
+async function copyAttachmentsTo(targetDir: string): Promise<void> {
+  const source = join(activeDir, 'attachments')
+  if (existsSync(source)) {
+    await cp(source, join(targetDir, 'attachments'), { recursive: true, force: true })
+  }
+}
+
+/** 退出兜底的同步版本：apply 与退出之间可能又拖进了附件，与 db 的最后一次
+ *  覆盖复制同一时刻收口。 */
+function copyAttachmentsSync(targetDir: string): void {
+  const source = join(activeDir, 'attachments')
+  if (existsSync(source)) {
+    cpSync(source, join(targetDir, 'attachments'), { recursive: true, force: true })
+  }
+}
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -190,6 +209,7 @@ export async function applyDataDirectory(): Promise<DataLocationState> {
       if (existsSync(sourceBackups)) {
         await cp(sourceBackups, join(target, 'backups'), { recursive: true, force: true })
       }
+      await copyAttachmentsTo(target)
       // 应用自己落盘的目标库副本随写随记指纹，否则目标旁残留的旧指纹会把
       // 这笔应用内复制误判成外部修改（下次启动弹「检测到数据文件被外部修改」）。
       writeSyncStampAt(join(target, 'polaris.db'))
@@ -227,6 +247,7 @@ export async function resetDataDirectory(): Promise<DataLocationState> {
     if (existsSync(sourceBackups)) {
       await cp(sourceBackups, join(target, 'backups'), { recursive: true, force: true })
     }
+    await copyAttachmentsTo(target)
     // 恢复默认是误报重灾区：默认目录旁躺着上次退出写的旧指纹，复制出的新
     // 文件必然与之不符。随写随记，下次启动不再误报。
     writeSyncStampAt(targetDb)
@@ -269,6 +290,7 @@ export function flushDataLocationOnQuit(): void {
   if (!pendingRestart || !restartTarget || restartAdopted) return
   try {
     checkpointCopyDbSync(join(restartTarget, 'polaris.db'))
+    copyAttachmentsSync(restartTarget)
     // 最终覆盖复制替换了目标文件，指纹随之刷新——apply 时写的已经过期。
     writeSyncStampAt(join(restartTarget, 'polaris.db'))
     log.info('Polaris data location final copy flushed:', restartTarget)

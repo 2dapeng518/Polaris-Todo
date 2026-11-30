@@ -35,6 +35,9 @@ export function translate(
   return interpolate(table[key] ?? zhCN[key] ?? key, params)
 }
 
+/** 渲染层 useT 的返回形状：把 locale 绑进翻译函数后的签名。 */
+export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
+
 /** 主题显示名：中文母本在 shared/themes.ts，英文名在词典；两处都经 t() 取。 */
 export function themeLabel(locale: Locale, id: 'dark' | 'light' | 'dusk' | 'sand' | 'sky' | 'green'): string {
   return translate(locale, `themes.${id}.label` as MessageKey)

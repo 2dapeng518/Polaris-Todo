@@ -1,19 +1,21 @@
 {
   "name": "polaris-todo",
   "productName": "Polaris",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "description": "Polaris — a premium local-first to-do app for Windows 11",
   "main": "./out/main/index.js",
   "license": "MIT",
   "private": true,
-  "allowScripts": [
-    "electron",
-    "app-builder-bin",
-    "electron-builder",
-    "better-sqlite3",
-    "esbuild",
-    "@tailwindcss/oxide"
-  ],
+  "allowScripts": {
+    "0": "electron",
+    "1": "app-builder-bin",
+    "2": "electron-builder",
+    "3": "better-sqlite3",
+    "4": "esbuild",
+    "5": "@tailwindcss/oxide",
+    "better-sqlite3@13.0.3": true,
+    "electron-winstaller@5.4.0": true
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",

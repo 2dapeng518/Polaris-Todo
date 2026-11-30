@@ -429,6 +429,29 @@ function migrate(): void {
     })()
     version = 8
   }
+
+  if (version < 9) {
+    // 任务附件（0.33.0）：只存元数据，文件落在数据目录的 attachments/ 下。
+    // ON DELETE CASCADE 负责行清理；磁盘文件的清理在 main/attachments.ts，
+    // 硬删路径把被删的 task id 返给调用方（db 不感知数据目录之外的布局）。
+    db.transaction(() => {
+      db.exec(`
+      CREATE TABLE IF NOT EXISTS attachments (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        file_name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size INTEGER NOT NULL DEFAULT 0,
+        stored_name TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_attachments_task_id ON attachments(task_id);
+    `)
+      db.pragma('user_version = 9')
+    })()
+    version = 9
+  }
 }
 
 // 当前写修订号：单行主键 SELECT，focus 门控的廉价探针。键缺失（理论上只有
@@ -683,6 +706,18 @@ type SubtaskRow = {
   title: string
   completed: number
   sort_order: number
+  created_at: string
+}
+
+/** attachments 表的行形状：表格层只认这些列，磁盘路径由 main/attachments.ts
+ *  按「数据目录 + task_id + stored_name」拼出，db 不感知附件目录。 */
+export type AttachmentRow = {
+  id: string
+  task_id: string
+  file_name: string
+  mime_type: string
+  size: number
+  stored_name: string
   created_at: string
 }
 
@@ -969,6 +1004,55 @@ export function createTag(input: { name: string }): Tag {
 // 幂等，删不存在的 id 是 no-op；标签没有回收站，删除不可恢复。
 export function deleteTag(id: string): void {
   db.prepare('DELETE FROM tags WHERE id = ?').run(id)
+}
+
+// ---------- 附件元数据 ----------
+// 附件文件在磁盘（数据目录/attachments/<taskId>/），这里只管行。读列表按
+// 创建时间升序（与 UI 的追加顺序一致），COUNT 供上限校验，避免每次拉全表。
+
+export function listAttachmentRows(taskId: string): AttachmentRow[] {
+  return db
+    .prepare('SELECT * FROM attachments WHERE task_id = ? ORDER BY created_at ASC, id ASC')
+    .all(taskId) as AttachmentRow[]
+}
+
+export function getAttachmentRow(id: string): AttachmentRow | undefined {
+  return db.prepare('SELECT * FROM attachments WHERE id = ?').get(id) as
+    | AttachmentRow
+    | undefined
+}
+
+export function countAttachmentRows(taskId: string): number {
+  const row = db
+    .prepare('SELECT COUNT(*) AS total FROM attachments WHERE task_id = ?')
+    .get(taskId) as { total: number }
+  return row.total
+}
+
+export function insertAttachmentRow(input: {
+  id: string
+  taskId: string
+  fileName: string
+  mimeType: string
+  size: number
+  storedName: string
+  createdAt: string
+}): void {
+  db.prepare(
+    'INSERT INTO attachments (id, task_id, file_name, mime_type, size, stored_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(
+    input.id,
+    input.taskId,
+    input.fileName,
+    input.mimeType,
+    input.size,
+    input.storedName,
+    input.createdAt
+  )
+}
+
+export function deleteAttachmentRow(id: string): void {
+  db.prepare('DELETE FROM attachments WHERE id = ?').run(id)
 }
 
 // 导出全量项目、任务（含回收站软删行）、标签、标签关联与子任务，供备份。
@@ -1389,20 +1473,26 @@ export function restoreTask(id: string): Task {
 }
 
 // Idempotent hard delete, scoped to soft-deleted rows so a live task can never
-// be destroyed through this path. No existence check: getTask filters deleted
-// rows out, so it cannot answer "is this row in the trash".
-export function deleteTaskForever(id: string): void {
-  db.prepare('DELETE FROM tasks WHERE id = ? AND deleted_at IS NOT NULL').run(id)
+// be destroyed through this path. Returns the ids actually removed so the
+// caller can clear their attachment directories (cascade already dropped rows).
+export function deleteTaskForever(id: string): string[] {
+  const info = db.prepare('DELETE FROM tasks WHERE id = ? AND deleted_at IS NOT NULL').run(id)
+  return info.changes > 0 ? [id] : []
 }
 
-export function emptyTrash(): void {
+export function emptyTrash(): string[] {
+  const rows = db
+    .prepare('SELECT id FROM tasks WHERE deleted_at IS NOT NULL')
+    .all() as Array<{ id: string }>
   db.prepare('DELETE FROM tasks WHERE deleted_at IS NOT NULL').run()
+  return rows.map((row) => row.id)
 }
 
 // Retention cleanup. isPurgeable in shared/retention.ts is the single authority
 // on what expires, so every candidate row is asked in JS — no SQL cutoff that
-// could drift from it. The clock is injected like listDueReminders.
-export function purgeExpiredDeleted(now: string): void {
+// could drift from it. The clock is injected like listDueReminders. Returns the
+// purged ids for the same attachment-directory sweep as the other hard deletes.
+export function purgeExpiredDeleted(now: string): string[] {
   const rows = db
     .prepare('SELECT id, deleted_at FROM tasks WHERE deleted_at IS NOT NULL')
     .all() as Array<{ id: string; deleted_at: string | null }>
@@ -1410,13 +1500,14 @@ export function purgeExpiredDeleted(now: string): void {
   const expiredIds = rows
     .filter((row) => isPurgeable(row.deleted_at, instant))
     .map((row) => row.id)
-  if (expiredIds.length === 0) return
+  if (expiredIds.length === 0) return []
 
   const purge = db.transaction((ids: string[]) => {
     const remove = db.prepare('DELETE FROM tasks WHERE id = ?')
     for (const id of ids) remove.run(id)
   })
   purge(expiredIds)
+  return expiredIds
 }
 
 export function listDueReminders(now: string): Task[] {

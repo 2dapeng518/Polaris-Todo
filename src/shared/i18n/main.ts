@@ -24,6 +24,7 @@ export const main = {
   'native.icsExportTitle': '导出 ICS 日历',
   'native.icsFilter': 'ICS 日历文件',
   'native.jsonFilter': 'Polaris 备份',
+  'native.attachmentPickerTitle': '添加附件',
   // 启动灾难恢复与启动失败兜底（主进程原生对话框，locale 可能未就绪，双语并列展示）。
   'native.dbCorruptTitle': '数据库文件损坏，已隔离',
   'native.dbCorruptDetail':
