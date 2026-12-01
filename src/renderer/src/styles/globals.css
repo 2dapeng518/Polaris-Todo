@@ -9787,21 +9787,21 @@ button.calendar-daynum:hover {
 
 .stats-view {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   padding-bottom: 8px;
 }
 
 .stats-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
 }
 
 .stats-kpi {
   display: grid;
   align-content: start;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: 5px;
+  padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface-1);
@@ -9809,29 +9809,28 @@ button.calendar-daynum:hover {
 
 .stats-kpi-label {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .stats-kpi-value {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
 .stats-kpi-hint {
   color: var(--text-tertiary);
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .stats-panel {
-  padding: 14px 16px 16px;
+  padding: 16px 18px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface-1);
@@ -9842,7 +9841,7 @@ button.calendar-daynum:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 /* 面板标题沿用 .section-label，但面板自己已有内边距。 */
@@ -9861,8 +9860,8 @@ button.calendar-daynum:hover {
 }
 
 .stats-range button {
-  height: 24px;
-  padding: 0 10px;
+  height: 26px;
+  padding: 0 11px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -9879,27 +9878,83 @@ button.calendar-daynum:hover {
   color: var(--text-secondary);
 }
 
+.stats-range button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .stats-range button.active {
   background: rgba(var(--accent-rgb), 0.14);
   color: var(--accent);
 }
 
+/* 纵轴与绘图区同一行：刻度文字在左，柱/折线与日期轴在右，二者共用
+   180px 的绘图高度，底部轴线和 0 刻度对齐。 */
+.stats-chart-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.stats-y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 180px;
+  padding-top: 18px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+.stats-plot {
+  min-width: 0;
+}
+
 .stats-chart {
+  position: relative;
+  height: 180px;
+  padding: 18px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 极淡的水平网格：只帮助读数，不与柱/折线争视觉层级。 */
+.stats-grid {
+  position: absolute;
+  top: 18px;
+  right: 2px;
+  bottom: 0;
+  left: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.stats-grid span {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+
+.stats-bars {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   align-items: end;
   gap: 6px;
-  height: 168px;
-  padding: 10px 2px 0;
-  border-bottom: 1px solid var(--line);
+  height: 100%;
 }
 
-.stats-chart[data-range='30'] {
+.stats-chart[data-range='30'] .stats-bars {
   grid-template-columns: repeat(30, 1fr);
   gap: 2px;
 }
 
 .stats-bar-col {
+  position: relative;
   display: flex;
   align-items: flex-end;
   height: 100%;
@@ -9912,10 +9967,15 @@ button.calendar-daynum:hover {
 
 .stats-bar {
   width: 100%;
+  max-width: 44px;
   min-height: 3px;
-  border-radius: 4px 4px 2px 2px;
+  margin: 0 auto;
+  border-radius: 5px 5px 2px 2px;
   /* 实心 accent：品牌渐变只属于四角星与空态，图表柱用信号色本身。 */
   background: var(--accent);
+  transform-origin: bottom;
+  animation: stats-bar-rise 300ms var(--ease-out) both;
+  animation-delay: calc(var(--bar-i, 0) * 18ms);
   transition: height 0.32s var(--ease-out);
 }
 
@@ -9924,14 +9984,131 @@ button.calendar-daynum:hover {
   background: var(--line-strong);
 }
 
+/* 直接标在柱顶的数值：不依赖 hover，读屏用户另有每日数据表。 */
+.stats-bar-value {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* 30 天趋势用折线 + 面积；点用 DOM 定位，避免 SVG 非等比缩放把圆点拉扁。 */
+.stats-line {
+  position: absolute;
+  top: 18px;
+  right: 2px;
+  bottom: 0;
+  left: 2px;
+}
+
+.stats-line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.stats-line-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+  animation: stats-line-in 360ms 80ms var(--ease-out) forwards;
+}
+
+.stats-line-area {
+  fill: rgba(var(--accent-rgb), 0.1);
+  opacity: 0;
+  animation: stats-area-in 360ms 120ms var(--ease-out) forwards;
+}
+
+.stats-line-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-2);
+  transform: translate(-50%, 50%);
+}
+
+.stats-line-dot.is-zero {
+  width: 3px;
+  height: 3px;
+  background: var(--line-strong);
+  box-shadow: none;
+}
+
+/* 30 天只在峰值处标一个数字；逐点标注会变成噪点。 */
+.stats-line-peak {
+  position: absolute;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* 区间内完全没有完成记录：不要只留一排 3px 灰柱。 */
+.stats-zero {
+  position: absolute;
+  top: 18px;
+  right: 2px;
+  bottom: 0;
+  left: 2px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  text-align: center;
+}
+
+.stats-zero p {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.stats-zero-action {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    color 0.16s var(--ease-out),
+    border-color 0.16s var(--ease-out);
+}
+
+.stats-zero-action:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 .stats-chart-axis {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
-  padding: 6px 2px 0;
+  padding: 8px 2px 0;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   text-align: center;
 }
 
@@ -9944,15 +10121,108 @@ button.calendar-daynum:hover {
   white-space: nowrap;
 }
 
-.stats-note {
-  margin-top: 10px;
-  padding: 8px 10px;
+/* 每日数据表：默认收起，原生 details 让键盘/读屏都能拿到逐日值。 */
+.stats-data {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.stats-data summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 9px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.stats-data summary::-webkit-details-marker {
+  display: none;
+}
+
+.stats-data summary::before {
+  content: '▸';
+  color: var(--text-tertiary);
+  font-size: 10px;
+  transition: transform 0.16s var(--ease-out);
+}
+
+.stats-data[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.stats-data summary:focus-visible,
+.stats-table-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stats-table-wrap {
+  max-height: 260px;
+  margin-top: 8px;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.stats-table th:last-child,
+.stats-table td:last-child {
+  text-align: right;
+}
+
+.stats-table th {
+  position: sticky;
+  top: 0;
   background: var(--surface-2);
   color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+.stats-table td {
+  color: var(--text-secondary);
+}
+
+.stats-table td:first-child {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.stats-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.stats-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+.stats-note svg {
+  flex: none;
+  margin-top: 1px;
 }
 
 .stats-dist {
@@ -10004,7 +10274,6 @@ button.calendar-daynum:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
   transition: width 0.32s var(--ease-out);
 }
 
@@ -10014,6 +10283,80 @@ button.calendar-daynum:hover {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@keyframes stats-bar-rise {
+  from {
+    opacity: 0.4;
+    transform: scaleY(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes stats-line-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stats-area-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .stats-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-chart-row {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .stats-y-axis,
+  .stats-chart {
+    height: 156px;
+  }
+
+  .stats-y-axis {
+    font-size: 10px;
+  }
+
+  .stats-chart-axis {
+    gap: 1px;
+    font-size: 10px;
+  }
+
+  /* 30 天在窄窗把 5 天刻度降为 10 天，避免日期标签互相压住。 */
+  .stats-chart-axis[data-range='30'] span.is-minor {
+    visibility: hidden;
+  }
+
+  .stats-dist-row {
+    grid-template-areas:
+      'name count'
+      'track track';
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .stats-dist-name {
+    grid-area: name;
+  }
+
+  .stats-dist-track {
+    grid-area: track;
+  }
+
+  .stats-dist-count {
+    grid-area: count;
+  }
 }
 
 /* ---------- responsive ---------- */

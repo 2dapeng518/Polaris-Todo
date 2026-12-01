@@ -76,8 +76,9 @@ const varRe = /var\(\s*--([\w-]+)/g
 let mm
 while ((mm = varRe.exec(css)) !== null) used.add(mm[1])
 // 运行时由内联 style / JS 注入、CSS 只负责兜底的变量（取值随窗口/偏好变化，
-// 不该在主题块里写死）。detail-width 由 App.tsx 写到 .app-body 上。
-const runtimeVars = new Set(['detail-width'])
+// 不该在主题块里写死）。detail-width 由 App.tsx 写到 .app-body 上；
+// bar-i 是统计柱状图逐柱入场延迟的序号。
+const runtimeVars = new Set(['detail-width', 'bar-i'])
 const undef = [...used].filter((u) => !defined.has(u) && !u.startsWith('tw-') && !runtimeVars.has(u))
 assert(undef.length === 0, '全部 ' + used.size + ' 个 var() 引用均有定义' + (undef.length ? '（未定义: ' + undef.join(', ') + '）' : ''))
 console.log('\n' + (fail === 0 ? '注册表全部不变量成立 ✓' : fail + ' 项失败 ✗'))

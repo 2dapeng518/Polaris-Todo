@@ -2570,6 +2570,7 @@ export async function runSmokeTest(): Promise<void> {
         let firstPass = false;
         let thirty = false;
         let backSeven = false;
+        let chartA11y = false;
         try {
           await addDone('冒烟统计 按时', 3600000, project.id);
           await addDone('冒烟统计 逾期', -3600000, project.id);
@@ -2581,6 +2582,11 @@ export async function runSmokeTest(): Promise<void> {
           const rows = [...document.querySelectorAll('.stats-dist-row')];
           const projectRow = rows.find((el) => el.dataset.dist === project.id);
           const noneRow = rows.find((el) => el.dataset.dist === 'none');
+          const dataRows = () => document.querySelectorAll('.stats-data tbody tr').length;
+          const sevenA11y =
+            Boolean(document.querySelector('.stats-data summary')) &&
+            dataRows() === 7 &&
+            document.querySelectorAll('.stats-y-axis span').length >= 2;
           firstPass =
             Boolean(ready) &&
             kpi('today') === '4' &&
@@ -2592,14 +2598,20 @@ export async function runSmokeTest(): Promise<void> {
             document.querySelector('.stats-note')?.textContent.includes('共 1 项') === true &&
             document.querySelectorAll('.stats-chart[data-range="7"] .stats-bar-col').length === 7 &&
             document.querySelector('.stats-chart .stats-bar-col:last-child .stats-bar')?.dataset.count === '4' &&
+            document.querySelector('.stats-chart .stats-bar-col:last-child .stats-bar-value')?.textContent?.trim() === '4' &&
+            sevenA11y &&
             !document.querySelector('.quick-add')
           const rangeButton = (label) => [...document.querySelectorAll('.stats-range button')].find((b) => b.textContent.startsWith(label));
           rangeButton('30').click();
           thirty =
-            (await waitFor(() => document.querySelectorAll('.stats-chart[data-range="30"] .stats-bar-col').length === 30)) &&
-            document.querySelectorAll('.stats-chart-axis[data-range="30"] span').length === 30
+            (await waitFor(() => document.querySelectorAll('.stats-chart[data-range="30"] .stats-line-dot').length === 30)) &&
+            document.querySelectorAll('.stats-chart-axis[data-range="30"] span').length === 30 &&
+            dataRows() === 30
           rangeButton('7').click();
-          backSeven = await waitFor(() => document.querySelectorAll('.stats-chart[data-range="7"] .stats-bar-col').length === 7)
+          backSeven =
+            (await waitFor(() => document.querySelectorAll('.stats-chart[data-range="7"] .stats-bar-col').length === 7)) &&
+            dataRows() === 7
+          chartA11y = sevenA11y && thirty && backSeven
         } finally {
           for (const t of (await window.polaris.tasks.list()).filter((task) => task.title.startsWith('冒烟统计'))) {
             await window.polaris.tasks.remove(t.id);
@@ -2610,10 +2622,12 @@ export async function runSmokeTest(): Promise<void> {
           await window.polaris.projects.remove(project.id);
           window.dispatchEvent(new Event('focus'));
         }
-        return { firstPass, thirty, backSeven };
-      })()`)) as { firstPass: boolean; thirty: boolean; backSeven: boolean } | null
+        return { firstPass, thirty, backSeven, chartA11y };
+      })()`)) as { firstPass: boolean; thirty: boolean; backSeven: boolean; chartA11y: boolean } | null
     const statsNumbersCorrect = statsResult?.firstPass === true
     const statsRangeToggle = statsResult?.thirty === true && statsResult?.backSeven === true
+    const statsChartA11y = statsResult?.chartA11y === true
+    if (!statsChartA11y) console.error('STATS_CHART_A11Y_FAIL', JSON.stringify(statsResult))
 
     // 项目管理闭环：UI 改名 → 任务仍映射；UI 删除（确认弹窗）→ 任务归「无项目」（外键 SET NULL）。
     const projectManageWorks =
@@ -7014,6 +7028,7 @@ export async function runSmokeTest(): Promise<void> {
       statsViewOpens: statsViewOpens === true,
       statsNumbersCorrect: statsNumbersCorrect === true,
       statsRangeToggle: statsRangeToggle === true,
+      statsChartA11y: statsChartA11y === true,
       projectManageWorks: projectManageWorks === true,
       completedAtShown: completedAtShown === true,
       reminderSnoozeWorks: reminderSnoozeWorks === true,
@@ -7139,6 +7154,7 @@ export async function runSmokeTest(): Promise<void> {
           statsViewOpens,
           statsNumbersCorrect,
           statsRangeToggle,
+          statsChartA11y,
           projectManageWorks,
           completedAtShown,
           reminderSnoozeWorks,
