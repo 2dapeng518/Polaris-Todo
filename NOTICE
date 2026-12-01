@@ -1,6 +1,6 @@
 Polaris — 第三方组件与素材声明
 
-本文件由 scripts/make-notice.mjs 生成（Polaris v0.20.0）。
+本文件由 scripts/make-notice.mjs 生成（Polaris v0.39.0）。
 采集范围：生产依赖闭包（npm ls --omit=dev --all），共 41 个组件。
 Polaris 以 NSIS 安装包分发，下列组件与字体随包再分发，
 按其许可要求在此保留版权声明与许可指引。许可原文见同目录 licenses/。
@@ -63,21 +63,12 @@ ISC    许可原文：licenses/ISC.txt
     Copyright (c) Isaac Z. Schlueter and Contributors
 
 ────────────────────────────────────────────────────────────────
-ISC AND MIT    许可原文：licenses/ISC-AND-MIT.txt
-────────────────────────────────────────────────────────────────
-
-  lucide-react 1.72.0
-    复合许可：ISC + MIT（同一份 LICENSE 内含多段授权）
-    Copyright (c) 2026 Lucide Icons and Contributors
-    Copyright (c) 2013-present Cole Bemis
-    https://lucide.dev
-
-  复合许可说明：该组件的同一份许可文件内含多段授权，
-  各段的版权与义务均须保留，不可只按其中一种许可处理。
-
-────────────────────────────────────────────────────────────────
 MIT    许可原文：licenses/MIT.txt
 ────────────────────────────────────────────────────────────────
+
+  @phosphor-icons/react 2.1.10
+    Copyright (c) 2020 Phosphor Icons
+    https://phosphoricons.com
 
   @types/react 19.3.0
     Copyright (c) Microsoft Corporation.

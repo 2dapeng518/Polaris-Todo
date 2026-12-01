@@ -419,7 +419,7 @@ export const en: Messages = {
 
   'settings.licenseLine': 'Released under the MIT License',
   'settings.fontsValue': 'Inter · Manrope · Noto Sans SC · Geist Mono (all SIL OFL\u00A01.1)',
-  'settings.iconsValue': 'Lucide (ISC / MIT)',
+  'settings.iconsValue': 'Phosphor (MIT)',
   'settings.fonts': 'Fonts',
   'settings.icons': 'Icons',
   'settings.creditsTitle': 'Credits & notices',

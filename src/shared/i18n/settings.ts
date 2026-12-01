@@ -119,7 +119,7 @@ export const settings = {
 
   'settings.licenseLine': '以 MIT 许可发布',
   'settings.fontsValue': 'Inter · Manrope · Noto Sans SC · Geist Mono（均为 SIL OFL\u00A01.1）',
-  'settings.iconsValue': 'Lucide (ISC / MIT)',
+  'settings.iconsValue': 'Phosphor (MIT)',
   'settings.fonts': '字体',
   'settings.icons': '图标',
   'settings.creditsTitle': '致谢与声明',

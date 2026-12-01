@@ -376,49 +376,20 @@
   box-sizing: border-box;
 }
 
-/* 图标描边是几何量，不随主题变化，所以刻意放在 :root 主题令牌块之外
-   （verify-theme-registry 要求 :root 里的非结构性令牌逐主题定义）。
-   html 与 :root 指同一元素，变量照常向下继承。
-
-   优先级要分清两件事：
-   - lucide 的 strokeWidth prop 落在 svg 的 presentation attribute 上，
-     优先级低于任何作者 CSS，所以这里的令牌稳赢、prop 是死值。
-     组件侧写 strokeWidth 不会破坏令牌，只是无效且误导，正在逐步清理。
-   - 但 stroke-width 是从 svg 向 path **继承**的：若 path 自身带 stroke-width
-     （属性或 style），它会盖掉继承。手写 motion.path 时才是真陷阱。 */
+/* 图标粗细由 Phosphor 的 weight 变体控制，不再用全局 stroke-width。
+   只有任务对勾是自绘描边（为了保留 check-draw 动画），单独留一个令牌。 */
 html {
-  --icon-stroke: 1.75;
   --icon-stroke-strong: 2.2;
-  --icon-stroke-light: 1.5;
 }
 
-.lucide {
-  stroke-width: var(--icon-stroke);
-}
-
-.task-check .lucide,
-.reminder-primary .lucide,
-.detail-action-primary .lucide,
-.checklist-check .lucide {
+.icon-check {
   stroke-width: var(--icon-stroke-strong);
-}
-
-/* 详情面板的附带图标细一档：行尾箭头、行尾加号、删除与关闭这类 12–16px 的
-   功能图标，和正文图标同粗细会显得笔画过重、抢正文。 */
-.detail-row-chevron,
-.detail-close .lucide,
-.checklist-add-submit .lucide,
-.checklist-remove .lucide,
-.detail-tag-add-submit .lucide,
-.attachment-remove .lucide,
-.attachment-error-close .lucide {
-  stroke-width: var(--icon-stroke-light);
 }
 
 /* 勾选描边：对勾画出来而不是弹出来，完成动作的确认感更强。
    图标是条件挂载的，所以用 animation（挂载即播放）而非 transition。
-   dasharray 24 大于该路径实际长度（约 22.6），足以覆盖整条。 */
-.task-check .lucide path {
+   dasharray 24 大于该路径实际长度（约 15），足以覆盖整条。 */
+.task-check .icon-check path {
   stroke-dasharray: 24;
   animation: check-draw 200ms var(--ease-out) both;
 }
@@ -2867,7 +2838,7 @@ body.is-resizing .app-body {
   font-size: 12px;
 }
 
-.detail-completed-at .lucide {
+.detail-completed-at .phosphor-icon {
   flex: none;
 }
 
@@ -3482,7 +3453,7 @@ body.is-resizing .app-body {
   cursor: default;
 }
 
-.attachment-file-open .lucide {
+.attachment-file-open .phosphor-icon {
   flex: none;
   color: var(--text-tertiary);
 }
@@ -4469,13 +4440,13 @@ body.matrix-card-dragging * {
 }
 
 /* 行首图标与右侧「当前值」：值走 tertiary，箭头提示可展开二级面板。 */
-.matrix-menu-action .lucide,
-.matrix-menu-nav .lucide {
+.matrix-menu-action .phosphor-icon,
+.matrix-menu-nav .phosphor-icon {
   flex: none;
   color: var(--text-tertiary);
 }
 
-.matrix-menu-row.is-active .lucide {
+.matrix-menu-row.is-active .phosphor-icon {
   color: var(--accent);
 }
 
@@ -8055,7 +8026,7 @@ button.calendar-daynum:hover {
   border-color: rgba(var(--danger-rgb), 0.3);
 }
 
-.toast-error > .lucide {
+.toast-error > .phosphor-icon {
   color: var(--danger);
 }
 
@@ -8322,7 +8293,7 @@ button.calendar-daynum:hover {
   background: var(--hover);
 }
 
-.settings-language-select .lucide {
+.settings-language-select .phosphor-icon {
   flex: none;
   color: var(--text-tertiary);
 }
@@ -8787,7 +8758,7 @@ button.calendar-daynum:hover {
   line-height: 1.55;
 }
 
-.mcp-security-warning .lucide {
+.mcp-security-warning .phosphor-icon {
   flex: none;
   margin-top: 1px;
   color: var(--warning);

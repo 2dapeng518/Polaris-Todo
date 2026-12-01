@@ -252,7 +252,7 @@ Polaris 面向 Windows 11 桌面，用 Electron 构建，数据落在本机 SQLi
 | 更新 | electron-updater / DOMPurify | 6.8 / 3.4 |
 | 日志 | electron-log | 5.4 |
 | 打包 | electron-builder（NSIS） | 26.18 |
-| 图标与日期 | lucide-react / date-fns | 1.72 / 4.4 |
+| 图标与日期 | @phosphor-icons/react / date-fns | 2.1.10 / 4.4 |
 
 字体：Manrope（标题）、Inter（正文）、Noto Sans SC（中文）、Geist Mono（数字与时间）。
 

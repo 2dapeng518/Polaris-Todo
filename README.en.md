@@ -252,7 +252,7 @@ Three states look different on the grid: the selected day is solid teal, today i
 | Updates | electron-updater / DOMPurify | 6.8 / 3.4 |
 | Logging | electron-log | 5.4 |
 | Packaging | electron-builder (NSIS) | 26.18 |
-| Icons & dates | lucide-react / date-fns | 1.72 / 4.4 |
+| Icons & dates | @phosphor-icons/react / date-fns | 2.1.10 / 4.4 |
 
 Fonts: Manrope (headings), Inter (body), Noto Sans SC (Chinese), Geist Mono (numbers and time).
 

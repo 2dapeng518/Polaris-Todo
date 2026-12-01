@@ -60,9 +60,8 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
         aria-label={task.completed ? t('views.item.markIncomplete') : t('views.item.markComplete')}
         aria-pressed={task.completed}
       >
-        {/* 不写 strokeWidth：它是 svg 的 presentation attribute，优先级低于
-            .task-check .lucide 的 CSS，写了也不生效。粗细由 --icon-stroke-strong 决定。
-            入场动画是 globals.css 的 check-draw，一次性描边。 */}
+        {/* 对勾是自绘描边（见 Icon.tsx），保留 check-draw 入场动画；
+            其余图标使用 Phosphor 的 weight，不再靠 strokeWidth。 */}
         {task.completed && (
           <Check
             size={12}

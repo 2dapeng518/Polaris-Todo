@@ -102,7 +102,7 @@ function standardLicense(meta, declared) {
 }
 
 // ── 版权行识别 ──────────────────────────────────────────────────────────────
-// 必须扫全文：lucide 的 Feather MIT 段、rrule 的 python-dateutil 段都在文件中后部，
+// 必须扫全文：复合许可的第二段（如 rrule 的 python-dateutil 段）常在文件中后部，
 // 只取「头部连续版权行」会把它们整段丢掉。
 // 但又不能见 copyright 就抓：OFL/ISC 正文里的 "Copyright Holder. This restriction…"
 // "copyright notice and this permission notice appear in all copies." 都是条款句子。
@@ -158,7 +158,7 @@ function copyrightLines(text, spdx) {
 }
 
 // ── 复合许可识别 ────────────────────────────────────────────────────────────
-// lucide-react 是 ISC + Feather 派生图标的 MIT，两段都在同一份 LICENSE 里。
+// 复合许可（如 ISC + MIT）可能把两段放在同一份 LICENSE 里。
 // 只按 package.json 的 license 字段标记会漏掉第二段的归属义务。
 const LICENSE_HEADERS = [
   { spdx: 'ISC', re: /^\s*ISC License\s*$/im },
@@ -192,7 +192,7 @@ function oflBody(text) {
 }
 
 // 其余许可：保留全文（含多段），只去掉最前面的标题与首个版权行以外的空行。
-// 不裁剪正文——lucide 的 Feather 段、rrule 的 python-dateutil 段都必须留住。
+// 不裁剪正文——复合许可的每一段都必须留住。
 function licenseBody(text) {
   return text.trim()
 }
@@ -371,7 +371,7 @@ for (const [spdx, group] of bySpdx) {
   written.push(file)
 }
 
-// 清掉孤儿：许可组合变化后（例如 lucide 从 ISC 变成 ISC AND MIT），
+// 清掉孤儿：依赖或许可组合变化后，
 // 旧文件名会留在目录里跟着进安装包，成为重复且过时的声明。
 const orphans = (await readdir(LICENSE_DIR)).filter((f) => f.endsWith('.txt') && !written.includes(f))
 for (const f of orphans) await rm(join(LICENSE_DIR, f))

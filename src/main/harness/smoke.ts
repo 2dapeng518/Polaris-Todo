@@ -238,7 +238,7 @@ export async function runSmokeTest(): Promise<void> {
       // 若有人给 path 补上基态 dashoffset 再靠动画归零，reduced motion 下对勾会
       // 完全不可见，而 .done class 与数据库标志仍为真 —— 这条断言拦的就是这种静默回归。
       const doneRow = doneRows.find((el) => el.classList.contains('done'));
-      const checkPath = doneRow && doneRow.querySelector('.task-check .lucide path');
+      const checkPath = doneRow && doneRow.querySelector('.task-check .icon-check path');
       const checkDrawn = Boolean(checkPath) && getComputedStyle(checkPath).strokeDashoffset === '0px';
 
       document.querySelector('.search-trigger').click();
@@ -1283,7 +1283,7 @@ export async function runSmokeTest(): Promise<void> {
           await sleep(700);
           // 重新取行：React 可能已替换节点，旧引用会指向脱离文档的元素
           const fresh = findRow();
-          const path = fresh && fresh.querySelector('.task-check .lucide path');
+          const path = fresh && fresh.querySelector('.task-check .icon-check path');
           const drawn = Boolean(path) && getComputedStyle(path).strokeDashoffset === '0px';
 
           const created = (await window.polaris.tasks.list()).find((t) => t.title === TITLE);
@@ -5322,7 +5322,7 @@ export async function runSmokeTest(): Promise<void> {
           ${pageHelpers}
           const credits = await waitFor(() => document.querySelector('.about-credits'));
           const text = credits ? credits.textContent : '';
-          return text.includes('Lucide') && text.includes('OFL') && text.includes('Inter');
+          return text.includes('Phosphor') && text.includes('OFL') && text.includes('Inter');
         })()`)
       )) === true
 
