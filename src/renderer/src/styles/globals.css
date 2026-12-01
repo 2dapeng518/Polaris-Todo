@@ -45,8 +45,6 @@
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --mark-a: #5eead4;
-  --mark-b: #a78bfa;
   --inner-highlight: rgba(255, 255, 255, 0.045);
   --inner-highlight-soft: rgba(255, 255, 255, 0.035);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
@@ -132,8 +130,6 @@
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
-  --mark-a: #0f766e;
-  --mark-b: #7c3aed;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
@@ -188,8 +184,6 @@
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --mark-a: #5eead4;
-  --mark-b: #93c5fd;
   --inner-highlight: rgba(255, 255, 255, 0.045);
   --inner-highlight-soft: rgba(255, 255, 255, 0.035);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
@@ -244,8 +238,6 @@
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
-  --mark-a: #0d6e66;
-  --mark-b: #9a3412;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 252, 246, 0.92), rgba(255, 252, 246, 0.6));
@@ -300,8 +292,6 @@
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
-  --mark-a: #0d6e66;
-  --mark-b: #075985;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
@@ -357,8 +347,6 @@
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --mark-a: #5eead4;
-  --mark-b: #86efac;
   --inner-highlight: rgba(255, 255, 255, 0.045);
   --inner-highlight-soft: rgba(255, 255, 255, 0.035);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
@@ -9010,7 +8998,9 @@ button.calendar-daynum:hover {
   color: var(--text);
 }
 
-.about-brand-star {
+/* 晶体星品牌标：位图按主题换版，block 化避免行内基线空隙。 */
+.polaris-mark {
+  display: block;
   flex: none;
 }
 

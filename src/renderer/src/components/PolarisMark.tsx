@@ -1,17 +1,23 @@
+import { THEME_META } from '@shared/themes'
+import { useThemeStore } from '../stores/useThemeStore'
+import markDark from '../assets/polaris-mark-dark.png'
+import markLight from '../assets/polaris-mark-light.png'
+
+// 品牌标：透明背景的晶体星位图（与 build/brand/ 同源），深色主题点冰蓝版、
+// 浅色主题点深蓝版。标题栏、空状态与设置「关于」共用同一份素材，
+// 程序图标的底板版本另由 scripts/make-app-icon.mjs 生成。
 export function PolarisMark({ size = 22 }: { size?: number }) {
+  const theme = useThemeStore((state) => state.theme)
+  const isDark = THEME_META[theme].family === 'dark'
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="polaris-gradient" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse">
-          <stop style={{ stopColor: 'var(--mark-a)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--mark-b)' }} />
-        </linearGradient>
-      </defs>
-      <path
-        d="M12 2.4c.43 5.22 4.38 9.17 9.6 9.6-5.22.43-9.17 4.38-9.6 9.6-.43-5.22-4.38-9.17-9.6-9.6 5.22-.43 9.17-4.38 9.6-9.6Z"
-        fill="url(#polaris-gradient)"
-      />
-      <circle cx="12" cy="12" r="1.35" style={{ fill: 'var(--bg)' }} fillOpacity=".72" />
-    </svg>
+    <img
+      className="polaris-mark"
+      src={isDark ? markDark : markLight}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+    />
   )
 }

@@ -3,36 +3,9 @@ import type { UpdateState } from '@shared/types'
 import { useUpdateStore } from '../../stores/useUpdateStore'
 import { useAppVersion } from '../../stores/useAppVersion'
 import { useT, type Translate } from '../../stores/useLocaleStore'
+import { PolarisMark } from '../PolarisMark'
 import { RefreshCw } from '../Icon'
 import { SettingsRow } from './SettingsRow'
-
-// 四芒星品牌标：与 build/icon.svg 同一几何与釉面渐变（teal→sky→violet）。
-// 渐变按设计系统只属于星标的品牌时刻，关于页是合法落点。viewBox 直接
-// 框住 1024 空间里星形的包围盒（136..888），路径坐标与 make:icon 逐字一致。
-function StarMark() {
-  return (
-    <svg
-      className="about-brand-star"
-      width={28}
-      height={28}
-      viewBox="136 136 752 752"
-      fill="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="about-star-enamel" x1="136" y1="512" x2="888" y2="512" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#40CFB8" />
-          <stop offset="0.5" stopColor="#68C1E6" />
-          <stop offset="1" stopColor="#9F84E6" />
-        </linearGradient>
-      </defs>
-      <path
-        fill="url(#about-star-enamel)"
-        d="M 500.7177125041066 167.13911348866577 Q 512 136 523.2822874958933 167.13911348866577 L 610.0865685714642 406.71892925724137 Q 612 412 617.2810707427586 413.9134314285357 L 856.8608865113342 500.7177125041066 Q 888 512 856.8608865113342 523.2822874958933 L 617.2810707427586 610.0865685714642 Q 612 612 610.0865685714642 617.2810707427586 L 523.2822874958933 856.8608865113342 Q 512 888 500.7177125041066 856.8608865113342 L 413.9134314285357 617.2810707427586 Q 412 612 406.71892925724137 610.0865685714642 L 167.13911348866577 523.2822874958933 Q 136 512 167.13911348866577 500.7177125041066 L 406.71892925724137 413.9134314285357 Q 412 412 413.9134314285357 406.71892925724137 L 500.7177125041066 167.13911348866577 Z"
-      />
-    </svg>
-  )
-}
 
 /** 更新状态一行说清；错误细节另有 settings-error，这里不堆长文。 */
 function updateStatusText(state: UpdateState | null, t: Translate): string {
@@ -114,7 +87,7 @@ export function AboutSection() {
       {/* 品牌卡：星标 + 名字 + 版本。版本取不到就只显示品牌名。 */}
       <section className="settings-card about-brand-card">
         <div className="about-brand">
-          <StarMark />
+          <PolarisMark size={28} />
           <span className="about-brand-name">Polaris</span>
           {version && (
             <>
