@@ -3,6 +3,7 @@ import type { UpdateState } from '@shared/types'
 import { useUpdateStore } from '../../stores/useUpdateStore'
 import { useAppVersion } from '../../stores/useAppVersion'
 import { useT, type Translate } from '../../stores/useLocaleStore'
+import { RefreshCw } from '../Icon'
 import { SettingsRow } from './SettingsRow'
 
 // 四芒星品牌标：与 build/icon.svg 同一几何与釉面渐变（teal→sky→violet）。
@@ -134,6 +135,7 @@ export function AboutSection() {
         }>
           {update?.status === 'downloaded' ? (
             <button className="update-action ready" onClick={openUpdateDialog}>
+              <RefreshCw size={13} aria-hidden="true" />
               {t('settings.viewUpdate')}
             </button>
           ) : (
@@ -146,6 +148,7 @@ export function AboutSection() {
                 update?.status === 'downloading'
               }
             >
+              <RefreshCw size={13} aria-hidden="true" />
               {t('settings.checkUpdate')}
             </button>
           )}
@@ -154,6 +157,12 @@ export function AboutSection() {
 
       {/* 致谢与声明：字体 / 图标随安装包的许可见声明目录（harness 门控在主进程）。 */}
       <section className="settings-card">
+        <div className="settings-card-head">
+          <div className="settings-card-label">{t('settings.creditsTitle')}</div>
+          <button className="backup-btn backup-btn--small" onClick={() => void openNoticesDir()}>
+            {t('settings.aboutOpenNotices')}
+          </button>
+        </div>
         <div className="about-credits">
           <div className="about-credit-row">
             <span className="about-credit-label">{t('settings.fonts')}</span>
@@ -168,11 +177,6 @@ export function AboutSection() {
             {/* 声明路径语言中立（同字体名先例），mono 呈现不再逐语言进词典。 */}
             <span className="about-credit-paths">resources/NOTICE · resources/licenses/</span>
           </div>
-        </div>
-        <div className="settings-card-actions">
-          <button className="backup-btn backup-btn--small" onClick={() => void openNoticesDir()}>
-            {t('settings.aboutOpenNotices')}
-          </button>
         </div>
         {noticesError && (
           <div className="settings-error" role="alert">{noticesError}</div>

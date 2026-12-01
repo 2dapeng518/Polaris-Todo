@@ -167,7 +167,7 @@ const backupSchema = z.object({
   // 旧备份没有这两个字段，缺省即「没有标签数据」。
   tags: z.array(backupTagSchema).optional().default([]),
   taskTags: z.array(backupTaskTagSchema).optional().default([]),
-  // 旧备份没有这个字段，缺省即「没有检查清单数据」。
+  // 旧备份没有这个字段，缺省即「没有子任务数据」。
   subtasks: z.array(backupSubtaskSchema).optional().default([])
 })
 

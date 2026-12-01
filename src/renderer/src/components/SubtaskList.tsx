@@ -10,7 +10,7 @@ type SubtaskListProps = {
   done: number
 }
 
-// 轻量检查清单：只有标题与完成态，没有日期/提醒/重复/项目/优先级。
+// 子任务列表：只有标题与完成态，没有日期/提醒/重复/项目/优先级。
 // 父任务的完成与子任务互不联动（方案第 5 条），所以这里不读 task.completed。
 export function SubtaskList({ taskId, total, done }: SubtaskListProps) {
   const t = useT()

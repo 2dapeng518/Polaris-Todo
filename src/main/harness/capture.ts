@@ -149,7 +149,7 @@ async function captureRecurrenceScreenshot(filename: string): Promise<void> {
   )
   await new Promise((resolve) => setTimeout(resolve, 300))
   await mainWindow.webContents.executeJavaScript(
-    `document.querySelector('.detail-close')?.click()`
+    `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`
   )
   await new Promise((resolve) => setTimeout(resolve, 200))
 }
@@ -184,7 +184,7 @@ async function captureReminderDetailScreenshot(filename: string): Promise<void> 
   await captureTo(filename)
 
   await mainWindow.webContents.executeJavaScript(
-    `document.querySelector('.detail-close')?.click()`
+    `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`
   )
   await new Promise((resolve) => setTimeout(resolve, 300))
 }

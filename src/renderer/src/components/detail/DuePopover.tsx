@@ -56,7 +56,12 @@ export function DuePopover({ task, onPatch, onClose }: DetailPopoverProps) {
       <div className="detail-popover-title detail-popover-head">
         <span>{t('detail.popover.due')}</span>
         <span className="detail-popover-readout">
-          {task.dueAt ? formatDue(task.dueAt, locale) : t('detail.notSet')}
+          {task.dueAt
+            ? formatDue(task.dueAt, locale, {
+                timeExplicit: !task.allDay,
+                markOverdue: !task.completed && !task.allDay
+              })
+            : t('detail.notSet')}
         </span>
       </div>
       <div className="detail-chips detail-popover-quick" role="group" aria-label={t('detail.quickDue')}>

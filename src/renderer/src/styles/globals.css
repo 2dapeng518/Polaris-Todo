@@ -24,8 +24,8 @@
   --accent-rgb: 94, 234, 212;
   --accent-2-rgb: 167, 139, 250;
   --danger-rgb: 251, 113, 133;
-  --priority-low-rgb: 129, 140, 248;
-  --priority-mid-rgb: 251, 191, 36;
+  --priority-low-rgb: 147, 197, 253;
+  --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 240, 171, 252;
   --shadow-rgb: 0, 0, 0;
   --surface-1: rgba(255, 255, 255, 0.02);
@@ -42,9 +42,9 @@
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
   --ring-track: rgba(255, 255, 255, 0.07);
-  --priority-low: #c7d2fe;
-  --priority-mid: #fcd34d;
-  --priority-high: #fda4af;
+  --priority-low: #93c5fd;
+  --priority-mid: #fde047;
+  --priority-high: #f87171;
   --mark-a: #5eead4;
   --mark-b: #a78bfa;
   --inner-highlight: rgba(255, 255, 255, 0.045);
@@ -111,8 +111,8 @@
   --accent-rgb: 15, 118, 110;
   --accent-2-rgb: 124, 58, 237;
   --danger-rgb: 190, 18, 60;
-  --priority-low-rgb: 79, 70, 229;
-  --priority-mid-rgb: 217, 119, 6;
+  --priority-low-rgb: 29, 78, 216;
+  --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 219, 39, 119;
   --shadow-rgb: 23, 26, 33;
   --surface-1: rgba(255, 255, 255, 0.55);
@@ -129,9 +129,9 @@
   --done-line: rgba(23, 26, 33, 0.2);
   --swatch-ring: #1f2937;
   --ring-track: rgba(23, 26, 33, 0.08);
-  --priority-low: #4338ca;
-  --priority-mid: #b45309;
-  --priority-high: #be123c;
+  --priority-low: #1d4ed8;
+  --priority-mid: #854d0e;
+  --priority-high: #b91c1c;
   --mark-a: #0f766e;
   --mark-b: #7c3aed;
   --inner-highlight: rgba(255, 255, 255, 0.9);
@@ -168,7 +168,7 @@
   --accent-2-rgb: 147, 197, 253;
   --danger-rgb: 251, 113, 133;
   --priority-low-rgb: 147, 197, 253;
-  --priority-mid-rgb: 251, 191, 36;
+  --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 125, 211, 252;
   --shadow-rgb: 0, 0, 0;
   --surface-1: rgba(255, 255, 255, 0.02);
@@ -185,9 +185,9 @@
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
   --ring-track: rgba(255, 255, 255, 0.07);
-  --priority-low: #bfdbfe;
-  --priority-mid: #fcd34d;
-  --priority-high: #fda4af;
+  --priority-low: #93c5fd;
+  --priority-mid: #fde047;
+  --priority-high: #f87171;
   --mark-a: #5eead4;
   --mark-b: #93c5fd;
   --inner-highlight: rgba(255, 255, 255, 0.045);
@@ -223,8 +223,8 @@
   --accent-rgb: 13, 110, 102;
   --accent-2-rgb: 154, 52, 18;
   --danger-rgb: 190, 18, 60;
-  --priority-low-rgb: 79, 70, 229;
-  --priority-mid-rgb: 180, 83, 9;
+  --priority-low-rgb: 29, 78, 216;
+  --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 217, 119, 6;
   --shadow-rgb: 40, 33, 24;
   --surface-1: rgba(255, 252, 246, 0.55);
@@ -241,9 +241,9 @@
   --done-line: rgba(40, 33, 24, 0.22);
   --swatch-ring: #292018;
   --ring-track: rgba(40, 33, 24, 0.09);
-  --priority-low: #4338ca;
-  --priority-mid: #b45309;
-  --priority-high: #be123c;
+  --priority-low: #1d4ed8;
+  --priority-mid: #854d0e;
+  --priority-high: #b91c1c;
   --mark-a: #0d6e66;
   --mark-b: #9a3412;
   --inner-highlight: rgba(255, 255, 255, 0.9);
@@ -279,8 +279,8 @@
   --accent-rgb: 13, 110, 102;
   --accent-2-rgb: 7, 89, 133;
   --danger-rgb: 190, 18, 60;
-  --priority-low-rgb: 79, 70, 229;
-  --priority-mid-rgb: 180, 83, 9;
+  --priority-low-rgb: 29, 78, 216;
+  --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 56, 189, 248;
   --shadow-rgb: 23, 42, 58;
   --surface-1: rgba(255, 255, 255, 0.55);
@@ -297,9 +297,9 @@
   --done-line: rgba(23, 42, 58, 0.2);
   --swatch-ring: #1f2937;
   --ring-track: rgba(23, 42, 58, 0.08);
-  --priority-low: #4338ca;
-  --priority-mid: #b45309;
-  --priority-high: #be123c;
+  --priority-low: #1d4ed8;
+  --priority-mid: #854d0e;
+  --priority-high: #b91c1c;
   --mark-a: #0d6e66;
   --mark-b: #075985;
   --inner-highlight: rgba(255, 255, 255, 0.9);
@@ -336,8 +336,8 @@
   --accent-rgb: 94, 234, 212;
   --accent-2-rgb: 134, 239, 172;
   --danger-rgb: 251, 113, 133;
-  --priority-low-rgb: 134, 239, 172;
-  --priority-mid-rgb: 251, 191, 36;
+  --priority-low-rgb: 147, 197, 253;
+  --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 74, 222, 128;
   --shadow-rgb: 0, 0, 0;
   --surface-1: rgba(255, 255, 255, 0.02);
@@ -354,9 +354,9 @@
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
   --ring-track: rgba(255, 255, 255, 0.07);
-  --priority-low: #bbf7d0;
-  --priority-mid: #fcd34d;
-  --priority-high: #fda4af;
+  --priority-low: #93c5fd;
+  --priority-mid: #fde047;
+  --priority-high: #f87171;
   --mark-a: #5eead4;
   --mark-b: #86efac;
   --inner-highlight: rgba(255, 255, 255, 0.045);
@@ -502,7 +502,6 @@ textarea {
    Anything already bordered with --accent drops that border while focused, so
    only one accent edge is ever visible. Keep new accent controls in this list. */
 .reminder-primary:focus-visible,
-.detail-action-primary:focus-visible,
 .empty-cta:focus-visible,
 .task-check.done:focus-visible,
 .switch.on:focus-visible,
@@ -743,8 +742,12 @@ textarea {
     transition: grid-template-columns 220ms var(--ease-out);
   }
 
+  /* 第三列走 --detail-width（宽屏可拖，见 .detail-resize）。min() 兜住窗口
+     变窄：主区（侧栏 + 任务区）至少留 640px，再宽才轮到详情。 */
   .app-body.has-inspector {
-    grid-template-columns: var(--sidebar-width-current) minmax(0, 1fr) 360px;
+    grid-template-columns:
+      var(--sidebar-width-current) minmax(0, 1fr)
+      clamp(320px, var(--detail-width, 360px), min(720px, calc(100vw - 640px)));
   }
 }
 
@@ -757,8 +760,9 @@ textarea {
   gap: var(--space-1);
   width: var(--sidebar-width-current);
   padding: var(--space-2) var(--space-3) var(--space-4);
-  border-right: 1px solid var(--line);
-  background: var(--sidebar-bg);
+  /* 导航列不再是一块独立的纸：底色交给画布与极光，去掉右侧硬线与渐变
+     背景。分组结构靠间距、选中底与文字层级表达，窗口看起来是一整张纸。 */
+  background: transparent;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1270,6 +1274,32 @@ textarea {
   margin: 0 auto;
 }
 
+/* 滚动内容顶部的柔化带：与页脚渐隐对称，标题和列表行从顶部滚出时不再被
+   硬边直切。sticky 粘在滚动容器顶，负 margin 抵消占位，只在离开原位后亮。 */
+.scroll-fade-top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 28px;
+  margin-bottom: -28px;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s var(--ease-out);
+}
+
+.main.can-scroll-up .scroll-fade-top {
+  opacity: 1;
+}
+
+/* 流式视图（任务列表 / 统计）：inner 高度随内容增长（flex-shrink: 0）。
+   否则它被钳在视口高，列表溢出到 inner 之外，sticky 页脚又会盖住最后
+   34px——滚到底也看不到最后一行，展开分组只是碰巧滚到位。
+   日历与矩阵必须钳高（网格按视口自适应），不进这个规则。 */
+.main.main--flow .main-inner {
+  flex: 1 0 auto;
+}
+
 .view-header {
   display: flex;
   align-items: flex-end;
@@ -1621,6 +1651,59 @@ textarea {
   letter-spacing: 0.04em;
 }
 
+/* 标签面板的新建行：输入 + 保存。标签没有文本 token 语法，保存即写库并
+   立刻贴到当前草稿上；重名由 DB 复用已有行，不会建出重复标签。 */
+.qa-tag-create {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 6px;
+}
+
+.qa-tag-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: 0;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s var(--ease-out);
+}
+
+.qa-tag-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.qa-tag-input:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.34);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.07);
+}
+
+.qa-tag-save {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
+  transition: opacity 0.16s;
+}
+
+.qa-tag-save:disabled {
+  opacity: 0.4;
+}
+
 .qa-flag-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1642,23 +1725,13 @@ textarea {
     color 0.16s;
 }
 
-.qa-flag[data-priority='1'] {
-  color: var(--priority-low);
-}
-
-.qa-flag[data-priority='2'] {
-  color: var(--priority-mid);
-}
-
-.qa-flag[data-priority='3'] {
-  color: var(--priority-high);
-}
-
 .qa-flag:hover:not(:disabled) {
   background: var(--hover);
 }
 
-.qa-flag[aria-checked='true'] {
+/* 选中态跟着 aria-pressed 走：早先写成 aria-checked，而按钮实际只设了
+   aria-pressed，选中底色从来没生效过。 */
+.qa-flag[aria-pressed='true'] {
   background: var(--hover-strong);
 }
 
@@ -1726,11 +1799,21 @@ textarea {
 
 /* ---------- quick add parse strip ---------- */
 
+/* 状态层（解析条 / 提交回执）钉在卡片底边外侧，占住 composer 与列表之间
+   预留的 44px（30px 层高 + 14px 呼吸）。绝对定位是刻意的：高度动画会推动
+   整张列表，回执文字也会被同时收起的解析条顶走。固定 30px 高、内容一律
+   单行，出现和消失都不改变外壳高度；焦点环靠 overflow-clip-margin 留 4px。 */
 .quick-add-parse {
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  left: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 16px 10px;
+  height: 30px;
+  padding: 0 16px;
 }
 
 .qa-lead {
@@ -1761,10 +1844,11 @@ textarea {
 .qa-chips {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .qa-chip {
@@ -1839,12 +1923,19 @@ textarea {
 }
 
 .quick-add-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 16px 10px;
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 30px;
+  padding: 0 16px;
+  overflow: hidden;
   color: var(--text-tertiary);
   font-size: 11px;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .quick-add-note.error {
@@ -1855,6 +1946,13 @@ textarea {
 
 .task-sections {
   margin-top: var(--space-6);
+}
+
+/* 只有紧跟 composer 的列表要让出状态层：30px 解析条/回执 + 14px 呼吸。
+   状态层绝对定位在卡片底边外侧，列表顶边必须始终固定。已完成视图没有
+   composer，沿用普通间距。 */
+.quick-add-shell + .task-sections {
+  margin-top: 44px;
 }
 
 .task-section {
@@ -1880,8 +1978,10 @@ textarea {
 }
 
 /* 已完成区折叠开关：整行可点的区头按钮，视觉沿用 .section-label。
-   计数 tabular-nums 防数字位数变化时宽度跳动；chevron 随展开态旋转。 */
-.completed-toggle {
+   计数 tabular-nums 防数字位数变化时宽度跳动；chevron 随展开态旋转。
+   待办 / 无期限两个分组共用同一套开关，类名为 .section-toggle。 */
+.completed-toggle,
+.section-toggle {
   width: 100%;
   border: 0;
   background: none;
@@ -1890,7 +1990,8 @@ textarea {
   cursor: pointer;
 }
 
-.completed-toggle:hover {
+.completed-toggle:hover,
+.section-toggle:hover {
   color: var(--text-secondary);
 }
 
@@ -1898,12 +1999,14 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.completed-chevron {
+.completed-chevron,
+.section-chevron {
   flex-shrink: 0;
   transition: transform 160ms var(--ease-out);
 }
 
-.completed-toggle[aria-expanded='true'] .completed-chevron {
+.completed-toggle[aria-expanded='true'] .completed-chevron,
+.section-toggle[aria-expanded='true'] .section-chevron {
   transform: rotate(90deg);
 }
 
@@ -1925,6 +2028,87 @@ textarea {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0;
+}
+
+/* 任务视图头部的排序 / 设置按钮与菜单：浮层词汇沿用矩阵菜单
+   （panel-bg + line-strong + 行 hover），尺寸与锚定宽度保持一致。 */
+.view-tool-trigger {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: default;
+  transition:
+    border-color 0.16s,
+    color 0.16s;
+}
+
+.view-tool-trigger:hover,
+.view-tool-trigger[aria-expanded='true'] {
+  border-color: rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+}
+
+.view-menu {
+  position: fixed;
+  z-index: 60;
+  width: 180px;
+  max-height: min(320px, calc(100vh - 80px));
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  box-shadow:
+    0 16px 40px rgba(var(--shadow-rgb), 0.32),
+    inset 0 1px 0 var(--inner-highlight);
+  color: var(--text);
+  outline: none;
+}
+
+.view-menu-group {
+  padding: 6px 8px 2px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.view-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+}
+
+.view-menu-row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.view-menu-row.is-active {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+
+.view-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-list {
@@ -2018,7 +2202,12 @@ textarea {
 }
 
 .task-title {
-  display: block;
+  /* 列表行只给三行：超长标题截断成省略号，认全名去详情；否则一条长任务会
+     把行高撑到四五行，列表的扫描节奏全乱。 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
@@ -2091,12 +2280,36 @@ textarea {
   filter: brightness(0.82) saturate(1.15);
 }
 
+/* 优先级旗标（PriorityFlag）：全应用唯一实现。四档统一实心，只靠颜色分级
+   （无灰 / 低蓝 / 中黄 / 高红）；色值与详情色点、日历圆点、四象限 tint 同源。 */
+.priority-flag {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+.priority-flag[data-priority='1'] {
+  color: var(--priority-low);
+}
+
+.priority-flag[data-priority='2'] {
+  color: var(--priority-mid);
+}
+
+.priority-flag[data-priority='3'] {
+  color: var(--priority-high);
+}
+
 .meta-priority {
   color: var(--priority-mid);
 }
 
-.meta-priority-high {
+.meta-priority[data-priority='3'] {
   color: var(--priority-high);
+}
+
+/* 行内旗与文字同色：颜色由行容器统一给，旗子不再自报档位色。 */
+.meta-priority .priority-flag {
+  color: currentColor;
 }
 
 .meta-completed {
@@ -2272,17 +2485,90 @@ textarea {
   animation: detail-in 180ms var(--ease-out);
 }
 
-/* 宽屏检查器：列宽在 0↔360 之间过渡，但面板自身固定 360 宽——过渡期间由
-   窗口裁切，面板随列一起滑入/滑出，内部文本不会逐帧重排（列宽跟着动画时
-   内容会被压扁再展开，边缘看着一顿一顿的）。
-   顶边补一条 `--line-strong`：标题栏最右侧是窗口自己的圆角，页眉没有上边界
-   时会和标题栏粘成一片；这条线让页眉成为独立的面板条，圆角明确归属窗口。
-   顶边与左边同为外边界用同一档色，页眉自己的下分隔仍走 `--line`。 */
+/* 宽屏检查器：整列全高——从窗口顶一直到底（含标题栏右侧），右贴窗沿。
+   顶部 48px 让给窗口按钮与拖拽区（内容从标题栏下开始），面板背景仍顶格，
+   看起来就是「右侧整列」。与主体之间只留一条 `--line` 淡线。
+   列宽跟随 --detail-width（拖动左缘改）；开合与主区列宽同寿，滑入滑出。 */
 .detail-pane-wide {
-  width: 360px;
-  min-width: 360px;
-  justify-self: start;
-  border-top: 1px solid var(--line-strong);
+  position: fixed;
+  z-index: 15;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: clamp(320px, var(--detail-width, 360px), min(720px, calc(100vw - 640px)));
+  min-width: 0;
+  height: auto;
+  padding-top: var(--titlebar-height);
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+  animation: detail-fixed-in 220ms var(--ease-out);
+}
+
+.detail-pane-wide.is-leaving {
+  animation: detail-fixed-out 220ms var(--ease-out) forwards;
+}
+
+@keyframes detail-fixed-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes detail-fixed-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 详情栏左缘的拖动条：6px 热区骑在分隔线上，常态透明，hover 亮一条 2px
+   accent 线；键盘聚焦走默认 accent 外环。只在宽屏由组件渲染。
+   从标题栏下沿开始（顶部 48px 是窗口拖拽与系统按钮区），到窗口底。 */
+.detail-resize {
+  position: fixed;
+  z-index: 16;
+  top: var(--titlebar-height);
+  bottom: 0;
+  right: calc(clamp(320px, var(--detail-width, 360px), min(720px, calc(100vw - 640px))) - 3px);
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.detail-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 0.16s var(--ease-out);
+}
+
+.detail-resize:hover::after {
+  background: rgba(var(--accent-rgb), 0.55);
+}
+
+.detail-resize:focus-visible {
+  border-radius: 2px;
+  outline-offset: -2px;
+}
+
+/* 拖动期锁掉文本选择与列宽过渡：否则选区会和 220ms 缓动一起把拖动手感拖垮。 */
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing .app-body {
+  transition: none;
 }
 
 /* 关闭后的 240ms：面板仍在滑出，不接受交互也不再进无障碍树。 */
@@ -2394,8 +2680,8 @@ textarea {
 }
 
 /* 正文是唯一的滚动容器：子项按自然高度排布，绝不压缩。默认 flex-shrink:1
-   会在内容超长时把标题 textarea 从 62px 压回 min-height（30px），两行标题
-   被裁；溢出只该由 .detail-body 自己滚。 */
+   会在内容超长时把标题 textarea 从 88px（三行）压回 min-height（30px），
+   长标题被裁；溢出只该由 .detail-body 自己滚。 */
 .detail-body > * {
   flex: none;
 }
@@ -2404,7 +2690,7 @@ textarea {
   display: block;
   width: 100%;
   min-height: 30px;
-  max-height: 62px;
+  max-height: 88px;
   padding: 0;
   border: 0;
   outline: 0;
@@ -2516,34 +2802,38 @@ textarea {
   color: var(--text);
 }
 
+/* 完成是详情里的辅助动作：列表行已有复选框，这里留入口是为了窄屏打开详情
+   时不必先收起面板再勾选。视觉降为 accent 描边——整页唯一的实心主按钮会压
+   过标题，把「标题 → 正文」的阅读主线打断。 */
 .detail-action-primary {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.detail-action-primary:hover {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent);
-  filter: brightness(1.05);
-}
-
-.detail-action-primary.is-done {
-  border-color: rgba(var(--accent-rgb), 0.3);
+  border-color: rgba(var(--accent-rgb), 0.32);
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
 }
 
-.detail-action-primary.is-done:hover {
+.detail-action-primary:hover {
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
   filter: none;
 }
 
-/* 次要动作降为 ghost：完成是唯一实心主行动。「今天 18:00」只是快捷设置，
-   「已提醒」是状态而不是按钮——状态用 accent 点表示，不再做成第三个胶囊。 */
+/* 已完成是状态而不是待办行动：撤销入口退回中性描边，不再和「未完成」抢色。 */
+.detail-action-primary.is-done {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.detail-action-primary.is-done:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--text);
+  filter: none;
+}
+
+/* 次要动作降为 ghost：「今天 18:00」只是快捷设置，「已提醒」是状态而不是
+   按钮——状态用 accent 点表示，不再做成第三个胶囊。 */
 .detail-action-ghost {
   height: 30px;
   padding: 0 8px;
@@ -2577,40 +2867,434 @@ textarea {
   flex: none;
 }
 
+/* 备注是任务正文：和动作行拉开一档间距，读作「标题 → 正文」而不是动作行
+   下面的第四个字段。默认就占一块正文区（约八行），不是一行高的输入框；
+   上方工具栏负责局部格式，正文本身仍是透明书写面。 */
 .detail-notes-wrap {
-  margin: 0 -10px;
+  position: relative;
+  margin: 8px -10px 0;
+}
+
+/* 正文框：工具栏嵌在框内顶部，下面的 contentEditable 与它共用同一张表面；
+   工具栏不再单独描边，整块读作一个编辑器。 */
+.notes-editor-shell {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
+  box-shadow: inset 0 1px 0 var(--inner-highlight);
+  transition: border-color 0.16s var(--ease-out);
+}
+
+.notes-editor-shell:hover {
+  border-color: var(--line-strong);
+}
+
+.notes-editor-shell:focus-within {
+  border-color: rgba(var(--accent-rgb), 0.32);
+}
+
+.notes-editor-shell .notes-toolbar {
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.notes-editor-shell .notes-link-popover {
+  margin: 6px 8px;
+}
+
+.notes-editor-shell .detail-notes {
+  border-radius: 0;
+  background: transparent;
+}
+
+/* 表面本身已经给出书写区，正文再叠 hover/focus 底会变成第二层色块。 */
+.notes-editor-shell .detail-notes:hover:not(:focus-visible),
+.notes-editor-shell .detail-notes:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 工具栏：正文框顶部的一行，窄详情列自动折成两行；按钮按住不抢编辑器
+   焦点（否则 execCommand 拿不到选区）。 */
+.notes-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 2px 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  box-shadow: 0 6px 16px rgba(var(--shadow-rgb), 0.1);
+}
+
+.notes-tool-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+  transition:
+    background 0.14s var(--ease-out),
+    color 0.14s var(--ease-out);
+}
+
+.notes-tool-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.notes-tool-btn:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.notes-tool-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line);
+}
+
+/* 链接输入夹在工具栏与正文之间（工具栏窄窗会折两行，不能按固定 top 浮层）；
+   点面板内部不收起，其他区域或 Esc 收起。 */
+.notes-link-popover {
+  display: flex;
+  gap: 6px;
+  margin: 0 2px 6px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  box-shadow: 0 12px 28px rgba(var(--shadow-rgb), 0.28);
+}
+
+.notes-link-popover input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: 0;
+}
+
+.notes-link-popover input:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.34);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.07);
+}
+
+.notes-link-popover button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: default;
 }
 
 .detail-notes {
   display: block;
   width: 100%;
-  min-height: 36px;
-  max-height: 40vh;
-  padding: 8px 10px;
+  min-height: 220px;
+  max-height: 50vh;
+  padding: 12px 14px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--text);
-  font-size: 13px;
-  line-height: 1.65;
-  resize: none;
+  font-size: 14.5px;
+  line-height: 1.75;
   overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: 0;
   transition:
     box-shadow 0.16s var(--ease-out),
     background 0.16s;
 }
 
-.detail-notes::placeholder {
-  color: var(--text-tertiary);
+/* 正文不画输入框：聚焦只留一层极淡的底，不套 accent 描边和光晕——那是表单
+   字段的语言，套在正文上会让整块读作「一个要填的框」。 */
+.detail-notes:focus-visible {
+  background: rgba(var(--accent-rgb), 0.03);
+  box-shadow: none;
 }
 
-/* 去边框的写作面靠悬停面补可供性：悬停给行级浅底，聚焦仍走柔光。 */
+/* 空正文靠悬停浅底告诉用户这块可以点进去写；聚焦只加深一点底色。 */
 .detail-notes:hover:not(:focus-visible) {
   background: var(--hover);
 }
 
+/* 正文里的富文本结构：字号、间距与主界面同一套 token。 */
+.notes-editor h1,
+.notes-editor h2,
+.notes-editor h3 {
+  margin: 10px 0 6px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.notes-editor h1 {
+  font-size: 20px;
+}
+
+.notes-editor h2 {
+  font-size: 17px;
+}
+
+.notes-editor h3 {
+  font-size: 15.5px;
+}
+
+.notes-editor p {
+  margin: 0 0 6px;
+}
+
+.notes-editor ul,
+.notes-editor ol {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+
+.notes-editor li {
+  margin: 2px 0;
+}
+
+.notes-editor blockquote {
+  margin: 8px 0;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid rgba(var(--accent-rgb), 0.45);
+  color: var(--text-secondary);
+}
+
+.notes-editor pre {
+  margin: 8px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.notes-editor code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover-strong);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.notes-editor pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.notes-editor s,
+.notes-editor strike,
+.notes-editor del {
+  text-decoration: line-through;
+}
+
+.notes-editor mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(var(--priority-mid-rgb), 0.28);
+  color: inherit;
+}
+
+.notes-editor a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 待办清单：li 左缘的方块就是开关；点击左侧 26px 由 NotesEditor 切换
+   data-checked，正文文字不受影响。 */
+.notes-editor ul[data-checklist='true'] {
+  padding-left: 4px;
+  list-style: none;
+}
+
+.notes-editor ul[data-checklist='true'] > li {
+  position: relative;
+  padding-left: 24px;
+}
+
+.notes-editor ul[data-checklist='true'] > li::before {
+  content: '';
+  position: absolute;
+  top: 0.38em;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--check-border);
+  border-radius: 4px;
+  background: var(--surface-1);
+}
+
+.notes-editor ul[data-checklist='true'] > li[data-checked='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.notes-editor ul[data-checklist='true'] > li[data-checked='true']::after {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 5px;
+  width: 5px;
+  height: 8px;
+  border: solid var(--on-accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.notes-editor ul[data-checklist='true'] > li[data-checked='true'] {
+  color: var(--text-tertiary);
+}
+
+/* 沉浸书写：整窗门户。顶部留出系统窗口按钮区，正文居中一栏，工具栏钉底。
+   正文和工具栏共用一个滚动容器之外的两块固定区域，长文只滚正文。 */
+.notes-immersive {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--titlebar-height);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.notes-immersive-drag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--titlebar-height);
+  -webkit-app-region: drag;
+}
+
+.notes-immersive-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 20px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.notes-immersive-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.notes-immersive-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.notes-immersive-close:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.notes-immersive-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* DOM 顺序是工具栏 → 链接条 → 正文；沉浸态用 order 把工具栏钉到底部。 */
+.notes-immersive-body .notes-toolbar {
+  order: 3;
+  flex: none;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 8px auto 16px;
+}
+
+.notes-immersive-body .notes-link-popover {
+  order: 2;
+  flex: none;
+  width: min(760px, calc(100% - 48px));
+  margin: 0 auto 6px;
+}
+
+.notes-immersive-body .notes-editor {
+  order: 1;
+  flex: 1;
+  width: min(760px, 100%);
+  min-height: 0;
+  max-height: none;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+  overflow-y: auto;
+  font-size: 18px;
+  line-height: 1.9;
+  background: transparent;
+}
+
+.notes-immersive-body .notes-editor:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+.notes-immersive-body .notes-editor h1 {
+  font-size: 28px;
+}
+
+.notes-immersive-body .notes-editor h2 {
+  font-size: 24px;
+}
+
+.notes-immersive-body .notes-editor h3 {
+  font-size: 20px;
+}
+
 /* ---------- attachments ---------- */
-/* 附件区在备注与检查清单之间：图片走 78px 缩略图网格，其余走文件行。
+/* 附件区在备注与子任务之间：图片走 78px 缩略图网格，其余走文件行。
    拖放时整个详情面板盖一层 dashed accent 提示（pointer-events: none，
    drop 事件仍落在下面的 detail-body 上）。 */
 
@@ -2951,7 +3635,7 @@ textarea {
 /* 聚焦视觉走文件顶部「柔和聚焦」组规则。 */
 
 /* ---------- checklist ---------- */
-/* 轻量检查清单：只有勾选、行内标题、删除与底部连续添加。没有拖拽手柄，
+/* 子任务列表：只有勾选、行内标题、删除与底部连续添加。没有拖拽手柄，
    排序固定为添加顺序（sort_order 由 DB 递增，MVP 不做重排）。 */
 
 .detail-checklist {
@@ -4416,12 +5100,18 @@ button.calendar-daynum:hover {
   color: var(--warning);
 }
 
+/* 日历 chip 的优先级点按档位取色（中琥珀 / 高玫红），不再借用品牌 accent——
+   否则「高优先级」在日历里会被读成普通品牌装饰。 */
 .calendar-chip-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--priority-mid);
   flex-shrink: 0;
+}
+
+.calendar-chip-dot[data-priority='3'] {
+  background: var(--priority-high);
 }
 
 .calendar-chip-title {
@@ -5657,7 +6347,7 @@ button.calendar-daynum:hover {
   }
 }
 
-/* 标签编辑区：已贴 chip + 新建输入行 + 建议 chip。输入行与检查清单的
+/* 标签编辑区：已贴 chip + 新建输入行 + 建议 chip。输入行与子任务的
    「添加子任务…」同一语言——无框、行尾 +：标签是可选元数据，不该成为
    详情面板里唯一满宽描边的控件。 */
 .detail-tags {
@@ -6981,6 +7671,8 @@ button.calendar-daynum:hover {
     height: 42px;
   }
 
+  /* 已完成视图没有 composer 状态层，低高度档恢复紧凑间距；带 composer
+     的列表由上面的 `.quick-add-shell + .task-sections` 规则守住 44px。 */
   .task-sections {
     margin-top: 14px;
   }
@@ -7468,6 +8160,25 @@ button.calendar-daynum:hover {
   flex: none;
 }
 
+/* 设置导航的选中态：常驻浅底 + 左侧 accent 竖条 + 半粗文字。不能只靠图标
+   变青绿——颜色之外还要有形状与字重，弱视/灰度下也能读。 */
+.settings-nav .settings-nav-item.active {
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--text);
+  font-weight: 550;
+}
+
+.settings-nav .settings-nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 /* 「关于」与上面的分类之间留一段弹性空白，钉在导航末尾。 */
 .settings-nav-spacer {
   flex: 1;
@@ -7491,12 +8202,20 @@ button.calendar-daynum:hover {
 }
 
 .settings-page-title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   color: var(--text);
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/* 每页统一说明：设置没有保存按钮，避免用户来回找。 */
+.settings-page-hint {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-1);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* 分组卡片：surface-1 底 + line 描边，半径 12（层级递减：窗口 → 卡 → 控件）。
@@ -7516,6 +8235,20 @@ button.calendar-daynum:hover {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
+}
+
+/* 卡片头部：组标题与页级/卡级动作同一行；卡片内的「打开声明目录」等
+   小动作不再坠在卡片底部。 */
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.settings-card-head > .settings-card-label {
+  margin: 0;
 }
 
 .settings-card > .settings-row {
@@ -7755,6 +8488,15 @@ button.calendar-daynum:hover {
 
 .theme-option.selected .theme-option-name {
   color: var(--text);
+  font-weight: 600;
+}
+
+/* 当前主题的气质文案常显，不用只靠 hover title 才能读到。 */
+.settings-theme-desc-line {
+  margin: 8px 0 4px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* ---------- 标题栏主题菜单 ---------- */
@@ -8014,11 +8756,37 @@ button.calendar-daynum:hover {
   color: var(--danger);
 }
 
-/* 令牌块：住在开关行下方，一道分隔线隔开；掩码盒 / 反馈槽 / 操作三段同行。 */
+/* 令牌块：独立卡内，掩码盒 / 反馈槽 / 操作三段同行。 */
 .mcp-token {
   margin-top: 0;
   padding: 8px 0 10px;
   border-top: 1px solid var(--line);
+}
+
+.mcp-token-card .mcp-token {
+  padding: 6px 0 8px;
+  border-top: 0;
+}
+
+/* 明文令牌的警示块：比普通说明更显眼，但不抢主按钮。 */
+.mcp-security-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.mcp-security-warning .lucide {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
 }
 
 .mcp-token-row {
@@ -8036,18 +8804,18 @@ button.calendar-daynum:hover {
   flex: none;
 }
 
+
 /* 备份按钮行的 flex:1 不该传进令牌操作行：按钮贴文字收窄。 */
 .mcp-token-actions .backup-btn {
   flex: none;
 }
 
-/* 自适应短掩码盒：宽度按「sk- + 头 12 + … + 尾 12」的内容定（等宽 0.6em
-   advance + 内边距与边框），头尾各 k hex 由 JS 按盒宽算、k clamp [4,12]——
-   旧面板的半幅盒宽天然只到 k≈12，独立窗口是整页宽，不封顶会把 64 位里的
-   61 位亮出来。中段照藏；盒高恒一行不随状态跳。用法说明在 title。 */
+/* 前四后四短掩码盒：sk- + 头 4 + 5 个星号 + 尾 4，共 16 个等宽字符；盒宽
+   按 16ch 定，令牌盒与客户端配置块显示同一串。中段永不上屏，盒高恒一行
+   不随状态跳。用法说明在 title。 */
 .mcp-token-box {
   flex: none;
-  width: calc(28 * 0.6em + 20px);
+  width: calc(16ch + 20px);
   display: block;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -8076,7 +8844,55 @@ button.calendar-daynum:hover {
   text-overflow: ellipsis;
 }
 
+/* 窄设置窗（720 档）：令牌盒与操作同一行，用法说明落到下一行占满整行，
+   比把反馈槽挤成几像素宽更可读。必须放在基础 flex 规则之后，否则
+   `.mcp-token-slot { flex: 1 }` 会把 flex-basis 覆盖回去。 */
+@media (max-width: 800px) {
+  .mcp-token-row {
+    flex-wrap: wrap;
+  }
+
+  .mcp-token-slot {
+    order: 3;
+    flex: 1 1 100%;
+    white-space: normal;
+  }
+
+  .mcp-token-actions {
+    order: 2;
+  }
+}
+
 /* 说明：住在服务卡顶部，先讲能力与边界，再让用户决定是否启用。 */
+.settings-title-with-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-status-chip {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.settings-status-chip.is-ok {
+  border-color: rgba(var(--accent-rgb), 0.25);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent);
+}
+
+.settings-status-chip.is-error {
+  border-color: rgba(var(--danger-rgb), 0.25);
+  background: rgba(var(--danger-rgb), 0.08);
+  color: var(--danger);
+}
+
 .mcp-intro {
   margin: 12px 0 2px;
   color: var(--text-tertiary);
@@ -8235,8 +9051,11 @@ button.calendar-daynum:hover {
 
 /* 版本号归 mono（counts/timestamps 同类），随注脚色阶保持安静。 */
 .about-brand-version {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hover-strong);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
@@ -8265,9 +9084,16 @@ button.calendar-daynum:hover {
 .settings-dataloc-main {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  align-items: baseline;
+  gap: 4px;
+}
+
+.settings-dataloc-head {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .settings-dataloc-title {
@@ -8277,10 +9103,19 @@ button.calendar-daynum:hover {
   white-space: nowrap;
 }
 
+.settings-dataloc-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hover-strong);
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
 .settings-dataloc-path {
-  flex: 1;
   min-width: 0;
   color: var(--text-tertiary);
+  font-family: var(--font-mono);
   font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
@@ -8304,6 +9139,13 @@ button.calendar-daynum:hover {
   height: 24px;
   padding: 0 8px;
   font-size: 11px;
+}
+
+.settings-dataloc-copy {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
 }
 
 .switch {
@@ -8350,7 +9192,13 @@ button.calendar-daynum:hover {
 /* ---------- 快捷键页（键帽式列表） ---------- */
 /* 一行一个快捷键：左动作名、右键帽、最右编辑铅笔；点铅笔该行进入内联录制。 */
 .shortcut-list-card {
-  padding: 4px 16px;
+  padding: 0 16px;
+}
+
+/* 快捷键页信息密度高：标签与行距再收紧一档，默认窗高下仍不出现纵滚动。 */
+.shortcut-list-card .settings-card-label {
+  margin-top: 6px;
+  margin-bottom: 0;
 }
 
 .shortcut-list {
@@ -8363,7 +9211,7 @@ button.calendar-daynum:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 7px 4px;
+  padding: 4px 4px;
 }
 
 .shortcut-row + .shortcut-row {
@@ -8371,10 +9219,32 @@ button.calendar-daynum:hover {
 }
 
 .shortcut-label {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  gap: 2px;
   color: var(--text);
   font-size: 13px;
+}
+
+/* 全局行状态：已注册 / 已关闭 / 被占用；错误时换危险色，但有文字不靠颜色。 */
+.shortcut-status {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shortcut-status.shortcut-row-error {
+  white-space: normal;
+  overflow: visible;
+  color: var(--danger);
+}
+
+.shortcut-reset-all {
+  flex: none;
 }
 
 .shortcut-keys {
@@ -8393,7 +9263,7 @@ button.calendar-daynum:hover {
   align-items: center;
   justify-content: center;
   min-width: 24px;
-  height: 24px;
+  height: 22px;
   padding: 0 7px;
   border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
@@ -8852,6 +9722,35 @@ button.calendar-daynum:hover {
 /* 关于页的更新入口：一枚小按钮（复用 backup-btn 的样子，已下载时换「查看
    更新」并点亮强调色）；状态槽常驻一行，检查结果落槽不撑高页面——单行
    ellipsis，长错误全文进 title。 */
+/* 关于页的检查更新：与备份区同一套描边按钮语言，不再是裸文字。 */
+.update-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    border-color 0.16s,
+    color 0.16s;
+}
+
+.update-action:hover:not(:disabled) {
+  border-color: rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+}
+
+.update-action:disabled {
+  opacity: 0.45;
+}
+
 .update-action.ready {
   border-color: rgba(var(--accent-rgb), 0.3);
   color: var(--accent);

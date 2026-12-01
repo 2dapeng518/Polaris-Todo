@@ -66,7 +66,9 @@ export function ReminderView({ taskId }: { taskId: string }) {
             <Bell size={12} strokeWidth={1.9} aria-hidden="true" />
             <span>
               {t('reminder.title')}
-              {task?.remindAt ? ` · ${formatDue(task.remindAt, locale)}` : ''}
+              {task?.remindAt
+                ? ` · ${formatDue(task.remindAt, locale, { markOverdue: false })}`
+                : ''}
             </span>
           </div>
           <button
@@ -90,7 +92,12 @@ export function ReminderView({ taskId }: { taskId: string }) {
               </div>
             ) : (
               <div className="reminder-meta">
-                <span>{formatDue(task.dueAt, locale)}</span>
+                <span>
+                  {formatDue(task.dueAt, locale, {
+                    timeExplicit: !task.allDay,
+                    markOverdue: !task.completed && !task.allDay
+                  })}
+                </span>
                 {project && (
                   <span className="meta-project">
                     <span className="meta-dot" style={{ background: project.color }} />

@@ -14,15 +14,38 @@ export function isUpcoming(value: string | null): boolean {
   return isAfter(new Date(value), endOfDay(new Date()))
 }
 
-export function isOverdue(value: string | null): boolean {
+export function isOverdue(value: string | null, allDay = false): boolean {
   if (!value) return false
-  return isBefore(new Date(value), new Date())
+  const date = new Date(value)
+  // 全天任务的 dueAt 是当天 00:00；当天整天都不算逾期，跨天才算。
+  if (allDay) return isBefore(startOfDay(date), startOfDay(new Date()))
+  return isBefore(date, new Date())
+}
+
+type FormatDueOptions = {
+  /** 只有日期没有时刻的读数（全天任务）：不显示 00:00，也不在当天标逾期。 */
+  timeExplicit?: boolean
+  /** 提醒时间、已完成任务不适用「已逾期」语义。 */
+  markOverdue?: boolean
 }
 
 // One formatter for the whole app: quick-add chips, task rows, detail, palette,
-// reminder and the submit receipt all read the same truth table.
-export function formatDue(value: string | null, locale: Locale = DEFAULT_LOCALE): string {
-  return formatParsedDue(value, true, new Date(), locale)
+// reminder and the submit receipt all read the same truth table. Contexts that
+// are not deadlines opt out of the overdue prefix instead of inventing a
+// second formatter.
+export function formatDue(
+  value: string | null,
+  locale: Locale = DEFAULT_LOCALE,
+  options: FormatDueOptions = {}
+): string {
+  return formatParsedDue(
+    value,
+    options.timeExplicit ?? true,
+    new Date(),
+    locale,
+    undefined,
+    options.markOverdue ?? true
+  )
 }
 
 export function formatHeaderDate(locale: Locale = DEFAULT_LOCALE): string {

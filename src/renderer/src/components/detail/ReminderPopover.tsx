@@ -21,7 +21,9 @@ export function ReminderPopover({ task, onPatch, onClose }: DetailPopoverProps) 
       <div className="detail-popover-title detail-popover-head">
         <span>{t('detail.popover.reminder')}</span>
         <span className="detail-popover-readout">
-          {task.remindAt ? formatDue(task.remindAt, locale) : t('detail.notSet')}
+          {task.remindAt
+            ? formatDue(task.remindAt, locale, { markOverdue: false })
+            : t('detail.notSet')}
         </span>
       </div>
       <div className="detail-chips detail-popover-quick" role="group" aria-label={t('detail.quickReminder')}>

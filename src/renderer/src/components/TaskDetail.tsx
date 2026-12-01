@@ -5,7 +5,9 @@ import {
   useState,
   type ClipboardEvent as ReactClipboardEvent,
   type DragEvent as ReactDragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefObject
 } from 'react'
 import {
@@ -14,8 +16,7 @@ import {
   Check,
   Paperclip,
   Repeat2,
-  RotateCcw,
-  Trash2,
+    Trash2,
   X
 } from './Icon'
 import type { Task } from '@shared/types'
@@ -35,15 +36,24 @@ import { DuePopover, DUE_ESTIMATED_HEIGHT } from './detail/DuePopover'
 import { TimePopover, TIME_ESTIMATED_HEIGHT } from './detail/TimePopover'
 import { ReminderPopover, REMINDER_ESTIMATED_HEIGHT } from './detail/ReminderPopover'
 import { RepeatPopover, REPEAT_ESTIMATED_HEIGHT } from './detail/RepeatPopover'
+import { NotesEditor } from './detail/NotesEditor'
 import { ScheduleRow } from './detail/ScheduleRow'
 import { TagEditor } from './detail/TagEditor'
 import { defaultReminderAt, quickDuePreset } from './detail/presets'
-import { PRIORITIES, popoverLabel, priorityLabel, relativeTime, reminderSummary, timeSummary } from './detail/summary'
+import { PRIORITIES } from './PriorityFlag'
+import {
+  DETAIL_WIDTH_DEFAULT,
+  DETAIL_WIDTH_MAX,
+  DETAIL_WIDTH_MIN,
+  useDetailWidthStore
+} from '../stores/useDetailWidthStore'
+import { popoverLabel, priorityLabel, relativeTime, reminderSummary, timeSummary } from './detail/summary'
 import type { ScheduleKind, TaskPatch } from './detail/types'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export function TaskDetail() {
+  const t = useT()
   const selectedTaskId = useTaskStore((state) => state.selectedTaskId)
   // 单任务 selector：订阅整个 tasks 数组会让任何一行的变动都重渲染详情面板；
   // find 返回的是数组里的同一个对象引用，无关行变化时 selector 结果稳定。
@@ -60,6 +70,10 @@ export function TaskDetail() {
   // 固定 360 宽滑出窗口。否则面板瞬间消失、列表独自滑过来，边缘是突断的。
   const [leavingTask, setLeavingTask] = useState<Task | null>(null)
   const lastTaskRef = useRef<Task | null>(null)
+  // 宽屏详情栏宽度：拖动左缘改写，双击回默认。拖动期只改内存，松手才落盘。
+  const detailWidth = useDetailWidthStore((state) => state.width)
+  const setDetailWidth = useDetailWidthStore((state) => state.setWidth)
+  const resizingRef = useRef(false)
 
   useFocusTrap(paneRef, !wide && Boolean(task) && !paletteOpen, titleRef)
 
@@ -87,6 +101,64 @@ export function TaskDetail() {
     return () => window.clearTimeout(timer)
   }, [task])
 
+  // 拖动中详情被 Esc/切视图/窗口跨过断点收起时，handle 会先卸载，
+  // pointerup 不再回到它身上；这里兜底释放全局拖动锁。
+  useEffect(() => {
+    if (wide && task) return
+    resizingRef.current = false
+    document.body.classList.remove('is-resizing')
+  }, [wide, task?.id])
+
+  useEffect(() => () => {
+    resizingRef.current = false
+    document.body.classList.remove('is-resizing')
+  }, [])
+
+  // 拖动条只改内存宽度；pointerCapture 保证指针移出 handle 也不断流。
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!wide) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    resizingRef.current = true
+    document.body.classList.add('is-resizing')
+  }
+
+  const moveResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    // 面板贴右缘：视口右侧到指针的距离就是面板宽度。
+    setDetailWidth(window.innerWidth - event.clientX, false)
+  }
+
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!resizingRef.current) return
+    resizingRef.current = false
+    document.body.classList.remove('is-resizing')
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    // 松手时把内存值落盘；拖动过程不写 localStorage。
+    setDetailWidth(useDetailWidthStore.getState().width)
+  }
+
+  // 键盘可达：←/→ 每次 16px，Home/End 到两端，双击回默认。当前值先按
+  // 视口夹一次：窗口变窄后 store 里可能还是更宽的偏好，键盘必须从屏幕上
+  // 实际看到的宽度开始增减，不能第一下反而把偏好写成夹取值。
+  const onResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const max = Math.max(
+      DETAIL_WIDTH_MIN,
+      Math.min(DETAIL_WIDTH_MAX, window.innerWidth - 640)
+    )
+    const current = Math.min(detailWidth, max)
+    let next: number | null = null
+    if (event.key === 'ArrowLeft') next = current + 16
+    else if (event.key === 'ArrowRight') next = current - 16
+    else if (event.key === 'Home') next = DETAIL_WIDTH_MIN
+    else if (event.key === 'End') next = max
+    if (next === null || next === current) return
+    event.preventDefault()
+    setDetailWidth(next)
+  }
+
   const leaving = wide && !task && Boolean(leavingTask)
   const shownTask = task ?? (leaving ? leavingTask : null)
   if (!shownTask) return null
@@ -110,11 +182,31 @@ export function TaskDetail() {
         aria-hidden={leaving || undefined}
         inert={leaving || undefined}
       >
+        {wide && task && (
+          <div
+            className="detail-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('detail.resizePanel')}
+            aria-valuenow={detailWidth}
+            aria-valuemin={DETAIL_WIDTH_MIN}
+            aria-valuemax={DETAIL_WIDTH_MAX}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            onLostPointerCapture={endResize}
+            onKeyDown={onResizeKeyDown}
+            onDoubleClick={() => setDetailWidth(DETAIL_WIDTH_DEFAULT)}
+          />
+        )}
         <TaskDetailBody
           key={shownTask.id}
           task={shownTask}
           titleRef={titleRef}
           closeRef={closeRef}
+          wide={wide}
         />
       </aside>
     </>
@@ -125,16 +217,17 @@ type BodyProps = {
   task: Task
   titleRef: RefObject<HTMLTextAreaElement | null>
   closeRef: RefObject<() => void>
+  /** 宽屏内联检查器不需要关闭按钮：点选其他任务、切视图或 Esc 都能收。 */
+  wide: boolean
 }
 
-function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
+function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
   const t = useT()
   const locale = useLocale()
   const projects = useTaskStore((state) => state.projects)
   const selectTask = useTaskStore((state) => state.selectTask)
   const updateTask = useTaskStore((state) => state.updateTask)
-  const toggleTask = useTaskStore((state) => state.toggleTask)
-  const removeTask = useTaskStore((state) => state.removeTask)
+    const removeTask = useTaskStore((state) => state.removeTask)
   const paletteOpen = useTaskStore((state) => state.paletteOpen)
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
@@ -143,8 +236,8 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
   // initial-focus timer, or it would steal focus back from the minute field
   // or the confirm-clear cancel button.
   const [popoverKind, setPopoverKind] = useState<ScheduleKind | null>(null)
-  const [completedNext, setCompletedNext] = useState<string | null>(null)
-  const notesRef = useRef<HTMLTextAreaElement | null>(null)
+    // 沉浸书写：整窗放大正文，和详情栏共用同一份 notes 草稿。
+  const [immersive, setImmersive] = useState(false)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const idleTimer = useRef<number | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
@@ -212,10 +305,9 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
     }
   }, [])
 
-  // 标题上限约两行（62px），备注上限 40vh。宽度变化（宽屏第三列 0→360px 的
-  // grid 过渡）由 hook 重新测量，避免窄宽折行量出假高度并锁死。
-  useAutoGrow(titleRef, title, 62)
-  useAutoGrow(notesRef, notes, () => window.innerHeight * 0.4)
+  // 标题上限三行（88px ≈ 24px × 1.2 × 3）。正文是固定下限的富文本区，
+// 超出后自己滚动；宽度变化由编辑器的 pre-wrap 自然重排。
+  useAutoGrow(titleRef, title, 88)
 
   const close = useCallback(async () => {
     const ok = await flushAll()
@@ -234,6 +326,22 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
       ;(row ?? fallback)?.focus()
     })
   }, [flushAll, selectTask, task.id])
+
+  const enterImmersive = useCallback(() => {
+    void flushAll()
+    setImmersive(true)
+  }, [flushAll])
+
+  const exitImmersive = useCallback(() => {
+    void flushAll()
+    setImmersive(false)
+    // 退出后门户编辑器卸载、内联正文重新挂载：把焦点送回正文，不让它落 body。
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>('.notes-editor:not(.notes-editor-immersive)')
+        ?.focus()
+    }, 40)
+  }, [flushAll])
 
   useEffect(() => {
     closeRef.current = () => {
@@ -301,6 +409,8 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || paletteOpen) return
+      // 沉浸书写是详情栏之上的模态层：Esc 只退沉浸，不关详情。
+      if (immersive) return
       // 灯箱自己处理 Esc；它的监听在 document 捕获阶段，但如果事件是先派发到
       // window（自动化/合成事件），这里再兜一层，绝不让关预览顺手关掉详情。
       if (document.querySelector('.attachment-lightbox')) return
@@ -314,23 +424,7 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [close, closePopover, paletteOpen, popoverKind])
-
-  const handleToggle = async () => {
-    const wasRecurring = !task.completed && Boolean(task.recurrenceRule && task.dueAt)
-    // 契约：ok = 写入是否成功；spawned = DB 权威返回的新生重复任务（无则 null）。
-    const { ok, spawned } = await toggleTask(task.id)
-    // 写入失败时 store 已回滚并弹错误 toast，这里不能再显示「已创建下次重复」的假成功。
-    if (!ok) return
-
-    if (wasRecurring) {
-      // 只有真的生成了新任务才提示下次到期，日期用 DB 权威的 spawned.dueAt，
-      // 不再用 nextOccurrence 本地推算（规则可能已到尽头，推算会撒谎）。
-      setCompletedNext(spawned?.dueAt ? formatDue(spawned.dueAt, locale) : null)
-    } else {
-      setCompletedNext(null)
-    }
-  }
+  }, [close, closePopover, immersive, paletteOpen, popoverKind])
 
   const handleDelete = async () => {
     const row = document.querySelector<HTMLElement>(`[data-task-id="${task.id}"]`)
@@ -402,7 +496,7 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
   const quickDue = quickDuePreset(t, task.dueAt)
   // 摘要只说状态，不再复述日期（日期在下方「截止」行，面板一屏内始终可见）：
   // 逾期报逾期（warning），优先级给色点，重复给图标；三样都没有就不占这一行。
-  const overdue = Boolean(task.dueAt) && !task.completed && isOverdue(task.dueAt)
+  const overdue = Boolean(task.dueAt) && !task.completed && isOverdue(task.dueAt, task.allDay)
   const showSummary = overdue || task.priority > 0 || Boolean(task.recurrenceRule)
 
   return (
@@ -438,9 +532,13 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
               </button>
             )}
           </span>
-          <button className="detail-close" onClick={() => void close()} aria-label={t('detail.close')}>
-            <X size={16} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          {/* 窄屏是模态抽屉，必须留显式关闭；宽屏内联列点选其他任务或 Esc
+              即可收起，右上角再放 × 会和系统窗口关闭按钮在视觉上重复。 */}
+          {!wide && (
+            <button className="detail-close" onClick={() => void close()} aria-label={t('detail.close')}>
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -498,18 +596,6 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
         )}
 
         <div className="detail-actions">
-          <button
-            className={`detail-action detail-action-primary ${task.completed ? 'is-done' : ''}`}
-            onClick={() => void handleToggle()}
-            aria-pressed={task.completed}
-          >
-            {task.completed ? (
-              <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Check size={14} strokeWidth={2.4} aria-hidden="true" />
-            )}
-            {task.completed ? t('detail.completedUndo') : t('detail.complete')}
-          </button>
           {quickDue && (
             <button
               className="detail-action detail-action-ghost"
@@ -564,19 +650,18 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
         )}
 
         <div className="detail-notes-wrap">
-          <textarea
-            ref={notesRef}
-            className="detail-notes"
-            rows={1}
+          <NotesEditor
             value={notes}
-            placeholder={t('detail.notesPlaceholder')}
-            aria-label={t('detail.notesLabel')}
-            onChange={(event) => changeNotes(event.target.value)}
+            onChange={changeNotes}
             onBlur={() => {
               void flushAll()
             }}
             onCompositionStart={() => setNotesComposing(true)}
             onCompositionEnd={() => setNotesComposing(false)}
+            onAttach={() => attachmentRef.current?.pick()}
+            immersive={immersive}
+            onImmersive={enterImmersive}
+            onExitImmersive={exitImmersive}
           />
         </div>
 
@@ -584,7 +669,7 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
 
         <SubtaskList taskId={task.id} total={task.subtaskTotal} done={task.subtaskDone} />
 
-        {/* 内容层（备注/附件/清单）到此为止；下面是归档层：标签、日程、项目、
+        {/* 内容层（备注/附件/子任务）到此为止；下面是归档层：标签、日程、项目、
             优先级共用同一条 58px 标签列，一行一个字段，整块一屏可读。 */}
         <div className="detail-divider" />
 
@@ -594,7 +679,14 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
           <div className="detail-schedule">
             <ScheduleRow
               label={t('detail.due')}
-              value={task.dueAt ? formatDue(task.dueAt, locale) : t('detail.addDue')}
+              value={
+                task.dueAt
+                  ? formatDue(task.dueAt, locale, {
+                      timeExplicit: !task.allDay,
+                      markOverdue: !task.completed && !task.allDay
+                    })
+                  : t('detail.addDue')
+              }
               relative={task.dueAt ? relativeTime(task.dueAt, locale) : undefined}
               muted={!task.dueAt}
               expanded={popoverKind === 'due'}
@@ -677,13 +769,7 @@ function TaskDetailBody({ task, titleRef, closeRef }: BodyProps) {
           </div>
         </div>
 
-        {task.completed && completedNext && (
-          <div className="detail-next" role="status">
-            <Repeat2 size={12} strokeWidth={1.8} aria-hidden="true" />
-            {t('detail.recurrenceCreated', { date: completedNext })}
-          </div>
-        )}
-      </div>
+        </div>
 
       <div className="detail-footer">
         <button className="detail-delete" onClick={() => void handleDelete()}>

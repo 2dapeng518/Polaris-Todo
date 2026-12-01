@@ -7,6 +7,7 @@ import { useMatrixStore } from '../../stores/useMatrixStore'
 import { useFocusTrap } from '../../lib/useFocusTrap'
 import { useOverlayClose } from '../../lib/useOverlayClose'
 import { useT } from '../../stores/useLocaleStore'
+import { PRIORITIES } from '../PriorityFlag'
 import {
   QUADRANT_NUMERALS,
   defaultQuadrantPrefs,
@@ -119,12 +120,10 @@ function OptionSelect({
   )
 }
 
-const PRIORITY_LEVELS: Array<{ level: number; labelKey: MessageKey }> = [
-  { level: 3, labelKey: 'detail.priorityOption.3' },
-  { level: 2, labelKey: 'detail.priorityOption.2' },
-  { level: 1, labelKey: 'detail.priorityOption.1' },
-  { level: 0, labelKey: 'detail.priorityOption.0' }
-]
+const PRIORITY_LEVELS: Array<{ level: number; labelKey: MessageKey }> = PRIORITIES.map((level) => ({
+  level,
+  labelKey: `detail.priorityOption.${level}` as MessageKey
+}))
 
 const DATE_OPTIONS: Array<{ value: MatrixDateScope; labelKey: MessageKey }> = [
   { value: 'all', labelKey: 'matrix.date.all' },

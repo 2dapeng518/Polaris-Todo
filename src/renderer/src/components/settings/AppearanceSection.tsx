@@ -58,6 +58,7 @@ export function AppearanceSection() {
             )
           })}
         </div>
+        <div className="settings-theme-desc-line">{themeDesc(locale, theme)}</div>
       </section>
 
       <section className="settings-card">

@@ -757,7 +757,9 @@ function MultiWeekGrid({
                       onSelectTask(task.id)
                     }}
                   >
-                    {task.priority >= 2 && <span className="calendar-chip-dot" aria-hidden="true" />}
+                    {task.priority >= 2 && (
+                      <span className="calendar-chip-dot" data-priority={task.priority} aria-hidden="true" />
+                    )}
                     <span className="calendar-chip-title">{task.title}</span>
                   </button>
                 ))}

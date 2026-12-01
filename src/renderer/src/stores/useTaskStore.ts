@@ -29,7 +29,7 @@ const LOAD_FAILED: MessageKey = 'errors.load'
 // 记归属集合：每个读只消掉自己的失败标记，集合清空才清错误——双失败态必须
 // 两个读都成功 toast 才消失（单槽会被后失败者覆盖，先失败的证据就丢了）。
 // 写失败不参与归属：任何成功都清（既有「下一次成功读写清除」语义），手动关闭也清。
-// 检查清单是第三类读：它失败时不能被主列表的 load 成功抹掉，成功也只消自己的标记。
+// 子任务列表是第三类读：它失败时不能被主列表的 load 成功抹掉，成功也只消自己的标记。
 type ReadOwner = 'load' | 'trash' | 'checklist'
 const readFailures = new Set<ReadOwner>()
 
@@ -87,7 +87,7 @@ type TaskState = {
   // 面板搜索和详情栏。拉取也独立（loadTrash），绝不并入 load()——提醒窗口
   // 挂载共用 load()，而 list-deleted 带 purge 写操作。
   trashedTasks: Task[]
-  // 检查清单按父任务缓存。只由详情面板读写；任务行进度来自 Task 上的派生计数，
+  // 子任务按父任务缓存。只由详情面板读写；任务行进度来自 Task 上的派生计数，
   // 不依赖这份缓存，所以未打开过的任务不需要预取。
   subtasksByTask: Record<string, Subtask[]>
   projects: Project[]

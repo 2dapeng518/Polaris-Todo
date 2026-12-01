@@ -43,6 +43,7 @@ export function ShortcutsSection() {
   })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [recordError, setRecordError] = useState<string | null>(null)
+  const [resetBusy, setResetBusy] = useState(false)
   const recorderRef = useRef<HTMLDivElement>(null)
 
   // 进页拉应用内覆盖 + 全局热键状态。
@@ -149,72 +150,130 @@ export function ShortcutsSection() {
     if (editingId) void applyKeys(editingId, keys)
   }
 
-  const rows = [
-    { id: GLOBAL_ROW, label: t('shortcut.globalQuickAdd'), keys: globalHotkey.accelerator, isGlobal: true },
-    ...APP_SHORTCUTS.map((def) => ({
-      id: def.id as string,
-      label: t(def.labelKey),
-      keys: overrides[def.id] ?? def.defaultKeys,
-      isGlobal: false
-    }))
-  ]
+  // 全局热键每行多一行状态：开关关掉 / 被占用 / 已注册，比只有一个 toggle 清楚。
+  const globalStatus = !globalHotkey.enabled
+    ? t('settings.hotkeyOff')
+    : globalHotkey.error
+      ? t('settings.hotkeyError', { error: globalHotkey.error })
+      : t('settings.hotkeyRegistered', { accelerator: globalHotkey.accelerator })
+
+  type ShortcutRow = {
+    id: string
+    label: string
+    keys: string
+    isGlobal: boolean
+  }
+
+  const renderRow = (row: ShortcutRow) => {
+    const editing = editingId === row.id
+    const globalError = row.isGlobal && globalHotkey.enabled && globalHotkey.error
+    return (
+      <div key={row.id} className={`shortcut-row${editing ? ' is-editing' : ''}`} data-shortcut-row={row.id}>
+        <span className="shortcut-label">
+          {row.label}
+          {row.isGlobal && (
+            <span
+              className={`shortcut-status${globalError ? ' shortcut-row-error' : ''}`}
+              role={globalError ? 'alert' : undefined}
+              title={globalStatus}
+            >
+              {globalStatus}
+            </span>
+          )}
+        </span>
+
+        {editing ? (
+          <span className="shortcut-recording">
+            <div
+              ref={recorderRef}
+              className={`shortcut-recorder${recordError ? ' is-error' : ''}`}
+              tabIndex={0}
+              role="textbox"
+              aria-label={t('shortcut.recordHint')}
+              title={t('shortcut.recordHint')}
+              onKeyDown={onRecordKeyDown}
+            >
+              {recordError ?? t('shortcut.recordHint')}
+            </div>
+            <button className="shortcut-reset" onClick={() => void resetRow(row.id)}>
+              {t('settings.hotkeyResetDefault')}
+            </button>
+          </span>
+        ) : (
+          <Keycaps keys={row.keys} muted={row.isGlobal && !globalHotkey.enabled} />
+        )}
+
+        <span className="shortcut-row-actions">
+          {row.isGlobal && (
+            <Switch
+              checked={globalHotkey.enabled}
+              label={t('shortcut.globalQuickAdd')}
+              onToggle={() => void toggleGlobal()}
+            />
+          )}
+          <button
+            className="shortcut-edit"
+            aria-label={t('shortcut.editAria', { name: row.label })}
+            title={t('shortcut.editAria', { name: row.label })}
+            onClick={() => (editing ? cancelEdit() : beginEdit(row.id))}
+          >
+            <Pencil size={14} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </span>
+
+        </div>
+    )
+  }
+
+  const resetAllAppShortcuts = async () => {
+    setResetBusy(true)
+    setEditingId(null)
+    setRecordError(null)
+    try {
+      for (const def of APP_SHORTCUTS) {
+        await setBinding(def.id, def.defaultKeys)
+      }
+    } finally {
+      setResetBusy(false)
+    }
+  }
 
   return (
-    <section className="settings-card shortcut-list-card">
-      <div className="shortcut-list">
-        {rows.map((row) => {
-          const editing = editingId === row.id
-          const globalError = row.isGlobal && globalHotkey.enabled && globalHotkey.error
-          return (
-            <div key={row.id} className={`shortcut-row${editing ? ' is-editing' : ''}`} data-shortcut-row={row.id}>
-              <span className="shortcut-label">{row.label}</span>
+    <>
+      <section className="settings-card shortcut-list-card">
+        <div className="settings-card-label">{t('settings.shortcutsGlobal')}</div>
+        <div className="shortcut-list">
+          {renderRow({
+            id: GLOBAL_ROW,
+            label: t('shortcut.globalQuickAdd'),
+            keys: globalHotkey.accelerator,
+            isGlobal: true
+          })}
+        </div>
+      </section>
 
-              {editing ? (
-                <span className="shortcut-recording">
-                  <div
-                    ref={recorderRef}
-                    className={`shortcut-recorder${recordError ? ' is-error' : ''}`}
-                    tabIndex={0}
-                    role="textbox"
-                    aria-label={t('shortcut.recordHint')}
-                    title={t('shortcut.recordHint')}
-                    onKeyDown={onRecordKeyDown}
-                  >
-                    {recordError ?? t('shortcut.recordHint')}
-                  </div>
-                  <button className="shortcut-reset" onClick={() => void resetRow(row.id)}>
-                    {t('settings.hotkeyResetDefault')}
-                  </button>
-                </span>
-              ) : (
-                <Keycaps keys={row.keys} muted={row.isGlobal && !globalHotkey.enabled} />
-              )}
-
-              <span className="shortcut-row-actions">
-                {row.isGlobal && (
-                  <Switch
-                    checked={globalHotkey.enabled}
-                    label={t('shortcut.globalQuickAdd')}
-                    onToggle={() => void toggleGlobal()}
-                  />
-                )}
-                <button
-                  className="shortcut-edit"
-                  aria-label={t('shortcut.editAria', { name: row.label })}
-                  title={t('shortcut.editAria', { name: row.label })}
-                  onClick={() => (editing ? cancelEdit() : beginEdit(row.id))}
-                >
-                  <Pencil size={14} strokeWidth={1.8} aria-hidden="true" />
-                </button>
-              </span>
-
-              {globalError && (
-                <span className="shortcut-row-error" role="alert">{globalHotkey.error}</span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </section>
+      <section className="settings-card shortcut-list-card">
+        <div className="settings-card-head">
+          <div className="settings-card-label">{t('settings.shortcutsApp')}</div>
+          <button
+            className="backup-btn backup-btn--small shortcut-reset-all"
+            onClick={() => void resetAllAppShortcuts()}
+            disabled={resetBusy}
+          >
+            {t('settings.shortcutsResetAll')}
+          </button>
+        </div>
+        <div className="shortcut-list">
+          {APP_SHORTCUTS.map((def) =>
+            renderRow({
+              id: def.id as string,
+              label: t(def.labelKey),
+              keys: overrides[def.id] ?? def.defaultKeys,
+              isGlobal: false
+            })
+          )}
+        </div>
+      </section>
+    </>
   )
 }

@@ -29,7 +29,7 @@ const { buildCustomRecurrence, nextMonthlyClamped, nextOccurrence, parseCustomRe
 const { CSV_EXPORT_HEADERS, buildCsvExport, csvExportFromBackup, csvField, formatCsvDue } = await import('../src/shared/csvExport.ts')
 const { buildIcsExport, icsDate, icsEscape, icsExportFromBackup, icsFold, icsInstant } = await import('../src/shared/icsExport.ts')
 const { isAutoBackupFileName } = await import('../src/shared/backupNames.ts')
-const { MCP_CLIENT_TEMPLATES, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
+const { MCP_CLIENT_TEMPLATES, MCP_SERVER_KEY, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
 const {
   ATTACHMENT_MAX_BYTES,
   attachmentExtension,
@@ -418,14 +418,22 @@ console.log('=== 长输入性能：每次按键都要跑解析 ===')
 }
 
 console.log('=== 截止日期格式真值表（zh-CN，UTC+8 墙钟字面量） ===')
-for (const [value, timeExplicit, want] of [
+for (const [value, timeExplicit, want, markOverdue = true] of [
   [null, true, '无日期'],
   [null, false, '无日期'],
   ['2026-11-18T07:00:00.000Z', true, '11月18日 15:00'],
+  // 今天已过的时刻（本地 09:00 < 10:30）：与列表行 isOverdue 同步标逾期。
+  ['2026-11-12T01:00:00.000Z', true, '已逾期 · 今天 09:00'],
+  // 提醒/已完成上下文关掉前缀：时间读数不变，只是不再叫「逾期」。
+  ['2026-11-12T01:00:00.000Z', true, '今天 09:00', false],
+  // 今天还没到的时刻、以及只有日期没有时刻的今天：都不算逾期。
+  ['2026-11-12T03:00:00.000Z', true, '今天 11:00'],
+  ['2026-11-12T00:00:00.000Z', false, '今天'],
   ['2025-10-01T15:59:59.000Z', false, '已逾期 · 2025年10月1日 周三'],
+  ['2025-10-01T15:59:59.000Z', false, '2025年10月1日 周三', false],
   ['2028-02-29T15:59:59.000Z', false, '2028年2月29日 周二']
 ]) {
-  const got = formatParsedDue(value, timeExplicit, now)
+  const got = formatParsedDue(value, timeExplicit, now, undefined, undefined, markOverdue)
   assert(got === want, `${value} → ${want}` + (got === want ? '' : `（实得 ${got}）`))
 }
 console.log('=== 日期 token 回卷真值表（日历按钮写入文本的格式） ===')
@@ -753,7 +761,8 @@ console.log('=== 自定义重复：parse/build 往返真值表 ===')
   assert(formatCsvDue(due) === '2026-11-20T09:05:00', 'formatCsvDue 本地墙钟补零' + (formatCsvDue(due) === '2026-11-20T09:05:00' ? '' : `（实得 ${formatCsvDue(due)}）`))
   const sample = {
     title: '圆环任务,带逗号',
-    notes: '备注含' + q + '引号' + q + ',逗号\n与换行',
+    // 备注在库里已是富文本 HTML：CSV 必须剥掉标签，只导出可读文本。
+    notes: '<p>备注含' + q + '引号' + q + ',逗号<br><strong>加粗</strong></p>',
     priority: 3,
     dueAt: due,
     completed: false,
@@ -766,12 +775,12 @@ console.log('=== 自定义重复：parse/build 往返真值表 ===')
   assert(text.endsWith('\r\n'), 'CRLF 行尾')
   const wantText = '\uFEFF' + [
     CSV_EXPORT_HEADERS.join(','),
-    'task,"圆环任务,带逗号","备注含""引号"",逗号\n与换行",4,1,圆环项目,"甲,乙",active,2026-11-20T09:05:00,en,,',
+    'task,"圆环任务,带逗号","备注含""引号"",逗号\n加粗",4,1,圆环项目,"甲,乙",active,2026-11-20T09:05:00,en,,',
     'task,步骤一,,4,2,,,active,2026-11-20T09:05:00,en,,',
     'task,步骤二,,4,2,,,active,2026-11-20T09:05:00,en,,',
-    'task,已完成件,"备注含""引号"",逗号\n与换行",1,1,,,completed,,en,,'
+    'task,已完成件,"备注含""引号"",逗号\n加粗",1,1,,,completed,,en,,'
   ].join('\r\n') + '\r\n'
-  assert(text === wantText, '导出全文逐字相等：escaping/INDENT 子任务/标签逗号加引号/优先级 3→4/墙钟/完成态' + (text === wantText ? '' : `（实得 ${JSON.stringify(text)}）`))
+  assert(text === wantText, '导出全文逐字相等：富文本备注剥标签/escaping/INDENT 子任务/标签逗号加引号/优先级 3→4/墙钟/完成态' + (text === wantText ? '' : `（实得 ${JSON.stringify(text)}）`))
   for (const p of [0, 1, 2, 3]) {
     const one = buildCsvExport([{ ...sample, priority: p, subtasks: [], tags: [], notes: '' }])
     const want = '\uFEFF' + CSV_EXPORT_HEADERS.join(',') + '\r\n' + `task,"圆环任务,带逗号",,${p + 1},1,圆环项目,,active,2026-11-20T09:05:00,en,,\r\n`
@@ -907,12 +916,13 @@ console.log('\n=== MCP 客户端配置真值表 ===')
   const token = 'sk-' + 'a1'.repeat(32)
   const ids = MCP_CLIENT_TEMPLATES.map((client) => client.id).join(',')
   assert(ids === 'claude,cursor,vscode,codex', `客户端顺序固定（实得 ${ids}）`)
+  assert(MCP_SERVER_KEY === 'polaris-todo', `服务器键固定为 polaris-todo（实得 ${MCP_SERVER_KEY}）`)
   for (const client of MCP_CLIENT_TEMPLATES) {
     const text = client.build(endpoint, token)
     assert(text.length > 0, `${client.id} 生成非空配置`)
     if (client.id === 'codex') {
       assert(
-        text.includes('[mcp_servers.polaris]') &&
+        text.includes(`[mcp_servers.${MCP_SERVER_KEY}]`) &&
           text.includes(`url = "${endpoint}"`) &&
           text.includes(`"Authorization" = "Bearer ${token}"`),
         'Codex 用 TOML 表 + http_headers 静态 Bearer'
@@ -925,13 +935,14 @@ console.log('\n=== MCP 客户端配置真值表 ===')
         parsed = null
       }
       assert(parsed !== null, `${client.id} 输出合法 JSON`)
-      const server = parsed?.mcpServers?.polaris
+      const server = parsed?.mcpServers?.[MCP_SERVER_KEY]
       assert(
         server?.type === 'http' &&
           server?.url === endpoint &&
           server?.headers?.Authorization === `Bearer ${token}`,
         `${client.id} 是 Streamable HTTP + Bearer 头`
       )
+      assert(!parsed?.mcpServers?.polaris, `${client.id} 不再生成旧键 polaris`)
       if (client.id === 'vscode') {
         assert(
           Array.isArray(server?.tools) && server.tools.length === 1 && server.tools[0] === '*',

@@ -58,7 +58,7 @@ export function TrashItem({ task, onAskPurge }: TrashItemProps) {
       className="task-item trash-item"
     >
       <div className="task-content">
-        <span className="task-title">{task.title}</span>
+        <span className="task-title" title={task.title}>{task.title}</span>
         <span className="task-meta">
           {task.deletedAt && (
             <span className="meta-time">{t('views.trash.deletedAt', { time: formatDeletedAt(task.deletedAt, locale) })}</span>

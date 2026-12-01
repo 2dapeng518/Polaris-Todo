@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import type { AutoBackupItem, DataLocationState } from '@shared/types'
+import { Check, Copy } from '../Icon'
 import { ConfirmDialog } from '../ConfirmDialog'
 import { BackupListDialog } from '../BackupListDialog'
-import { useT } from '../../stores/useLocaleStore'
+import { useLocale, useT } from '../../stores/useLocaleStore'
+import { formatCompletedAt } from '../../lib/dates'
 import { SettingsRow } from './SettingsRow'
 
 // 「数据与备份」：手动备份四钮 + 自动备份（管理入口开模态对话框）+ 数据存放位置。
@@ -13,6 +15,7 @@ import { SettingsRow } from './SettingsRow'
 // 设置窗口是另一个渲染进程，不在这里替它刷新 store。
 export function DataSection() {
   const t = useT()
+  const locale = useLocale()
   const [backupBusy, setBackupBusy] = useState(false)
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [backupError, setBackupError] = useState<string | null>(null)
@@ -32,6 +35,7 @@ export function DataSection() {
   })
   const [dataLocBusy, setDataLocBusy] = useState(false)
   const [dataLocConfirm, setDataLocConfirm] = useState<'copy' | 'adopt' | 'reset' | null>(null)
+  const [pathCopied, setPathCopied] = useState(false)
   // 卸载清理读最新值：离开本页时待确认的 offer 要撤销，闭包里的旧 state 不够新。
   const dataLocConfirmRef = useRef(dataLocConfirm)
   dataLocConfirmRef.current = dataLocConfirm
@@ -51,6 +55,10 @@ export function DataSection() {
     // 固定行计数：进页面即取一次列表（廉价元数据 IPC），「共 N 份」第一时间上屏；
     // 失败静默（计数缺席不占行），打开对话框时会重读并报错误。
     void loadAutoBackups()
+    void window.polaris.backups
+      .getInterval()
+      .then((hours) => setBackupInterval(hours))
+      .catch(() => {})
 
     window.polaris.dataLocation
       .getState()
@@ -301,6 +309,17 @@ export function DataSection() {
     }
   }
 
+  const copyDataPath = async () => {
+    if (!dataLoc.path) return
+    try {
+      await navigator.clipboard.writeText(dataLoc.path)
+      setPathCopied(true)
+      window.setTimeout(() => setPathCopied(false), 2000)
+    } catch {
+      // 剪贴板不可用时保留路径可读，不额外弹错。
+    }
+  }
+
   const confirmResetDataLocation = async () => {
     setDataLocConfirm(null)
     setDataLocBusy(true)
@@ -316,11 +335,31 @@ export function DataSection() {
   const autoBackupTitle = `${t('settings.autoBackup')}${
     autoBackups !== null ? ` · ${t('settings.autoBackupCount', { count: autoBackups.length })}` : ''
   }`
+  const intervalLabel =
+    backupInterval === 0
+      ? t('settings.autoBackupIntervalOff')
+      : backupInterval === 12
+        ? t('settings.autoBackupInterval12')
+        : backupInterval === 72
+          ? t('settings.autoBackupInterval72')
+          : backupInterval === 168
+            ? t('settings.autoBackupInterval168')
+            : t('settings.autoBackupInterval24')
+  const latestBackup = autoBackups?.[0]
+  const autoBackupMeta =
+    autoBackups === null
+      ? t('settings.autoBackupDesc')
+      : t('settings.autoBackupMeta', {
+          time: latestBackup
+            ? formatCompletedAt(new Date(latestBackup.mtimeMs).toISOString(), locale)
+            : t('settings.autoBackupNone'),
+          interval: intervalLabel
+        })
 
   return (
     <>
       <section className="settings-card">
-        <div className="settings-card-label">{t('settings.backup')}</div>
+        <div className="settings-card-label">{t('settings.dataBackupGroup')}</div>
         <div className="settings-row-desc" title={t('settings.backupDesc')}>
           {t('settings.backupDesc')}
         </div>
@@ -331,8 +370,10 @@ export function DataSection() {
           <button className="backup-btn" onClick={() => void handleImport()} disabled={backupBusy}>
             {t('settings.import')}
           </button>
-          {/* 导出 CSV 独立成钮，占原导入 CSV 的网格 cell、同 32px 高。
-              导出 ICS（P4.2）为第五钮：网格换行到 2×3，仍是同一套 32px 钮。 */}
+        </div>
+
+        <div className="settings-card-label">{t('settings.dataExportGroup')}</div>
+        <div className="backup-actions">
           <button
             className="backup-btn"
             onClick={() => void handleExportCsv()}
@@ -349,7 +390,10 @@ export function DataSection() {
           >
             {t('settings.icsExport')}
           </button>
-          {/* 载入示例任务（幂等合并）：第六钮填满 2×3 网格。 */}
+        </div>
+
+        <div className="settings-card-label">{t('settings.dataToolsGroup')}</div>
+        <div className="backup-actions">
           <button
             className="backup-btn"
             onClick={() => void handleLoadSamples()}
@@ -372,7 +416,7 @@ export function DataSection() {
 
       {/* 自动备份：固定一行（标题带份数 + 右侧「管理…」），列表住模态对话框。 */}
       <section className="settings-card">
-        <SettingsRow title={autoBackupTitle} desc={t('settings.autoBackupDesc')}>
+        <SettingsRow title={autoBackupTitle} desc={autoBackupMeta}>
           <button
             className="backup-btn backup-btn--small auto-backup-manage"
             aria-haspopup="dialog"
@@ -390,8 +434,15 @@ export function DataSection() {
         <div className="settings-dataloc">
           <div className="settings-row">
             <div className="settings-dataloc-main">
-              <span className="settings-dataloc-title" title={t('settings.dataLocationPrivacy')}>
-                {t('settings.dataLocation')}
+              <span className="settings-dataloc-head">
+                <span className="settings-dataloc-title" title={t('settings.dataLocationPrivacy')}>
+                  {t('settings.dataLocation')}
+                </span>
+                <span className="settings-dataloc-tag">
+                  {dataLoc.isCustom
+                    ? t('settings.dataLocationCustom')
+                    : t('settings.dataLocationDefaultTag')}
+                </span>
               </span>
               <span
                 className={`settings-dataloc-path ${dataLoc.error && !dataLoc.pendingRestart ? 'is-error' : ''}`}
@@ -402,6 +453,19 @@ export function DataSection() {
               </span>
             </div>
             <div className="settings-row-actions">
+              <button
+                className="backup-btn backup-btn--small settings-row-btn-sm settings-dataloc-copy"
+                aria-label={pathCopied ? t('settings.dataLocationCopied') : t('settings.dataLocationCopy')}
+                title={pathCopied ? t('settings.dataLocationCopied') : t('settings.dataLocationCopy')}
+                disabled={!dataLoc.path}
+                onClick={() => void copyDataPath()}
+              >
+                {pathCopied ? (
+                  <Check size={12} aria-hidden="true" />
+                ) : (
+                  <Copy size={12} aria-hidden="true" />
+                )}
+              </button>
               {dataLoc.isCustom && (
                 <button
                   className="backup-btn backup-btn--small settings-row-btn-sm"

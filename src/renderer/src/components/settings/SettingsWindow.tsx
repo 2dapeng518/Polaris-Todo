@@ -100,6 +100,9 @@ export function SettingsWindow() {
         {/* key = 分类：切页即重挂载，各页自己的状态与副作用从干净态开始。 */}
         <div className="settings-page" data-settings-page={section} key={section}>
           <h1 className="settings-page-title">{t(SECTION_META[section].label)}</h1>
+          {section !== 'about' && (
+            <p className="settings-page-hint">{t('settings.autoSavedHint')}</p>
+          )}
           <Page />
         </div>
       </main>

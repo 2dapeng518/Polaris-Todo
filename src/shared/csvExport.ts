@@ -4,6 +4,8 @@
 // 刻意不导出：重复规则、提醒、附件、评论（语义无法可靠对应，文档明示）。
 // 子任务走通用的 INDENT 层级（父 1 / 子 2）。
 
+import { notesToPlainText } from './notesFormat'
+
 export type CsvExportTask = {
   title: string
   notes: string
@@ -53,7 +55,8 @@ function taskRow(task: CsvExportTask, indent: number, title: string): string {
   const cells = [
     'task',
     title,
-    indent === 1 ? task.notes : '',
+    // 备注在库里可能是富文本 HTML：CSV 是纯文本出口，先把标签剥掉。
+    indent === 1 ? notesToPlainText(task.notes) : '',
     String(toCsvPriority(task.priority)),
     String(indent),
     indent === 1 ? (task.projectName ?? '') : '',

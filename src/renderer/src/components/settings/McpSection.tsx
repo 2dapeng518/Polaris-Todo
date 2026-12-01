@@ -8,26 +8,18 @@ import {
   type McpClientTemplate
 } from '@shared/mcpClients'
 import { ConfirmDialog } from '../ConfirmDialog'
+import { TriangleAlert } from '../Icon'
 import { useT } from '../../stores/useLocaleStore'
 import { SettingsRow, Switch } from './SettingsRow'
 
-/** 自适应短掩码：前缀照露 + 头 k 位 hex + … + 尾 k 位 hex，k 随盒宽填满整盒
-    （用户 16:2x「填充满」），clamp [4,32]——窄盒保底头 4 尾 4（用户 15:33）。
-    无前缀旧 token 头尾各 k 位整串字符。中段永不上屏，复制/重置仍走整串明文 IPC。 */
-function maskToken(token: string, k: number): string {
-  const prefixLen = token.startsWith('sk-') ? 3 : 0
-  return `${token.slice(0, prefixLen + k)}…${token.slice(-k)}`
-}
-
-// 配置块固定短掩码（用户 2026-11-27 拍板）：sk- + 头 4 + 5 个星号 + 尾 4。
-// 屏幕不露完整令牌，复制路径另行使用完整 mcpToken。令牌盒仍走自适应长掩码
-// （此前「填满盒子」的要求）——盒子用于识别，配置块用于粘贴前预览，两者
-// 用途不同，不强行统一。
+// 令牌盒与配置块共用同一个「前四后四」短掩码（sk- + 头 4 + 5 个星号 +
+// 尾 4，见 shared/mcpClients.ts）。两个位置必须显示同一串，否则用户会以为
+// 配置里的令牌和盒子里的不是同一个；中段永不上屏，复制/重置仍走完整 IPC。
 function configForDisplay(client: McpClientTemplate, endpoint: string, token: string): string {
   return client.build(endpoint, maskMcpTokenForDisplay(token))
 }
 
-// 「本地 MCP 服务」：开关 + 访问令牌。令牌仅启用时展示（自适应短掩码），
+// 「本地 MCP 服务」：开关 + 访问令牌。令牌仅启用时展示（前四后四短掩码），
 // 复制/重新生成走主进程 IPC，渲染层不落任何持久化。
 export function McpSection() {
   const t = useT()
@@ -36,13 +28,6 @@ export function McpSection() {
     running: false,
     endpoint: 'http://127.0.0.1:3737/mcp'
   })
-  const tokenBoxRef = useRef<HTMLElement>(null)
-  // 掩码头尾 hex 位数：随盒宽自适应填满整盒，保底 4（头 4 尾 4）。
-  const [maskK, setMaskK] = useState(4)
-  // 露出位数的上限。旧面板的盒子只有约 210px，自适应到这里就到头（k≈12，
-  // 64 位里藏 40 位）；设置窗口是整页宽，不封顶会一路涨到 k=32——头尾各露
-  // 32 位，中间只剩 3 位没上屏，掩码等于没有。盒宽因此也按 k=12 的内容收窄。
-  const MASK_K_MAX = 12
   const [mcpToken, setMcpToken] = useState<string | null>(null)
   const [mcpTokenNotice, setMcpTokenNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const [mcpTokenBusy, setMcpTokenBusy] = useState(false)
@@ -87,26 +72,6 @@ export function McpSection() {
       }
     }
   }, [])
-
-  // 掩码头尾长度随盒宽自适应：等宽 advance = 0.6em，头尾各 k hex + 省略号
-  // 填满整盒（≥80% 内宽）；k clamp [4,32]。
-  useLayoutEffect(() => {
-    if (!mcp.enabled || !mcpToken) return
-    const box = tokenBoxRef.current
-    if (!box) return
-    const measure = () => {
-      const style = getComputedStyle(box)
-      const inner =
-        box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-      const charWidth = parseFloat(style.fontSize) * 0.6
-      const k = Math.max(4, Math.min(MASK_K_MAX, Math.floor((inner / charWidth - 4) / 2)))
-      setMaskK(k)
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(box)
-    return () => ro.disconnect()
-  }, [mcp.enabled, mcpToken])
 
   const toggleMcp = async () => {
     const next = !mcp.enabled
@@ -181,9 +146,16 @@ export function McpSection() {
     : mcp.enabled
       ? mcp.endpoint
       : t('settings.mcpOff')
+  const mcpStatus = !mcp.enabled
+    ? t('settings.mcpStatusOff')
+    : mcp.error
+      ? t('settings.mcpStatusFailed')
+      : mcp.running
+        ? t('settings.mcpStatusRunning')
+        : t('settings.mcpStatusEnabled')
 
   // 掩码串同时供令牌盒与配置块展示；复制路径另行使用完整的 mcpToken。
-  const maskedToken = mcpToken ? maskToken(mcpToken, maskK) : ''
+  const maskedToken = mcpToken ? maskMcpTokenForDisplay(mcpToken) : ''
   const displayConfig = mcpToken
     ? configForDisplay(activeClient, mcp.endpoint, mcpToken)
     : ''
@@ -193,19 +165,36 @@ export function McpSection() {
       <section className="settings-card">
         {/* 先讲清楚这服务能做什么、边界在哪：下面才有「启不启用」这个决定。 */}
         <p className="mcp-intro">{t('settings.mcpIntro')}</p>
-        <SettingsRow title={t('settings.mcpEnable')} desc={mcpDesc} alert={mcpFailed}>
+        <SettingsRow
+          title={
+            <span className="settings-title-with-status">
+              {t('settings.mcpEnable')}
+              <span
+                className={`settings-status-chip ${mcpFailed ? 'is-error' : mcp.enabled ? 'is-ok' : 'is-off'}`}
+              >
+                {mcpStatus}
+              </span>
+            </span>
+          }
+          desc={mcpDesc}
+          alert={mcpFailed}
+        >
           <Switch checked={mcp.enabled} label={t('settings.mcp')} onToggle={() => void toggleMcp()} />
         </SettingsRow>
+      </section>
 
-        {/* 令牌块（仅启用时渲染）：一行三段——按内容收窄的掩码盒 / 常驻反馈槽
-            （默认落用法说明，提示来了替换 2.6s 再还原，吃掉中间余宽）/
-            右对齐的复制与重置。整行两端对齐，中间没有死白。 */}
-        {mcp.enabled && mcpToken && (
+      {/* 令牌独立成卡：复制/重置是访问凭据，不该和服务开关混在一行里。 */}
+      {mcp.enabled && mcpToken && (
+        <section className="settings-card mcp-token-card">
+          <div className="settings-card-label">{t('settings.mcpTokenSection')}</div>
+          <div className="mcp-security-warning" role="note">
+            <TriangleAlert size={14} aria-hidden="true" />
+            <span>{t('settings.mcpSecurityWarning')}</span>
+          </div>
           <div className="mcp-token">
             <div className="mcp-token-row">
               <code
                 className="mcp-token-box"
-                ref={tokenBoxRef}
                 aria-label={t('settings.mcpToken')}
                 title={t('settings.mcpTokenDescFull')}
               >
@@ -232,8 +221,8 @@ export function McpSection() {
               </div>
             </div>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* 客户端配置卡：只在服务启用且令牌已取回时出现。一段配置 + 一键复制，
           把「知道 MCP 配置格式」这道门槛从用户身上拿走；令牌屏幕上仍是掩码，

@@ -333,7 +333,7 @@ function migrate(): void {
   }
 
   if (version < 5) {
-    // 轻量检查清单：子任务只属于一个任务，不参与截止/提醒/重复/项目/优先级。
+    // 子任务：只属于一个任务，不参与截止/提醒/重复/项目/优先级。
     // task_id 的级联删除是「彻底删除 / 清空回收站 / 过期清理」清掉子任务的唯一路径；
     // 软删父任务不动这张表，恢复后勾选状态原样保留。
     db.transaction(() => {
@@ -1413,7 +1413,7 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
         now
       )
 
-      // 检查清单随下一次实例复制，勾选状态全部重置；当前实例保留自己的勾选状态。
+      // 子任务随下一次实例复制，勾选状态全部重置；当前实例保留自己的勾选状态。
       // 复制发生在上面的同一事务里，任务与子任务不会只成一半。
       const template = db
         .prepare(

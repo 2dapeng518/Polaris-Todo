@@ -21,6 +21,9 @@ import { MatrixViewMenu } from './matrix/MatrixViewMenu'
 import { CalendarView } from './CalendarView'
 import { TaskItem } from './TaskItem'
 import { TrashItem } from './TrashItem'
+import { TaskSortMenu, TaskViewSettingsMenu } from './TaskViewMenus'
+import { compareTasksForView } from '../lib/taskSort'
+import { useViewPrefsStore } from '../stores/useViewPrefsStore'
 import { formatHeaderDate, isTodayOrOverdue, isUpcoming } from '../lib/dates'
 
 const VIEW_TITLES: Record<AppView, MessageKey> = {
@@ -70,10 +73,15 @@ export function TaskView() {
   // setState 同值自动 bail，零额外渲染。
   const mainRef = useRef<HTMLElement>(null)
   const [fadeBottom, setFadeBottom] = useState(false)
+  // 顶部对称渐隐：滚动离开原位后才亮，标题/列表行不会从硬边直切出来。
+  const [fadeTop, setFadeTop] = useState(false)
   useEffect(() => {
     const el = mainRef.current
     if (!el) return
-    const update = () => setFadeBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 8)
+    const update = () => {
+      setFadeBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 8)
+      setFadeTop(el.scrollTop > 2)
+    }
     update()
     el.addEventListener('scroll', update, { passive: true })
     const ro = new ResizeObserver(update)
@@ -90,6 +98,13 @@ export function TaskView() {
   // 已完成区默认折叠：组件内状态，不持久化——每次启动回到折叠。
   // 勾选完成不自动展开（防抢焦点）：行从活动区退场，只有计数 +1。
   const [completedExpanded, setCompletedExpanded] = useState(false)
+  // 待办 / 无期限两个分组也可折叠：组件内状态，与已完成区同一套交互。
+  const [todoCollapsed, setTodoCollapsed] = useState(false)
+  const [noDueCollapsed, setNoDueCollapsed] = useState(false)
+  // 排序与显示开关是持久化的视图偏好（localStorage，不进数据库）。
+  const sortKey = useViewPrefsStore((state) => state.sortKey)
+  const showCompleted = useViewPrefsStore((state) => state.showCompleted)
+  const showNoDue = useViewPrefsStore((state) => state.showNoDue)
   // 跨午夜重算「今天/即将到来」：常驻托盘整夜无写库时，focus 的修订号门控
   // 会跳过全量拉取，只有分钟 tick 能让派生列表重新判断日界。
   const nowTick = useMinuteTick()
@@ -103,6 +118,8 @@ export function TaskView() {
   // 意图，换个上下文就收回，避免带着上一个视图的展开态进入新列表。
   useEffect(() => {
     setCompletedExpanded(false)
+    setTodoCollapsed(false)
+    setNoDueCollapsed(false)
   }, [view, projectFilter, tagFilter])
 
   useEffect(() => {
@@ -167,7 +184,7 @@ export function TaskView() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [selectedTaskId, paletteOpen, trashConfirm, quickAddKeys])
 
-  const { visible, completed, totalToday, doneToday } = useMemo(() => {
+  const { visible, scheduled, noDue, completed, totalToday, doneToday } = useMemo(() => {
     // 项目与标签筛选互斥（store 保证），双条件叠加让语义自洽。
     const inProject = (task: Task) =>
       (!projectFilter || task.projectId === projectFilter) &&
@@ -203,13 +220,36 @@ export function TaskView() {
             ? completedTasks.filter((task) => task.dueAt && isUpcoming(task.dueAt))
             : completedTasks
 
+    // 已完成区按完成时间倒序：刚勾掉的任务总在最上面。DB 的全局顺序按截止
+    // 时间服务未完成区，直接沿用会让新完成的任务沉到中间，找不回来。
+    completedForView.sort((a, b) =>
+      (b.completedAt ?? '').localeCompare(a.completedAt ?? '')
+    )
+
+    // 无截止任务单独成组：它们没有时间轴，混在按日期推进的行里会打断阅读
+    // 顺序。回收站不拆——删除时间才是它的轴；「无期限单独分组」关闭时它们
+    // 留在主列表末尾（只是不分组），不丢任务。
+    const noDueRaw =
+      view === 'trash' || !showNoDue ? [] : filtered.filter((task) => !task.dueAt)
+    const scheduledRaw = noDueRaw.length > 0 ? filtered.filter((task) => task.dueAt) : filtered
+
+    // 排序只作用于未完成区；回收站保持删除顺序。
+    const ordered = (list: Task[]): Task[] =>
+      view === 'trash' ? list : [...list].sort((a, b) => compareTasksForView(a, b, sortKey))
+
     return {
       visible: filtered,
+      scheduled: ordered(scheduledRaw),
+      noDue: ordered(noDueRaw),
       completed: completedForView,
       totalToday: todayActive.length + todayDone.length,
       doneToday: todayDone.length
     }
-  }, [tasks, trashedTasks, view, projectFilter, tagFilter, nowTick])
+  }, [tasks, trashedTasks, view, projectFilter, tagFilter, nowTick, sortKey, showNoDue])
+
+  // 「已完成」视图本身就是看完成项的地方：全局的显示开关在那里不该把
+  // 唯一列表藏掉，否则侧栏角标仍有数字、页面却报「还没有完成的任务」。
+  const showCompletedSection = view === 'completed' || showCompleted
 
   const projectName = projectFilter
     ? projects.find((project) => project.id === projectFilter)?.name
@@ -261,10 +301,13 @@ export function TaskView() {
   return (
     <main
       ref={mainRef}
-      className={`main${fadeBottom ? ' can-scroll-down' : ''}`}
+      className={`main${fadeTop ? ' can-scroll-up' : ''}${fadeBottom ? ' can-scroll-down' : ''}${
+        view === 'calendar' || view === 'matrix' ? '' : ' main--flow'
+      }`}
       id="main-content"
       tabIndex={-1}
     >
+      <div className="scroll-fade-top" aria-hidden="true" />
       <div className="main-inner">
         <header className="view-header">
           <div>
@@ -297,6 +340,10 @@ export function TaskView() {
                   <span>{t('common.search')}</span>
                   <kbd>{displayKeys(paletteKeys)}</kbd>
                 </button>
+                {view !== 'completed' && <TaskSortMenu />}
+                {view !== 'completed' && (
+                  <TaskViewSettingsMenu showNoDueOption={view !== 'today' && view !== 'upcoming'} />
+                )}
                 <ProgressRing value={progress} label={`${doneToday}/${totalToday}`} />
               </>
             )}
@@ -313,13 +360,20 @@ export function TaskView() {
           <MatrixView />
         ) : view === 'calendar' ? (
           <CalendarView />
-        ) : visible.length === 0 && completed.length === 0 ? (
+        ) : visible.length === 0 && (completed.length === 0 || !showCompletedSection) ? (
           <EmptyState view={view} />
         ) : (
           <div className="task-sections">
-            {visible.length > 0 && (
+            {scheduled.length > 0 && (
               <section className="task-section">
-                <div className="section-label">
+                <button
+                  type="button"
+                  className="section-label section-toggle"
+                  aria-expanded={!todoCollapsed}
+                  aria-controls="todo-task-list"
+                  onClick={() => setTodoCollapsed((value) => !value)}
+                >
+                  <ChevronRight size={12} className="section-chevron" aria-hidden="true" />
                   <span>
                     {view === 'today'
                       ? t('views.section.today')
@@ -329,11 +383,12 @@ export function TaskView() {
                           ? t('views.section.trash')
                           : t('views.section.todo')}
                   </span>
-                  <span className="section-count">{visible.length}</span>
-                </div>
-                <div className="task-list">
+                  <span className="section-count">{scheduled.length}</span>
+                </button>
+                <div className="task-list" id="todo-task-list" hidden={todoCollapsed}>
+                  {!todoCollapsed && (
                   <AnimatePresence initial={false}>
-                    {visible.map((task) =>
+                    {scheduled.map((task) =>
                       view === 'trash' ? (
                         <TrashItem
                           key={task.id}
@@ -345,11 +400,37 @@ export function TaskView() {
                       )
                     )}
                   </AnimatePresence>
+                  )}
                 </div>
               </section>
             )}
 
-            {completed.length > 0 && (
+            {noDue.length > 0 && (
+              <section className="task-section no-due-section">
+                <button
+                  type="button"
+                  className="section-label section-toggle"
+                  aria-expanded={!noDueCollapsed}
+                  aria-controls="no-due-task-list"
+                  onClick={() => setNoDueCollapsed((value) => !value)}
+                >
+                  <ChevronRight size={12} className="section-chevron" aria-hidden="true" />
+                  <span>{t('views.section.noDue')}</span>
+                  <span className="section-count">{noDue.length}</span>
+                </button>
+                <div className="task-list" id="no-due-task-list" hidden={noDueCollapsed}>
+                  {!noDueCollapsed && (
+                    <AnimatePresence initial={false}>
+                      {noDue.map((task) => (
+                        <TaskItem key={task.id} task={task} />
+                      ))}
+                    </AnimatePresence>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {completed.length > 0 && showCompletedSection && (
               <section className="task-section completed-section">
                 {/* 折叠开关沿用区头视觉（.section-label），原生 button 自带
                     Enter/空格语义；chevron 随 aria-expanded 旋转指示方向。 */}

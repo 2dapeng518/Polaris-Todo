@@ -1,6 +1,7 @@
 import { memo, useRef } from 'react'
 import { motion } from 'motion/react'
-import { Bell, Check, Flag, ListChecks, Repeat2, Trash2 } from './Icon'
+import { Bell, Check, ListChecks, Repeat2, Trash2 } from './Icon'
+import { PriorityFlag } from './PriorityFlag'
 import type { Task } from '@shared/types'
 import { recurrenceLabel } from '@shared/recurrence'
 import { useTaskStore } from '../stores/useTaskStore'
@@ -23,7 +24,7 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
   const project = useTaskStore((state) =>
     task.projectId ? state.projects.find((candidate) => candidate.id === task.projectId) : undefined
   )
-  const overdue = !task.completed && isOverdue(task.dueAt)
+  const overdue = !task.completed && isOverdue(task.dueAt, task.allDay)
   const rowRef = useRef<HTMLDivElement | null>(null)
 
   const handleDelete = async () => {
@@ -76,7 +77,7 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
         className="task-content task-open"
         onClick={() => selectTask(task.id)}
       >
-        <span className="task-title">{task.title}</span>
+        <span className="task-title" title={task.title}>{task.title}</span>
         <span className="task-meta">
           {task.completed && task.completedAt && (
             <span className="meta-completed meta-time" title={t('views.item.completedAtTitle')}>
@@ -86,7 +87,10 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
           )}
           {task.dueAt && (
             <span className={`meta-time ${overdue ? 'meta-overdue' : ''}`}>
-              {formatDue(task.dueAt, locale)}
+              {formatDue(task.dueAt, locale, {
+                timeExplicit: !task.allDay,
+                markOverdue: !task.completed && !task.allDay
+              })}
             </span>
           )}
           {task.remindAt && (
@@ -97,7 +101,7 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
                 className="meta-reminder-icon"
                 aria-hidden="true"
               />
-              {formatDue(task.remindAt, locale)}
+              {formatDue(task.remindAt, locale, { markOverdue: false })}
             </span>
           )}
           {project && (
@@ -140,10 +144,8 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
             </span>
           )}
           {task.priority >= 2 && (
-            <span
-              className={`meta-priority ${task.priority === 3 ? 'meta-priority-high' : ''}`}
-            >
-              <Flag size={10} strokeWidth={2} aria-hidden="true" />
+            <span className="meta-priority" data-priority={task.priority}>
+              <PriorityFlag priority={task.priority} size={10} />
               {task.priority === 3 ? t('views.item.high') : t('views.item.medium')}
             </span>
           )}

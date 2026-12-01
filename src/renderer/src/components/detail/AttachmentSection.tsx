@@ -16,6 +16,8 @@ import type { Translate } from '@shared/i18n'
 export type AttachmentSectionHandle = {
   /** 拖放/粘贴入口：TaskDetail 的详情面板拿到 File[] 后调这里。 */
   addFiles: (files: File[]) => void
+  /** 正文工具栏的纸夹入口：打开原生多选。 */
+  pick: () => void
 }
 
 type Props = {
@@ -131,8 +133,6 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
     [applyResult, taskId, t]
   )
 
-  useImperativeHandle(handleRef, () => ({ addFiles: (files) => void addFiles(files) }), [addFiles])
-
   const pick = useCallback(async () => {
     setBusy(true)
     setError(null)
@@ -144,6 +144,12 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
       setBusy(false)
     }
   }, [applyResult, taskId, t])
+
+  useImperativeHandle(
+    handleRef,
+    () => ({ addFiles: (files) => void addFiles(files), pick: () => void pick() }),
+    [addFiles, pick]
+  )
 
   const remove = useCallback(
     async (item: Attachment) => {

@@ -197,14 +197,16 @@ export async function runSmokeTest(): Promise<void> {
       await waitFor(() => document.querySelector('.detail-title'));
       await sleep(150);
       const detailOpened = document.querySelector('.detail-title')?.value === title;
-      // 空备注必须是单行的紧凑高度（一行约 37px）。宽屏详情列有 0→360px 的
-      // grid 过渡，自动增高若只在挂载时测量，会按窄宽折行把空框锁成 123px。
+      // 空备注是一块富文本正文区：默认给足高度（约 220px），上面还有格式工具栏。
+      // contentEditable 的 innerHTML 是存储值，input 事件走编辑器的富文本管线。
       const detailNotesEl = document.querySelector('.detail-notes');
-      const detailNotesCompact = detailNotesEl?.value === '' && detailNotesEl.clientHeight <= 48;
+      const detailNotesBody =
+        detailNotesEl?.textContent === '' &&
+        detailNotesEl.clientHeight >= 200 &&
+        !detailNotesEl.hasAttribute('data-placeholder');
       const notes = detailNotesEl;
       notes.focus();
-      const noteSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      noteSetter.call(notes, '冒烟备注');
+      notes.innerHTML = '冒烟备注';
       notes.dispatchEvent(new Event('input', { bubbles: true }));
       await sleep(100);
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -473,6 +475,8 @@ export async function runSmokeTest(): Promise<void> {
       const expectedDue = new Date(2026, 10, 18, 15, 0).toISOString();
       const expectedLabel = '11月18日 15:00';
       const parseInput = '冒烟解析 下周三下午3点 #冒烟项目';
+      // 解析条出现前先记列表顶边：状态层必须是绝对定位，出现时不能推动列表。
+      const listTopCollapsed = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? null;
 
       // (a) both chips, no miss notice — a stale store shows up here, not later
       setInput(quickEl, parseInput);
@@ -489,13 +493,36 @@ export async function runSmokeTest(): Promise<void> {
       // Sub-pixel rects, not offsetHeight: under Windows display scaling each
       // offsetHeight rounds separately and the sum stops matching. The border
       // width is read from computed style for the same reason.
-      const shellRect = shellEl.getBoundingClientRect().height;
-      const stripRect = stripEl.getBoundingClientRect().height;
+      const shellBox = shellEl.getBoundingClientRect();
+      const stripBox = stripEl.getBoundingClientRect();
+      const shellRect = shellBox.height;
+      const stripRect = stripBox.height;
       const rowRect = document.querySelector('.quick-add').getBoundingClientRect().height;
       const shellStyle = getComputedStyle(shellEl);
       const borders = parseFloat(shellStyle.borderTopWidth) + parseFloat(shellStyle.borderBottomWidth);
-      const parseShellHeight = Math.abs(shellRect - (rowRect + stripRect + borders)) < 0.6;
-      const parseShellMetrics = [shellRect, stripRect, rowRect, borders];
+      // 状态层绝对定位：外壳高度必须仍等于 composer + 边框，不把 strip 算进去。
+      const parseShellHeight = Math.abs(shellRect - (rowRect + borders)) < 0.6;
+      const listTopWithStrip = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? null;
+      const parseShelfStable =
+        parseShellHeight &&
+        stripRect > 0 &&
+        stripBox.top >= shellBox.bottom - 0.1 &&
+        listTopCollapsed !== null &&
+        listTopWithStrip !== null &&
+        Math.abs(listTopWithStrip - listTopCollapsed) < 0.6 &&
+        stripBox.bottom + 8 <= listTopWithStrip;
+      const parseShellMetrics = {
+        shell: shellRect,
+        strip: stripRect,
+        composer: rowRect,
+        borders,
+        stripTop: stripBox.top,
+        stripBottom: stripBox.bottom,
+        shellBottom: shellBox.bottom,
+        listTopCollapsed,
+        listTopWithStrip,
+        shelfGap: listTopWithStrip === null ? null : listTopWithStrip - stripBox.bottom
+      };
 
       // (c) dismissing a chip must never eat a character
       const valueBeforeUndo = quickEl.value;
@@ -503,8 +530,59 @@ export async function runSmokeTest(): Promise<void> {
       await waitFor(() => chipCount() === 1);
       const parseUndoKeepsText = quickEl.value === valueBeforeUndo;
 
-      // (d) the dismissed project stays in the title
+      // (d) the dismissed project stays in the title; the receipt must swap into
+      // the same fixed shelf without moving itself or the task list.
+      const shellTopBeforeSubmit = shellEl.getBoundingClientRect().top;
+      const listTopBeforeSubmit = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? null;
+      const gapBeforeSubmit =
+        listTopBeforeSubmit === null ? null : listTopBeforeSubmit - (shellTopBeforeSubmit + shellRect);
       enter(quickEl);
+      await waitFor(() => document.querySelector('.quick-add-note'));
+      await sleep(220);
+      const noteBoxEarly = document.querySelector('.quick-add-note')?.getBoundingClientRect() ?? null;
+      const shellBoxEarly = shellEl.getBoundingClientRect();
+      const listTopEarly = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? null;
+      const gapEarly =
+        listTopEarly === null ? null : listTopEarly - (shellBoxEarly.top + shellBoxEarly.height);
+      await sleep(360);
+      const noteBoxLate = document.querySelector('.quick-add-note')?.getBoundingClientRect() ?? null;
+      const shellBoxLate = shellEl.getBoundingClientRect();
+      const listTopLate = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? null;
+      const gapLate =
+        listTopLate === null ? null : listTopLate - (shellBoxLate.top + shellBoxLate.height);
+      const parseReceiptStable =
+        Boolean(noteBoxEarly && noteBoxLate) &&
+        Math.abs(shellBoxEarly.height - (rowRect + borders)) < 0.6 &&
+        Math.abs(shellBoxLate.height - shellBoxEarly.height) < 0.6 &&
+        gapBeforeSubmit !== null &&
+        gapEarly !== null &&
+        gapLate !== null &&
+        Math.abs(gapEarly - gapBeforeSubmit) < 0.6 &&
+        Math.abs(gapLate - gapEarly) < 0.6 &&
+        Math.abs(
+          (noteBoxLate?.top ?? 0) - shellBoxLate.top -
+            ((noteBoxEarly?.top ?? 0) - shellBoxEarly.top)
+        ) < 0.6;
+      const parseReceiptMetrics = {
+        noteTopEarly: noteBoxEarly?.top ?? null,
+        noteTopLate: noteBoxLate?.top ?? null,
+        noteOffsetEarly: noteBoxEarly ? noteBoxEarly.top - shellBoxEarly.top : null,
+        noteOffsetLate: noteBoxLate ? noteBoxLate.top - shellBoxLate.top : null,
+        noteHeight: noteBoxLate?.height ?? null,
+        shellEarly: shellBoxEarly.height,
+        shellLate: shellBoxLate.height,
+        composer: rowRect,
+        borders,
+        shellTopBeforeSubmit,
+        shellTopEarly: shellBoxEarly.top,
+        shellTopLate: shellBoxLate.top,
+        listTopBeforeSubmit,
+        listTopEarly,
+        listTopLate,
+        gapBeforeSubmit,
+        gapEarly,
+        gapLate
+      };
       await sleep(600);
       const taskD = (await window.polaris.tasks.list()).find((t) => t.title === '冒烟解析 #冒烟项目');
       const parseDismissedSubmit = Boolean(taskD) && taskD.dueAt === expectedDue && taskD.projectId === null;
@@ -724,11 +802,19 @@ export async function runSmokeTest(): Promise<void> {
         [...document.querySelectorAll('.task-title')].some((el) => el.textContent === '冒烟选择器')
       );
       const openPicker = async () => {
-        [...document.querySelectorAll('.task-title')].find((el) => el.textContent === '冒烟选择器').click();
-        await waitFor(() => document.querySelector('.detail-title'));
+        const title = [...document.querySelectorAll('.task-title')].find((el) => el.textContent === '冒烟选择器');
+        if (!title) {
+          throw new Error('picker task row missing in ' + (document.querySelector('.view-title')?.textContent ?? 'unknown view'));
+        }
+        title.click();
+        if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
         await sleep(300);
-        [...document.querySelectorAll('.detail-row')].find((el) => el.textContent.includes('截止')).click();
-        await waitFor(() => document.querySelector('.dp-grid'));
+        const dueRow = [...document.querySelectorAll('.detail-row')].find((el) => el.textContent.includes('截止'));
+        if (!dueRow) {
+          throw new Error('due row missing: ' + [...document.querySelectorAll('.detail-row')].map((el) => el.textContent).join(' | '));
+        }
+        dueRow.click();
+        if (!(await waitFor(() => document.querySelector('.dp-grid')))) throw new Error('date picker did not open');
         await sleep(300);
       };
       const escOnce = async () => {
@@ -854,6 +940,10 @@ export async function runSmokeTest(): Promise<void> {
       const pickerEscRestores =
         !document.querySelector('.detail-popover') && Boolean(document.querySelector('.detail-title'));
 
+      // 第一次选日可能把任务改到未来的某一天：它已经不在「今天」视图里，
+      // 第二次开选择器前先切到「全部任务」，否则日期一变测试就随运行日飘。
+      [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+      await sleep(300);
       await openPicker();
       // 时钟必须在点击**之前**取：点击与读数之间隔着 sleep 和一次 IPC，用点击之后
       // 的 now 去比会在午夜前后留出约半秒的假失败窗口（23:58:59.7 点击、23:59:00.2
@@ -879,6 +969,9 @@ export async function runSmokeTest(): Promise<void> {
       await escOnce();
       await window.polaris.tasks.remove(pickerTask.id);
       window.dispatchEvent(new Event('focus'));
+      await sleep(300);
+      // 选择器用例在「全部任务」里收尾，回到今天的默认视图供后续断言使用。
+      [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
       await sleep(300);
 
       // ---------- priority ordering and completion instant ----------
@@ -1070,6 +1163,9 @@ export async function runSmokeTest(): Promise<void> {
         parseDuePast: duePast,
         parseShellHeight,
         parseShellMetrics,
+        parseShelfStable,
+        parseReceiptStable,
+        parseReceiptMetrics,
         parseUndoKeepsText,
         parseDismissedSubmit,
         parseProjectMapped,
@@ -1117,7 +1213,7 @@ export async function runSmokeTest(): Promise<void> {
         initial,
         afterAdd,
         detailOpened,
-        detailNotesCompact,
+        detailNotesBody,
         detailEditSaved,
         detailClosed,
         done,
@@ -1994,6 +2090,8 @@ export async function runSmokeTest(): Promise<void> {
     // Reminder window: one opaque surface, correct theme on the very first
     // frame, and a title that a long project name cannot squeeze flat.
     let reminderSurfaceTested = false
+    // 提醒时间不是截止时间：抬头不能因为 remindAt 已过就写「已逾期」。
+    let reminderEyebrowWorks = false
     let reminderTaskId: string | null = null
     const themeBefore = getCurrentTheme()
     try {
@@ -2035,6 +2133,7 @@ export async function runSmokeTest(): Promise<void> {
           const card = document.querySelector('.reminder-card');
           const meta = document.querySelector('.reminder-meta');
           const title = document.querySelector('.reminder-title');
+          const eyebrow = document.querySelector('.reminder-eyebrow');
           if (!shell || !card || !meta || !title) return null;
           const cs = getComputedStyle(card);
           const rect = card.getBoundingClientRect();
@@ -2042,6 +2141,7 @@ export async function runSmokeTest(): Promise<void> {
           const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
           return {
             theme: document.documentElement.dataset.theme,
+            eyebrow: eyebrow?.textContent?.trim() ?? '',
             padTop: getComputedStyle(shell).paddingTop,
             padLeft: getComputedStyle(shell).paddingLeft,
             radius: cs.borderTopLeftRadius,
@@ -2114,6 +2214,13 @@ export async function runSmokeTest(): Promise<void> {
               JSON.stringify({ edgeRgb: [edge[2], edge[1], edge[0]], fill: geom.fill })
             )
           }
+        }
+
+        reminderEyebrowWorks = Boolean(
+          shape && shape.eyebrow && !shape.eyebrow.includes('已逾期')
+        )
+        if (!reminderEyebrowWorks) {
+          console.error('REMINDER_EYEBROW_FAIL', JSON.stringify({ eyebrow: shape?.eyebrow }))
         }
 
         reminderSurfaceTested = Boolean(
@@ -2569,7 +2676,7 @@ export async function runSmokeTest(): Promise<void> {
         return Boolean(detailShown) && hiddenAfterUncomplete;
       })()`)) === true
 
-    // 检查清单 UI：详情里添加两条 → 勾选一条 → 行内改名 → 删一条 → 硬删父任务。
+    // 子任务 UI：详情里添加两条 → 勾选一条 → 行内改名 → 删一条 → 硬删父任务。
     // 进度字面量同时验详情区与任务行徽标；持久性用 API 重新读库验证。
     const subtaskUiResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
       ${pageHelpers}
@@ -2974,6 +3081,588 @@ export async function runSmokeTest(): Promise<void> {
     const tagUiWorks = tagUiResult?.ok === true
     if (!tagUiWorks) console.error('TAG_UI_FAIL', JSON.stringify(tagUiResult))
 
+    // 快速添加的标签面板：输入新标签 → 保存 → 立刻建库、贴到草稿、行内选中。
+    const qaTagResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'open';
+      const setInput = (input, value) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      try {
+        // 工具条第 3 个触发按钮是标签，不依赖界面语言。
+        const trigger = await waitFor(() => {
+          const triggers = [...document.querySelectorAll('.quick-add-toolbar [data-qa-panel-trigger]')];
+          return triggers[2];
+        });
+        if (!trigger) throw new Error('tag trigger missing');
+        trigger.click();
+        step = 'input';
+        const input = await waitFor(() => document.querySelector('.qa-tag-input'));
+        if (!input) throw new Error('tag create input missing');
+        setInput(input, '冒烟快添标签');
+        step = 'arrow';
+        // 标签输入框里的方向键归光标/输入法：不能被面板的按钮循环劫持。
+        input.focus();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        if (document.activeElement !== input) throw new Error('arrow key moved focus out of tag input');
+        step = 'save';
+        const save = await waitFor(() => document.querySelector('.qa-tag-save:not(:disabled)'));
+        if (!save) throw new Error('save button stayed disabled');
+        save.click();
+        step = 'checked';
+        const row = await waitFor(() =>
+          [...document.querySelectorAll('.qa-menu-row')].find(
+            (el) => el.textContent.includes('冒烟快添标签') && el.getAttribute('aria-pressed') === 'true'
+          )
+        );
+        if (!row) throw new Error('created tag not attached to draft');
+        step = 'persisted';
+        const created = (await window.polaris.tags.list()).find((t) => t.name === '冒烟快添标签');
+        if (!created) throw new Error('tag not persisted');
+        return { ok: true, step };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        // 收面板 → Escape 清草稿（pendingTagIds 一并复位）→ 删测试标签。
+        document.querySelector('.detail-popover-action')?.click();
+        const qaInput = document.querySelector('.quick-add input');
+        if (qaInput) {
+          qaInput.focus();
+          qaInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        }
+        const leftover = (await window.polaris.tags.list()).find((t) => t.name === '冒烟快添标签');
+        if (leftover) {
+          try { await window.polaris.tags.remove(leftover.id); } catch {}
+        }
+      }
+    })()`)
+    const qaTagWorks = qaTagResult?.ok === true
+    if (!qaTagWorks) console.error('QA_TAG_FAIL', JSON.stringify(qaTagResult))
+
+    // 正文富文本：工具栏存在、B 真的把选区包成 <b>/<strong>、粘贴的
+    // script/img/onerror 在落库前被消毒，普通富文本结构保留。
+    const richNotesResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      const title = '冒烟富文本';
+      const created = await window.polaris.tasks.create({ title, dueAt: null, projectId: null });
+      window.dispatchEvent(new Event('focus'));
+      try {
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        if (!(await waitFor(() => findRow(title)))) throw new Error('seed row missing');
+        findRow(title).querySelector('.task-open').click();
+        if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
+        step = 'toolbar';
+        const tools = document.querySelectorAll('[data-notes-tool]').length;
+        const toolbar = document.querySelector('.notes-toolbar');
+        const editor = document.querySelector('.notes-editor');
+        if (!editor) throw new Error('notes editor missing');
+        if (tools < 12) throw new Error('toolbar incomplete: ' + tools);
+        const firstTool = toolbar?.querySelector('.notes-tool-btn')?.getAttribute('data-notes-tool');
+        const toolbarOutside =
+          Boolean(toolbar) &&
+          !editor.contains(toolbar) &&
+          toolbar.getBoundingClientRect().bottom <= editor.getBoundingClientRect().top + 1;
+        if (firstTool !== 'immersive') throw new Error('first toolbar button is not immersive');
+        if (!toolbarOutside) throw new Error('toolbar is not outside the editable surface');
+
+        step = 'bold';
+        editor.focus();
+        editor.innerHTML = '普通文字加粗';
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(120);
+        const text = editor.firstChild;
+        if (!text) throw new Error('editor text missing');
+        const range = document.createRange();
+        range.setStart(text, 4);
+        range.setEnd(text, 6);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.querySelector('[data-notes-tool="bold"]').click();
+        await sleep(180);
+        document.querySelector('[data-notes-tool="strike"]').click();
+        await sleep(250);
+        const boldHtml = editor.innerHTML;
+        const boldApplied =
+          /<(b|strong)>/.test(boldHtml.replace(/\\s/g, '')) &&
+          /<strike>|<s>|<del>/.test(boldHtml.replace(/\\s/g, '')) &&
+          boldHtml.includes('加粗');
+        step = 'formattedSaved';
+        await sleep(900);
+        const formattedStored = (await window.polaris.tasks.list()).find((t) => t.id === created.id)?.notes ?? '';
+        const formattedPersisted = formattedStored.includes('<strike>') && formattedStored.includes('加粗');
+
+        step = 'pasteSanitize';
+        editor.innerHTML = '';
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        editor.focus();
+        const dt = new DataTransfer();
+        dt.setData('text/html', '<p>安全<script>window.__xss=1<\\/script><img src=x onerror="window.__xss=2"><strong>正文</strong></p>');
+        editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
+        await sleep(250);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(700);
+        const stored = (await window.polaris.tasks.list()).find((t) => t.id === created.id)?.notes ?? '';
+        const sanitized =
+          !stored.includes('<script') &&
+          !stored.includes('<img') &&
+          !stored.includes('onerror') &&
+          stored.includes('<strong>正文</strong>');
+        return { ok: tools >= 12 && boldApplied && formattedPersisted && sanitized, step, tools, firstTool, toolbarOutside, boldHtml, formattedStored, stored };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        try { await window.polaris.tasks.remove(created.id); } catch {}
+        try { await window.polaris.tasks.deleteForever(created.id); } catch {}
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+        window.dispatchEvent(new Event('focus'));
+        await sleep(400);
+      }
+    })()`)
+    const richNotesWorks = richNotesResult?.ok === true
+    if (!richNotesWorks) console.error('RICH_NOTES_FAIL', JSON.stringify(richNotesResult))
+
+    // 沉浸书写：首个按钮放大整窗、工具栏钉底、Esc 退出并把正文带回详情栏。
+    const immersiveResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      const title = '冒烟沉浸书写';
+      const created = await window.polaris.tasks.create({ title, dueAt: null, projectId: null });
+      window.dispatchEvent(new Event('focus'));
+      try {
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        if (!(await waitFor(() => findRow(title)))) throw new Error('seed row missing');
+        findRow(title).querySelector('.task-open').click();
+        if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
+        step = 'open';
+        const inline = await waitFor(() => document.querySelector('.notes-editor:not(.notes-editor-immersive)'));
+        if (!inline) throw new Error('inline editor missing');
+        document.querySelector('[data-notes-tool="immersive"]').click();
+        const overlay = await waitFor(() => document.querySelector('.notes-immersive'));
+        if (!overlay) throw new Error('immersive overlay missing');
+        const big = overlay.querySelector('.notes-editor');
+        const toolbar = overlay.querySelector('.notes-toolbar');
+        if (!big || !toolbar) throw new Error('immersive editor/toolbar missing');
+        const modal = overlay.getAttribute('role') === 'dialog' && overlay.getAttribute('aria-modal') === 'true';
+        const fontPx = parseFloat(getComputedStyle(big).fontSize);
+        const bigRect = big.getBoundingClientRect();
+        const barRect = toolbar.getBoundingClientRect();
+        const toolbarAtBottom = barRect.top > bigRect.top && Math.abs(window.innerHeight - barRect.bottom) < 90;
+        big.focus();
+        big.innerHTML = '沉浸正文';
+        big.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(150);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (!(await waitFor(() => !document.querySelector('.notes-immersive')))) throw new Error('overlay did not close');
+        const back = await waitFor(() => document.querySelector('.notes-editor:not(.notes-editor-immersive)'));
+        const preserved = back?.textContent?.includes('沉浸正文') ?? false;
+        await sleep(700);
+        const stored = (await window.polaris.tasks.list()).find((t) => t.id === created.id)?.notes ?? '';
+        return {
+          ok: modal && fontPx >= 17 && toolbarAtBottom && preserved && stored.includes('沉浸正文'),
+          step, modal, fontPx, toolbarAtBottom, preserved, stored
+        };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        try { await window.polaris.tasks.remove(created.id); } catch {}
+        try { await window.polaris.tasks.deleteForever(created.id); } catch {}
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+        window.dispatchEvent(new Event('focus'));
+        await sleep(300);
+      }
+    })()`)
+    const immersiveWorks = immersiveResult?.ok === true
+    if (!immersiveWorks) console.error('IMMERSIVE_FAIL', JSON.stringify(immersiveResult))
+
+    // 宽屏详情栏：拖动条可聚焦，键盘 ← 变宽并落盘，双击回默认 360。
+    const detailResizeResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'open';
+      let seedId = null;
+      try {
+        // 前面的空态用例会清空任务库：本用例自己种一条，绝不依赖残留数据。
+        const due = new Date();
+        due.setHours(23, 59, 0, 0);
+        const seed = await window.polaris.tasks.create({ title: '冒烟详情拖宽', dueAt: due.toISOString(), projectId: null });
+        seedId = seed.id;
+        window.dispatchEvent(new Event('focus'));
+        // 宽屏详情没有关闭按钮：Esc 是唯一的程序化收起路径。
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(350);
+        let row = await waitFor(() => document.querySelector('.task-item .task-title'));
+        if (!row) {
+          // 前一个用例可能把视图/筛选留在空列表上：回到今天再等一次。
+          [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+          row = await waitFor(() => document.querySelector('.task-item .task-title'));
+        }
+        if (!row) {
+          const db = await window.polaris.tasks.list();
+          throw new Error('task row missing: ' + JSON.stringify({
+            view: document.querySelector('.view-title')?.textContent,
+            rows: document.querySelectorAll('.task-item').length,
+            empty: document.querySelector('.empty-state')?.innerText,
+            main: document.querySelector('.main')?.innerText.slice(0, 300),
+            db: db.length
+          }));
+        }
+        row.click();
+        step = 'handle';
+        const handle = await waitFor(() => document.querySelector('.detail-resize'));
+        if (!handle) throw new Error('resize handle missing');
+        const pane = document.querySelector('.detail-pane-wide');
+        if (!pane) throw new Error('wide pane missing');
+        const before = pane.clientWidth;
+        step = 'grow';
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+        if (!(await waitFor(() => pane.clientWidth >= before + 8))) throw new Error('width did not grow');
+        const grown = pane.clientWidth;
+        step = 'persist';
+        const stored = Number(localStorage.getItem('polaris-detail-width'));
+        if (!Number.isFinite(stored) || stored < before + 8) throw new Error('width not persisted: ' + stored);
+        step = 'reset';
+        handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+        if (!(await waitFor(() => pane.clientWidth <= before + 1))) throw new Error('double click did not reset');
+        return { ok: true, step, before, grown, stored };
+      } catch (error) {
+        const current = document.querySelector('.detail-pane-wide');
+        return { ok: false, step, error: String(error), width: current ? current.clientWidth : null };
+      } finally {
+        localStorage.removeItem('polaris-detail-width');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (seedId) {
+          try { await window.polaris.tasks.remove(seedId); } catch {}
+          try { await window.polaris.tasks.deleteForever(seedId); } catch {}
+        }
+        await sleep(260);
+      }
+    })()`)
+    const detailResizeWorks = detailResizeResult?.ok === true
+    if (!detailResizeWorks) console.error('DETAIL_RESIZE_FAIL', JSON.stringify(detailResizeResult))
+
+    // 拖动中断：拖住左缘时按 Esc，handle 会比 pointerup 先卸载。body 的
+    // is-resizing 必须由卸载清理兜底释放，否则全局光标卡在 col-resize。
+    const resizeEscResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'open';
+      let seedId = null;
+      try {
+        const due = new Date();
+        due.setHours(23, 59, 0, 0);
+        const seed = await window.polaris.tasks.create({ title: '冒烟拖拽中断', dueAt: due.toISOString(), projectId: null });
+        seedId = seed.id;
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(350);
+        let row = await waitFor(() => document.querySelector('.task-item .task-title'));
+        if (!row) {
+          [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+          row = await waitFor(() => document.querySelector('.task-item .task-title'));
+        }
+        if (!row) throw new Error('row missing');
+        const open = row.closest('.task-item')?.querySelector('.task-open') ?? row;
+        open.click();
+        if (!(await waitFor(() => document.querySelector('.detail-title')))) {
+          const retry = await waitFor(() => document.querySelector('.task-item .task-open'));
+          retry?.click();
+        }
+        const pane = await waitFor(() => document.querySelector('.detail-pane-wide'));
+        if (!pane) throw new Error('wide pane missing');
+        const handle = await waitFor(() => document.querySelector('.detail-resize'));
+        if (!handle) throw new Error('resize handle missing');
+        step = 'drag';
+        // 合成 PointerEvent 没有活跃指针，setPointerCapture 会抛；替换成空实现
+        // 只测「拖动中卸载」的清理路径，不测 capture 本身。
+        handle.setPointerCapture = () => {};
+        handle.releasePointerCapture = () => {};
+        handle.hasPointerCapture = () => false;
+        const rect = handle.getBoundingClientRect();
+        handle.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1,
+          clientX: rect.x + 3, clientY: rect.y + 100
+        }));
+        handle.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1,
+          clientX: rect.x - 30, clientY: rect.y + 100
+        }));
+        if (!document.body.classList.contains('is-resizing')) throw new Error('drag did not start');
+        step = 'escape';
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (!(await waitFor(() => !document.querySelector('.detail-resize')))) throw new Error('detail did not close');
+        const stuck = document.body.classList.contains('is-resizing');
+        if (stuck) throw new Error('body is-resizing leaked');
+        return { ok: true, step };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        document.body.classList.remove('is-resizing');
+        localStorage.removeItem('polaris-detail-width');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (seedId) {
+          try { await window.polaris.tasks.remove(seedId); } catch {}
+          try { await window.polaris.tasks.deleteForever(seedId); } catch {}
+        }
+        await sleep(260);
+      }
+    })()`)
+    const resizeEscWorks = resizeEscResult?.ok === true
+    if (!resizeEscWorks) console.error('RESIZE_ESC_FAIL', JSON.stringify(resizeEscResult))
+
+    // 无截止任务单独成组：全部任务里出现「无期限」区头，行落在该组内。
+    const noDueSectionResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      try {
+        await window.polaris.tasks.create({ title: '冒烟无期限', dueAt: null, projectId: null });
+        step = 'nav';
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        window.dispatchEvent(new Event('focus'));
+        step = 'group';
+        const group = await waitFor(() => {
+          const sections = [...document.querySelectorAll('.task-section')];
+          const found = sections.find((section) =>
+            section.querySelector('.section-label')?.textContent.includes('无期限')
+          );
+          return found && found.textContent.includes('冒烟无期限') ? found : null;
+        });
+        if (!group) throw new Error('no-due group or row missing');
+        return { ok: true, step };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        const leftover = (await window.polaris.tasks.list()).find((t) => t.title === '冒烟无期限');
+        if (leftover) {
+          try { await window.polaris.tasks.remove(leftover.id); } catch {}
+          try { await window.polaris.tasks.deleteForever(leftover.id); } catch {}
+        }
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+      }
+    })()`)
+    const noDueSectionWorks = noDueSectionResult?.ok === true
+    if (!noDueSectionWorks) console.error('NO_DUE_SECTION_FAIL', JSON.stringify(noDueSectionResult))
+
+    // 截止语义：全天任务当天不算逾期、不显示 00:00；已完成任务的过去截止
+    // 不叫「已逾期」。
+    const dueSemanticsResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      const ids = [];
+      try {
+        const dayStart = new Date();
+        dayStart.setHours(0, 0, 0, 0);
+        const past = new Date();
+        past.setDate(past.getDate() - 1);
+        past.setHours(12, 0, 0, 0);
+        const allDay = await window.polaris.tasks.create({
+          title: '冒烟全天语义',
+          dueAt: dayStart.toISOString(),
+          allDay: true,
+          projectId: null
+        });
+        ids.push(allDay.id);
+        const done = await window.polaris.tasks.create({
+          title: '冒烟完成语义',
+          dueAt: past.toISOString(),
+          projectId: null
+        });
+        ids.push(done.id);
+        await window.polaris.tasks.toggle(done.id, true);
+        window.dispatchEvent(new Event('focus'));
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        step = 'allDay';
+        const allDayRow = await waitFor(() => findRow('冒烟全天语义'));
+        if (!allDayRow) throw new Error('all-day row missing');
+        const allDayMeta = allDayRow.querySelector('.meta-time');
+        const allDayText = allDayMeta?.textContent ?? '';
+        if (allDayMeta?.classList.contains('meta-overdue') || allDayText.includes('已逾期') || allDayText.includes('00:00')) {
+          throw new Error('all-day marked overdue: ' + allDayText);
+        }
+        step = 'completed';
+        if (!(await expandCompleted())) throw new Error('completed toggle missing');
+        const doneRow = await waitFor(() => findRow('冒烟完成语义'));
+        if (!doneRow) throw new Error('completed row missing');
+        const doneText = doneRow.querySelector('.meta-time')?.textContent ?? '';
+        if (doneText.includes('已逾期')) throw new Error('completed marked overdue: ' + doneText);
+        return { ok: true, step, allDayText, doneText };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        for (const id of ids) {
+          try { await window.polaris.tasks.remove(id); } catch {}
+          try { await window.polaris.tasks.deleteForever(id); } catch {}
+        }
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+      }
+    })()`)
+    const dueSemanticsWorks = dueSemanticsResult?.ok === true
+    if (!dueSemanticsWorks) console.error('DUE_SEMANTICS_FAIL', JSON.stringify(dueSemanticsResult))
+
+    // 视图工具：分组折叠、按优先级重排、视图设置里的两个显示开关。
+    const viewToolsResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      try {
+        // 前面用例可能把库清空：折叠/分组测试先自种一条带截止的任务，
+        // 否则「全部任务」落在空态，连分组区头都没有。
+        const seedDue = new Date();
+        seedDue.setHours(23, 59, 0, 0);
+        await window.polaris.tasks.create({
+          title: '冒烟折叠种子',
+          dueAt: seedDue.toISOString(),
+          projectId: null
+        });
+        // 已完成区开关要有一条完成态任务才有可断言的区头。
+        const doneSeed = await window.polaris.tasks.create({
+          title: '冒烟完成种子',
+          dueAt: null,
+          projectId: null
+        });
+        await window.polaris.tasks.toggle(doneSeed.id, true);
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        window.dispatchEvent(new Event('focus'));
+        if (!(await waitFor(() => findRow('冒烟折叠种子')))) throw new Error('seed row missing');
+        step = 'collapse';
+        const toggle = await waitFor(() =>
+          [...document.querySelectorAll('.section-toggle')].find((el) => el.textContent.includes('待办'))
+        );
+        if (!toggle) throw new Error('todo toggle missing');
+        toggle.click();
+        if (!(await waitFor(() => document.getElementById('todo-task-list')?.hidden))) throw new Error('collapse did not hide list');
+        // 切到「今天」再回「全部任务」：折叠是当前上下文的临时意图，必须复位；
+        // 否则新视图只剩一个区头，看起来像空列表。
+        step = 'collapseReset';
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
+        if (!(await waitFor(() => document.querySelector('.view-title')?.textContent?.trim() === '今天'))) throw new Error('today view missing');
+        if (!(await waitFor(() => !document.getElementById('todo-task-list')?.hidden))) throw new Error('collapse leaked to today');
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        if (!(await waitFor(() => findRow('冒烟折叠种子')))) throw new Error('seed row missing after return');
+        if (document.getElementById('todo-task-list')?.hidden) throw new Error('collapse not reset on return');
+
+        step = 'seedSort';
+        // 先建高优先级、后建低优先级：DB 默认顺序（优先级降序）是高在前，
+        // 「创建时间」排序必须把它翻成低在前，断言才能证明菜单真的生效。
+        await window.polaris.tasks.create({ title: '冒烟排序高', dueAt: null, projectId: null, priority: 3 });
+        // 创建时间排序要能分辨先后：同毫秒插入时 createdAt 相同，排序退化回
+        // DB 默认（优先级降序），断言会偶发假红。
+        await sleep(40);
+        await window.polaris.tasks.create({ title: '冒烟排序低', dueAt: null, projectId: null, priority: 1 });
+        window.dispatchEvent(new Event('focus'));
+        await waitFor(() => findRow('冒烟排序高') && findRow('冒烟排序低'));
+        step = 'sortMenu';
+        document.querySelector('[data-view-sort]').click();
+        const createdRow = await waitFor(() =>
+          [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('创建时间'))
+        );
+        if (!createdRow) throw new Error('created sort option missing');
+        createdRow.click();
+        step = 'sortOrder';
+        const createdFirst = await waitFor(() => {
+          const titles = [...document.querySelectorAll('.task-title')].map((el) => el.textContent);
+          const hi = titles.indexOf('冒烟排序高');
+          const lo = titles.indexOf('冒烟排序低');
+          return hi !== -1 && lo !== -1 && lo < hi;
+        });
+        if (!createdFirst) throw new Error('created order wrong');
+        document.querySelector('[data-view-sort]').click();
+        const priorityRow = await waitFor(() =>
+          [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('优先级'))
+        );
+        if (!priorityRow) throw new Error('priority sort option missing');
+        priorityRow.click();
+        const highFirst = await waitFor(() => {
+          const titles = [...document.querySelectorAll('.task-title')].map((el) => el.textContent);
+          const hi = titles.indexOf('冒烟排序高');
+          const lo = titles.indexOf('冒烟排序低');
+          return hi !== -1 && lo !== -1 && hi < lo;
+        });
+        if (!highFirst) throw new Error('priority order wrong');
+
+        step = 'settings';
+        document.querySelector('[data-view-settings]').click();
+        const completedRow = await waitFor(() =>
+          [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('显示已完成'))
+        );
+        if (!completedRow) throw new Error('completed toggle missing');
+        completedRow.click();
+        if (!(await waitFor(() => !document.querySelector('.completed-section')))) throw new Error('completed still visible');
+        completedRow.click();
+        if (!(await waitFor(() => document.querySelector('.completed-section')))) throw new Error('completed did not return');
+        const noDueRow = [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('无期限'));
+        if (!noDueRow) throw new Error('no-due toggle missing');
+        noDueRow.click();
+        if (!(await waitFor(() => ![...document.querySelectorAll('.section-label')].some((el) => el.textContent.includes('无期限'))))) {
+          throw new Error('no-due group still visible');
+        }
+        noDueRow.click();
+        if (!(await waitFor(() => [...document.querySelectorAll('.section-label')].some((el) => el.textContent.includes('无期限'))))) {
+          throw new Error('no-due group did not return');
+        }
+
+        // 已完成视图是看完成项的地方：全局「显示已完成」关掉也不该把整页
+        // 变成假空态；排序/视图设置在这里无效，应该整组隐藏。
+        step = 'completedView';
+        completedRow.click();
+        if (!(await waitFor(() => !document.querySelector('.completed-section')))) throw new Error('completed still visible before completed view');
+        document.querySelector('[data-view-settings]').click();
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('已完成')).click();
+        if (!(await waitFor(() => document.querySelector('.view-title')?.textContent?.trim() === '已完成'))) throw new Error('completed view missing');
+        if (!(await waitFor(() => document.querySelector('.completed-section')))) throw new Error('completed view emptied by showCompleted');
+        if (document.querySelector('.empty-state')) throw new Error('completed view showed empty state');
+        if (document.querySelector('[data-view-sort]') || document.querySelector('[data-view-settings]')) {
+          throw new Error('completed view still exposes view menus');
+        }
+        // 回到全部任务恢复显示开关。
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        await waitFor(() => findRow('冒烟折叠种子'));
+        document.querySelector('[data-view-settings]').click();
+        const restoreCompleted = await waitFor(() =>
+          [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('显示已完成'))
+        );
+        if (!restoreCompleted) throw new Error('completed toggle missing on restore');
+        restoreCompleted.click();
+        if (!(await waitFor(() => document.querySelector('.completed-section')))) throw new Error('completed did not return after restore');
+        return { ok: true, step };
+      } catch (error) {
+        const all = await window.polaris.tasks.list();
+        return {
+          ok: false,
+          step,
+          error: String(error),
+          view: document.querySelector('.view-title')?.textContent ?? null,
+          sections: [...document.querySelectorAll('.section-label')].map((el) => el.textContent),
+          rows: document.querySelectorAll('.task-item').length,
+          tasks: all.length,
+          active: all.filter((t) => !t.completed).length,
+          empty: Boolean(document.querySelector('.empty-state'))
+        };
+      } finally {
+        // 排序恢复为截止时间、清测试任务、回今天视图；偏好键也移除，回到出厂态。
+        document
+          .querySelector('.view-menu')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(50);
+        document.querySelector('[data-view-sort]')?.click();
+        const dueRow = await waitFor(() =>
+          [...document.querySelectorAll('.view-menu-row')].find((el) => el.textContent.includes('截止时间'))
+        );
+        dueRow?.click();
+        for (const title of ['冒烟折叠种子', '冒烟完成种子', '冒烟排序低', '冒烟排序高']) {
+          const task = (await window.polaris.tasks.list()).find((t) => t.title === title);
+          if (task) {
+            try { await window.polaris.tasks.remove(task.id); } catch {}
+            try { await window.polaris.tasks.deleteForever(task.id); } catch {}
+          }
+        }
+        localStorage.removeItem('polaris-view-prefs');
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+      }
+    })()`)
+    const viewToolsWorks = viewToolsResult?.ok === true
+    if (!viewToolsWorks) console.error('VIEW_TOOLS_FAIL', JSON.stringify(viewToolsResult))
+
     // 四象限：自种四条任务分落四象限，命令面板直达，断言象限标题、归属与计数自洽。
     const matrixResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
       ${pageHelpers}
@@ -3366,7 +4055,7 @@ export async function runSmokeTest(): Promise<void> {
         if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail missing');
         const timeRow = [...document.querySelectorAll('.detail-row')].find((r) => r.textContent.includes('10:00 – 11:30'));
         if (!timeRow) throw new Error('time summary missing');
-        document.querySelector('.detail-close')?.click();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(300);
 
         step = 'range-parse';
@@ -4501,10 +5190,18 @@ export async function runSmokeTest(): Promise<void> {
           await sleep(260);
           const fr = document.querySelector('.view-footer').getBoundingClientRect();
           const fade = parseFloat(getComputedStyle(document.querySelector('.view-footer'), '::before').opacity);
+          // 顶部对称渐隐：离开原位后才亮，滚回顶部熄灭。
+          const topFade = parseFloat(getComputedStyle(document.querySelector('.scroll-fade-top')).opacity);
+          // 滚到底时最后一行必须完整露在页脚上方：inner 被钳高时列表会
+          // 溢出到页脚底下，展开分组只是碰巧滚到位，这一条锁住布局回归。
+          const rows = [...document.querySelectorAll('.task-item')];
+          const lastRow = rows[rows.length - 1];
           return {
             delta: Math.abs(fr.bottom - (mr.bottom - padB)),
             inside: fr.top >= mr.top && fr.bottom <= mr.bottom + 1,
-            fade
+            fade,
+            topFade,
+            lastRowClear: !lastRow || lastRow.getBoundingClientRect().bottom <= fr.top + 1
           };
         };
         const head = await at(0);
@@ -4519,7 +5216,9 @@ export async function runSmokeTest(): Promise<void> {
         typeof pin?.sh === 'number' && typeof pin?.ch === 'number' && pin.sh > pin.ch &&
         pin?.head?.delta <= 1 && pin?.mid?.delta <= 1 && pin?.end?.delta <= 1 &&
         pin?.head?.inside === true && pin?.mid?.inside === true && pin?.end?.inside === true &&
-        pin?.head?.fade > 0.9 && pin?.mid?.fade > 0.9 && pin?.end?.fade < 0.1
+        pin?.head?.fade > 0.9 && pin?.mid?.fade > 0.9 && pin?.end?.fade < 0.1 &&
+        pin?.head?.topFade < 0.1 && pin?.mid?.topFade > 0.9 &&
+        pin?.end?.lastRowClear === true
       if (!mainFooterPinned) console.error('MAIN_FOOTER_PIN_FAIL', JSON.stringify(pin))
     } catch (error) {
       console.error('MAIN_FOOTER_PIN_ERROR', error)
@@ -4550,10 +5249,10 @@ export async function runSmokeTest(): Promise<void> {
       )) === true
 
     // 设置窗口适配（独立子窗口）：MCP 启用最坏态 + 最小窗档（720×520），中英
-    // 两轮五页横向零溢出（纵向滚动是窗口的设计行为，不算失败）；令牌掩码
-    // k 封顶 12——头尾各 ≤12 hex、中段 ≥37 位永不上屏，盒按内容收窄，反馈槽
-    // 吃中间余宽、复制/重置右对齐同一行。旧浮层的一屏守卫/居中/两列布局契约
-    // 随面板一起退役，这里只钉独立窗口仍要守的规矩。
+    // 两轮五页横向零溢出（纵向滚动是窗口的设计行为，不算失败）；令牌固定
+    // 「前四后四」短掩码（sk- + 4 + 5 星 + 4），令牌盒与客户端配置块必须是
+    // 同一串，中段永不上屏；盒按 16ch 收窄，反馈槽吃中间余宽、复制/重置
+    // 右对齐同一行。旧浮层的一屏守卫/居中/两列布局契约随面板一起退役。
     let settingsWindowFits = false
     {
       setMcpEnabled(true)
@@ -4569,8 +5268,8 @@ export async function runSmokeTest(): Promise<void> {
             await sleep(250);
             const full = await window.polaris.app.getMcpToken();
             const boxText = box.textContent ?? '';
-            const m = boxText.match(/^sk-([0-9a-f]+)…([0-9a-f]+)$/);
-            const k = m ? m[2].length : 0;
+            const m = boxText.match(/^sk-([0-9a-f]{4})[*]{5}([0-9a-f]{4})$/);
+            const configText = document.querySelector('.mcp-config-code')?.textContent ?? '';
             const row = box.closest('.mcp-token-row');
             const slot = row ? row.querySelector('.mcp-token-slot') : null;
             const actions = row ? row.querySelector('.mcp-token-actions') : null;
@@ -4582,15 +5281,29 @@ export async function runSmokeTest(): Promise<void> {
             const content = document.querySelector('.settings-content');
             return {
               found: true,
-              maskShape: Boolean(m),
-              middleHidden: Boolean(m) && m[1].length === k && k >= 4 && k <= 12 &&
-                !boxText.includes(full.slice(3 + k, full.length - k)),
+              // 服务 / 令牌 / 接入配置拆成三张卡；令牌卡带明文安全警示。
+              splitCards: Boolean(document.querySelector('.mcp-token-card')) &&
+                Boolean(document.querySelector('.mcp-config-card')),
+              securityWarning: Boolean(document.querySelector('.mcp-security-warning')),
+              maskShape: Boolean(m) && m[1] === full.slice(3, 7) && m[2] === full.slice(-4),
+              middleHidden: Boolean(m) && !boxText.includes(full.slice(7, full.length - 4)),
               maskNotFull: boxText !== full,
+              // 令牌盒与客户端配置块显示同一串：用户不会以为两处令牌不同。
+              configConsistent: Boolean(boxText) && configText.includes(boxText),
               singleLine: box.scrollHeight <= box.clientHeight + 1,
-              boxContentWidth: boxRect.width > 0 && boxRect.width < 260,
+              boxTextVisible: box.scrollWidth <= box.clientWidth + 1,
+              boxContentWidth: boxRect.width > 0 && boxRect.width < 160,
               slotBetween: Boolean(slotRect) && Boolean(actRect) && slotRect.right <= actRect.left + 1 && slotRect.left >= boxRect.right - 1,
               actionsFlush: Boolean(actRect) && Boolean(rowRect) && Math.abs(actRect.right - rowRect.right) <= 1,
               sameRow: Boolean(actRect) && Math.abs(actRect.top - boxRect.top) <= 2,
+              // 720 窄窗：令牌盒与操作同一行，用法说明换到下一行占满整行。
+              stacked: Boolean(slotRect) && Boolean(boxRect) && slotRect.top >= boxRect.bottom - 1,
+              tokenLayout:
+                Boolean(slotRect) &&
+                Boolean(actRect) &&
+                Boolean(boxRect) &&
+                (slotRect.top >= boxRect.bottom - 1 ||
+                  (slotRect.right <= actRect.left + 1 && Math.abs(actRect.top - boxRect.top) <= 2)),
               slotOneLine: Boolean(slot) && slot.scrollHeight <= slot.clientHeight + 1,
               buttonsExact: buttons.length === 2 && buttons[0] === '复制' && buttons[1] === '重置',
               noHOverflow: Boolean(content) && content.scrollWidth <= content.clientWidth + 1
@@ -4632,9 +5345,12 @@ export async function runSmokeTest(): Promise<void> {
           await settledFrames(settings.webContents)
           await closeSettingsAndSettle()
           settingsWindowFits =
-            mcpPage?.found === true && mcpPage?.maskShape === true && mcpPage?.middleHidden === true &&
-            mcpPage?.maskNotFull === true && mcpPage?.singleLine === true && mcpPage?.boxContentWidth === true &&
-            mcpPage?.slotBetween === true && mcpPage?.actionsFlush === true && mcpPage?.sameRow === true &&
+            mcpPage?.found === true && mcpPage?.splitCards === true && mcpPage?.securityWarning === true &&
+            mcpPage?.maskShape === true && mcpPage?.middleHidden === true &&
+            mcpPage?.maskNotFull === true && mcpPage?.configConsistent === true &&
+            mcpPage?.singleLine === true && mcpPage?.boxTextVisible === true && mcpPage?.boxContentWidth === true &&
+            mcpPage?.tokenLayout === true && mcpPage?.stacked === true &&
+            mcpPage?.actionsFlush === true &&
             mcpPage?.slotOneLine === true && mcpPage?.buttonsExact === true && mcpPage?.noHOverflow === true &&
             pageFits.every((v) => v === true)
           if (!settingsWindowFits) console.error('SETTINGS_WINDOW_FITS_FAIL', JSON.stringify({ mcpPage, pageFits }))
@@ -4664,12 +5380,24 @@ export async function runSmokeTest(): Promise<void> {
           const aboutPinned = aboutItem && dataItem
             ? aboutItem.getBoundingClientRect().top > dataItem.getBoundingClientRect().bottom
             : false;
+          const activeNav = nav.querySelector('.settings-nav-item.active');
+          // 导航项的 accent 底色有 0.18s 过渡；设置窗刚显示时首帧读到的是
+          // transparent，等它稳定再采样，否则布局门禁会偶发假失败。
+          let activeBg = activeNav ? getComputedStyle(activeNav).backgroundColor : '';
+          for (let i = 0; i < 20 && (activeBg === 'rgba(0, 0, 0, 0)' || activeBg === 'transparent'); i++) {
+            await sleep(30);
+            activeBg = activeNav ? getComputedStyle(activeNav).backgroundColor : '';
+          }
+          const groupLabel = document.querySelector('.settings-page .settings-card-label');
           return {
             found: true,
             navLeft: navRect.right <= contentRect.left + 1,
             sixSections: labels.length === 6 && labels.includes('关于'),
             aboutPinned,
             generalTitle: document.querySelector('.settings-page-title')?.textContent === '常规',
+            pageHint: Boolean(document.querySelector('.settings-page-hint')),
+            generalGroup: groupLabel?.textContent.includes('启动与窗口') === true,
+            activeNavBg: activeBg,
             navTitle: document.querySelector('.settings-nav-title')?.textContent === '设置',
             docTitle: document.title.includes('设置')
           };
@@ -4680,19 +5408,22 @@ export async function runSmokeTest(): Promise<void> {
           ${pageHelpers}
           const versionEl = await waitFor(() => document.querySelector('.about-brand-version'));
           const credits = await waitFor(() => document.querySelector('.about-credits'));
-          const actions = [...document.querySelectorAll('.settings-card-actions .backup-btn')].map((b) => b.textContent);
+          const notices = [...document.querySelectorAll('.settings-card-head .backup-btn')].map((b) => b.textContent);
           return {
             version: versionEl ? versionEl.textContent : '',
             creditsOk: Boolean(credits),
-            noticesAction: actions.includes('打开声明目录')
+            noticesAction: notices.some((text) => text.includes('打开声明目录')),
+            noHint: !document.querySelector('.settings-page-hint')
           };
         })()`)
       )
       settingsWindowLayout =
         layout?.found === true && layout?.navLeft === true && layout?.sixSections === true &&
         layout?.aboutPinned === true && layout?.generalTitle === true && layout?.navTitle === true &&
-        layout?.docTitle === true &&
-        about?.version === app.getVersion() && about?.creditsOk === true && about?.noticesAction === true
+        layout?.docTitle === true && layout?.pageHint === true && layout?.generalGroup === true &&
+        layout?.activeNavBg !== 'rgba(0, 0, 0, 0)' && layout?.activeNavBg !== 'transparent' &&
+        about?.version === app.getVersion() && about?.creditsOk === true && about?.noticesAction === true &&
+        about?.noHint === true
       if (!settingsWindowLayout) console.error('SETTINGS_WINDOW_LAYOUT_FAIL', JSON.stringify({ layout, about }))
     }
 
@@ -4707,10 +5438,16 @@ export async function runSmokeTest(): Promise<void> {
         settings.webContents.executeJavaScript(`(() => {
           const content = document.querySelector('.settings-content');
           if (!content) return null;
-          return { noVScroll: content.scrollHeight <= content.clientHeight + 1, sh: content.scrollHeight, ch: content.clientHeight };
+          return {
+            noVScroll: content.scrollHeight <= content.clientHeight + 1,
+            cards: document.querySelectorAll('.shortcut-list-card').length,
+            reset: Boolean(document.querySelector('.shortcut-reset-all')),
+            sh: content.scrollHeight,
+            ch: content.clientHeight
+          };
         })()`)
       )
-      shortcutListFits = fit?.noVScroll === true
+      shortcutListFits = fit?.noVScroll === true && fit?.cards === 2 && fit?.reset === true
       if (!shortcutListFits) console.error('SHORTCUT_LIST_FITS_FAIL', JSON.stringify(fit))
     }
 
@@ -4815,7 +5552,7 @@ export async function runSmokeTest(): Promise<void> {
         priority: 3
       })
       csvFixtureIds.push(task.id)
-      updateTask({ id: task.id, notes: '备注含"引号"与,逗号', tagIds: [tag.id] })
+      updateTask({ id: task.id, notes: '<p>备注含"引号"与,逗号<br><strong>加粗</strong></p>', tagIds: [tag.id] })
       createSubtask({ taskId: task.id, title: 'CSV步骤一' })
       createSubtask({ taskId: task.id, title: 'CSV步骤二' })
       const done = createTask({ title: '冒烟CSV已完成' })
@@ -4823,7 +5560,7 @@ export async function runSmokeTest(): Promise<void> {
       updateTask({ id: done.id, completed: true })
       const text = csvExportFromBackup(exportBackup())
       const dueCell = formatCsvDue(due.toISOString())
-      const wantParent = `task,"冒烟CSV任务,带逗号","备注含""引号""与,逗号",4,1,冒烟CSV项目,冒烟CSV标签,active,${dueCell},en,,`
+      const wantParent = `task,"冒烟CSV任务,带逗号","备注含""引号""与,逗号\n加粗",4,1,冒烟CSV项目,冒烟CSV标签,active,${dueCell},en,,`
       const wantSub1 = `task,CSV步骤一,,4,2,,,active,${dueCell},en,,`
       const wantSub2 = `task,CSV步骤二,,4,2,,,active,${dueCell},en,,`
       const wantDone = `task,冒烟CSV已完成,,1,1,,,completed,,en,,`
@@ -6045,7 +6782,7 @@ export async function runSmokeTest(): Promise<void> {
         const allGone = await waitFor(() => !document.querySelector('.attachment-file'));
         const countGone = !document.querySelector('[data-attachment-count]');
 
-        document.querySelector('.detail-close')?.click();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(300);
         await window.polaris.tasks.remove(created.id);
         await window.polaris.tasks.deleteForever(created.id);
@@ -6108,7 +6845,7 @@ export async function runSmokeTest(): Promise<void> {
       viewTitle: result.viewTitle === '今天',
       afterAdd: result.afterAdd === result.initial + 1,
       detailOpened: result.detailOpened === true,
-      detailNotesCompact: result.detailNotesCompact === true,
+      detailNotesBody: result.detailNotesBody === true,
       detailEditSaved: result.detailEditSaved === true,
       detailClosed: result.detailClosed === true,
       done: result.done === true,
@@ -6128,6 +6865,8 @@ export async function runSmokeTest(): Promise<void> {
       parseChipsShown: result.parseChipsShown === true,
       parseDueCorrect: result.parseDueCorrect === true,
       parseShellHeight: result.parseShellHeight === true,
+      parseShelfStable: result.parseShelfStable === true,
+      parseReceiptStable: result.parseReceiptStable === true,
       parseUndoKeepsText: result.parseUndoKeepsText === true,
       parseDismissedSubmit: result.parseDismissedSubmit === true,
       parseProjectMapped: result.parseProjectMapped === true,
@@ -6214,6 +6953,7 @@ export async function runSmokeTest(): Promise<void> {
       projectManageWorks: projectManageWorks === true,
       completedAtShown: completedAtShown === true,
       reminderSnoozeWorks: reminderSnoozeWorks === true,
+      reminderEyebrowWorks: reminderEyebrowWorks === true,
       customRecurrenceTable: customRecurrenceOk === true,
       backupNameTable: backupNameOk === true,
       customRepeatUiWorks: customRepeatUiWorks === true,
@@ -6278,7 +7018,16 @@ export async function runSmokeTest(): Promise<void> {
       // 四象限偏好套件：编辑弹窗/级联/分组/快速添加/恢复默认的门控断言。
       matrixPrefsWorks: matrixPrefsWorks === true,
       // 附件：预览协议真实解码 + 灯箱 + 删除 + 硬删清目录。
-      attachmentWorks: attachmentWorks === true
+      attachmentWorks: attachmentWorks === true,
+      // 快速添加标签面板新建 + 宽屏详情栏拖动改宽。
+      qaTagWorks: qaTagWorks === true,
+      richNotesWorks: richNotesWorks === true,
+      immersiveWorks: immersiveWorks === true,
+      detailResizeWorks: detailResizeWorks === true,
+      resizeEscWorks: resizeEscWorks === true,
+      noDueSectionWorks: noDueSectionWorks === true,
+      dueSemanticsWorks: dueSemanticsWorks === true,
+      viewToolsWorks: viewToolsWorks === true
     }
     const failed = Object.keys(checks).filter((name) => !checks[name])
     const ok = failed.length === 0
@@ -6390,6 +7139,14 @@ export async function runSmokeTest(): Promise<void> {
           updateNotesRendered,
           updateInstallGuard,
           tagUiWorks,
+          qaTagWorks,
+          richNotesWorks,
+          immersiveWorks,
+          detailResizeWorks,
+          resizeEscWorks,
+          noDueSectionWorks,
+          dueSemanticsWorks,
+          viewToolsWorks,
           tagRecurrenceWorks,
           tagBackupWorks,
           matrixWorks,
@@ -6406,7 +7163,8 @@ export async function runSmokeTest(): Promise<void> {
           parseGrammarEnTableJson: parseAssertions.english,
           parseLayoutNarrow,
           parseLayoutWide,
-          reminderSurfaceTested
+          reminderSurfaceTested,
+          reminderEyebrowWorks
         })
     )
     app.exit(ok ? 0 : 1)

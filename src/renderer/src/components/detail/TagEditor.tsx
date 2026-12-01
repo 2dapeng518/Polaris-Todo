@@ -92,7 +92,7 @@ export function TagEditor({ task, persist }: TagEditorProps) {
               }
             }}
           />
-          {/* 行尾 + 与检查清单的添加行同一语言：回车之外也给一个可点的提交。 */}
+          {/* 行尾 + 与子任务的添加行同一语言：回车之外也给一个可点的提交。 */}
           <button
             type="button"
             className="detail-tag-add-submit"

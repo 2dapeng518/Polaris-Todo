@@ -5,6 +5,7 @@ export const quickAdd = {
   'quickAdd.duePresets': '日期预设',
   'quickAdd.moveTo': '移动到',
   'quickAdd.noTags': '还没有标签',
+  'quickAdd.newTagPlaceholder': '新建标签…',
   'quickAdd.clearDue': '清除',
   'quickAdd.dateTime': '日期与时间',
   'quickAdd.nextWeek': '下周',

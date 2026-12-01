@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { MotionConfig } from 'motion/react'
 import { CommandPalette } from './components/CommandPalette'
 import { Sidebar } from './components/Sidebar'
@@ -15,6 +15,7 @@ import { APP_SHORTCUTS } from '@shared/shortcuts'
 import { eventMatchesKeys } from './lib/shortcuts'
 import { hasOpenOverlay } from './lib/useOverlayClose'
 import { useSidebarStore } from './stores/useSidebarStore'
+import { useDetailWidthStore } from './stores/useDetailWidthStore'
 import { useT } from './stores/useLocaleStore'
 import { subscribeUpdateStore } from './stores/useUpdateStore'
 
@@ -29,6 +30,8 @@ export default function App() {
   )
   // 侧栏收起态落在 app-body 上：网格首列的宽度变量与侧栏内文字的显隐都挂在它下面。
   const sidebarCollapsed = useSidebarStore((state) => state.collapsed)
+  // 详情栏宽度也是视图偏好：宽屏拖动左缘改写，网格第三列与面板宽度共用这一份。
+  const detailWidth = useDetailWidthStore((state) => state.width)
   const shortcutOverrides = useShortcutsStore((state) => state.overrides)
   const loadShortcuts = useShortcutsStore((state) => state.load)
   const setView = useTaskStore((state) => state.setView)
@@ -98,6 +101,7 @@ export default function App() {
         ) : (
           <div
             className={`app-body${inspectorOpen ? ' has-inspector' : ''}${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}
+            style={{ '--detail-width': `${detailWidth}px` } as CSSProperties}
           >
             <Sidebar />
             <TaskView />

@@ -203,7 +203,10 @@ export function CommandPalette() {
               kind: 'task',
               id: task.id,
               label: task.title,
-              subtitle: `${formatDue(task.dueAt, locale)}${project ? ` · ${project.name}` : ''}`,
+              subtitle: `${formatDue(task.dueAt, locale, {
+                timeExplicit: !task.allDay,
+                markOverdue: !task.completed && !task.allDay
+              })}${project ? ` · ${project.name}` : ''}`,
               completed: task.completed,
               color: project?.color,
               run: () => {

@@ -11,8 +11,12 @@ import type { MessageKey } from './i18n'
 // - VS Code：走当前 Copilot harness 的 mcpServers（与旧 .vscode/mcp.json 的
 //   servers 格式不同——后者属于 2027-02 将移除的 Local harness），tools 显式
 //   声明 ["*"] 暴露全部工具。
-// - Codex CLI：TOML 而非 JSON，[mcp_servers.polaris] + url + http_headers。
+// - Codex CLI：TOML 而非 JSON，[mcp_servers.polaris-todo] + url + http_headers。
 export type McpClientId = 'claude' | 'cursor' | 'vscode' | 'codex'
+
+/** 客户端配置里的服务器键。与 npm 包名对齐，避免和其他 Polaris 的 MCP 服务重名；
+    JSON 键与 TOML 表名共用这一份，保证四种客户端生成的是同一个标识。 */
+export const MCP_SERVER_KEY = 'polaris-todo'
 
 export type McpClientTemplate = {
   id: McpClientId
@@ -34,7 +38,7 @@ function httpServer(endpoint: string, token: string) {
 
 function jsonConfig(endpoint: string, token: string, tools?: string[]): string {
   const server = { ...httpServer(endpoint, token), ...(tools ? { tools } : {}) }
-  return JSON.stringify({ mcpServers: { polaris: server } }, null, 2)
+  return JSON.stringify({ mcpServers: { [MCP_SERVER_KEY]: server } }, null, 2)
 }
 
 /** 配置块里的固定短掩码：sk- + 头 4 + 5 个星号 + 尾 4（用户 2026-11-27 指定）。
@@ -69,6 +73,6 @@ export const MCP_CLIENT_TEMPLATES: McpClientTemplate[] = [
     pathKey: 'settings.mcpClientCodexPath',
     // 端点与令牌都是受控值（固定回环 URL + hex 令牌），无需再做 TOML 转义。
     build: (endpoint, token) =>
-      `[mcp_servers.polaris]\nurl = "${endpoint}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`
+      `[mcp_servers.${MCP_SERVER_KEY}]\nurl = "${endpoint}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`
   }
 ]

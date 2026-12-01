@@ -458,16 +458,24 @@ export function runParseAssertions(): {
     console.error('PARSE_PERF_FAIL', JSON.stringify({ chars: longInput.length, elapsed }))
   }
 
-  const formatChecks: Array<[string | null, boolean, string]> = [
+  const formatChecks: Array<[string | null, boolean, string, boolean?]> = [
     [null, true, '无日期'],
     [null, false, '无日期'],
     ['2026-11-18T07:00:00.000Z', true, '11月18日 15:00'],
+    // 今天已过的时刻（本地 09:00 < 10:30）：与列表行 isOverdue 同步标逾期。
+    ['2026-11-12T01:00:00.000Z', true, '已逾期 · 今天 09:00'],
+    // 提醒/已完成上下文关掉前缀：时间读数不变，只是不再叫「逾期」。
+    ['2026-11-12T01:00:00.000Z', true, '今天 09:00', false],
+    // 今天还没到的时刻、以及只有日期没有时刻的今天：都不算逾期。
+    ['2026-11-12T03:00:00.000Z', true, '今天 11:00'],
+    ['2026-11-12T00:00:00.000Z', false, '今天'],
     ['2025-10-01T15:59:59.000Z', false, '已逾期 · 2025年10月1日 周三'],
+    ['2025-10-01T15:59:59.000Z', false, '2025年10月1日 周三', false],
     ['2028-02-29T15:59:59.000Z', false, '2028年2月29日 周二']
   ]
   let formatOk = true
-  for (const [value, timeExplicit, want] of formatChecks) {
-    const got = formatParsedDue(value, timeExplicit, now)
+  for (const [value, timeExplicit, want, markOverdue = true] of formatChecks) {
+    const got = formatParsedDue(value, timeExplicit, now, undefined, undefined, markOverdue)
     if (got !== want) {
       formatOk = false
       console.error('PARSE_FORMAT_FAIL', JSON.stringify({ value, got, want }))

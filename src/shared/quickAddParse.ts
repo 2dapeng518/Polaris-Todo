@@ -507,7 +507,10 @@ export function formatParsedDue(
   timeExplicit: boolean,
   now: Date,
   locale: Locale = DEFAULT_LOCALE,
-  endAt?: string | null
+  endAt?: string | null,
+  // 提醒、已完成、全天任务与同一个日期的展示语义不同：调用方可以关掉
+  // 「已逾期」前缀，但日期/时刻的读数规则仍保持一致。
+  markOverdue = true
 ): string {
   if (!value) return translate(locale, 'quickAdd.dueNone')
   const date = new Date(value)
@@ -521,7 +524,14 @@ export function formatParsedDue(
   // isTomorrow：那两个读的是真实时钟，冒烟注入的时钟一换就和 chip 说的日子
   // 打架（解析说「明天」，显示却给「11月13日」）。
   const dayStart = startOfDay(now)
-  if (isSameDay(date, dayStart)) return timeExplicit ? `${today} ${format(date, 'HH:mm')}${rangeTail}` : today
+  // 逾期基准按「是否带明确时刻」分：显式时刻与列表行的 isOverdue 一样按瞬间
+  // 比（今天的 09:00 过了 10:30 就该标逾期）；只有日期没有时刻的读数算到
+  // 今天结束，今天整天都不算逾期。
+  const overdue = markOverdue && isBefore(date, timeExplicit ? now : dayStart)
+  if (isSameDay(date, dayStart)) {
+    const label = timeExplicit ? `${today} ${format(date, 'HH:mm')}${rangeTail}` : today
+    return overdue ? `${translate(locale, 'dates.overdue')} · ${label}` : label
+  }
   if (isSameDay(date, addDays(dayStart, 1))) {
     return timeExplicit ? `${tomorrow} ${format(date, 'HH:mm')}${rangeTail}` : tomorrow
   }
@@ -533,7 +543,7 @@ export function formatParsedDue(
   const tail = timeExplicit
     ? `${format(date, ' HH:mm')}${rangeTail}`
     : ' ' + format(date, 'EEE', { locale: dateLocale })
-  if (isBefore(date, startOfDay(now))) {
+  if (overdue) {
     return `${translate(locale, 'dates.overdue')} · ${stem}${tail}`
   }
   return `${stem}${tail}`

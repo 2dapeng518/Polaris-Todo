@@ -76,6 +76,7 @@ export function GeneralSection() {
 
   return (
     <section className="settings-card">
+      <div className="settings-card-label">{t('settings.generalGroup')}</div>
       <SettingsRow title={t('settings.autoStart')} desc={autoStartDesc} alert={Boolean(autoStart.error) || !autoStart.supported}>
         <Switch
           checked={autoStart.enabled}

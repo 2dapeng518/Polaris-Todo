@@ -4,13 +4,13 @@ import {
   CalendarClock,
   CalendarDays,
   Check,
-  Flag,
   FolderPlus,
   Moon,
   Sun,
   Tag,
   X
 } from './Icon'
+import { PRIORITIES, PriorityFlag } from './PriorityFlag'
 import {
   QUICK_ADD_TITLE_MAX,
   dismissKeys,
@@ -38,10 +38,18 @@ type Note = { text: string; kind: 'ok' | 'error' }
 /** 输入行下方工具条打开的字段弹层。 */
 type Panel = 'due' | 'priority' | 'tags' | 'move'
 
-// TaskView unmounts QuickAdd in the completed view. The draft must survive that.
-let draftCache: { raw: string; dismissed: ReadonlyMap<string, number> } = {
+// TaskView unmounts QuickAdd in the completed view. The draft must survive that,
+// including the tag selection and the new-tag draft from the toolbar panel.
+let draftCache: {
+  raw: string
+  dismissed: ReadonlyMap<string, number>
+  pendingTagIds: string[]
+  tagDraft: string
+} = {
   raw: '',
-  dismissed: new Map()
+  dismissed: new Map(),
+  pendingTagIds: [],
+  tagDraft: ''
 }
 
 // One clock source for the preview and the submit. Reading it in two places
@@ -55,11 +63,15 @@ const readNow = (): Date => {
   return new Date()
 }
 
-const STRIP_MOTION = {
-  initial: { height: 0, opacity: 0 },
-  animate: { height: 'auto', opacity: 1 },
-  exit: { height: 0, opacity: 0 },
-  transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const }
+// 解析条与提交回执是卡片下方的绝对定位状态层，只做透明度进出。它们按设计
+// 占住 composer 与任务列表之间预留的 44px（30px 层高 + 14px 呼吸），绝不能
+// 参与正常流做高度动画：一旦高度变化，列表会跟着上下来回跳，回执文字还会
+// 在解析条收起的同一帧里被顶走（用户报障的 UI 抖动）。
+const SHELF_MOTION = {
+  initial: { opacity: 0, y: -3 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -3 },
+  transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] as const }
 }
 
 export function QuickAdd({ inputRef }: QuickAddProps) {
@@ -79,14 +91,17 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
   const toggleRef = useRef<HTMLButtonElement>(null)
   const signatureRef = useRef<string | null>(null)
   const forcedAtRef = useRef(0)
-  const latestRef = useRef({ raw, dismissed })
-  latestRef.current = { raw, dismissed }
   const restoreTextRef = useRef<string | null>(null)
+  // 草稿代次：异步建标签返回时，只有草稿还是发起时那一份才允许贴/清。
+  const draftEpochRef = useRef(0)
 
   // 输入行下的工具条：日期 / 优先级 / 标签 / 移动到各开自己的弹层。除标签外
   // 一律写成解析器能回认的 token；标签没有文本语法，走待提交状态。
   const [panel, setPanel] = useState<Panel | null>(null)
-  const [pendingTagIds, setPendingTagIds] = useState<string[]>([])
+  const [pendingTagIds, setPendingTagIds] = useState<string[]>(draftCache.pendingTagIds)
+  const [tagDraft, setTagDraft] = useState(draftCache.tagDraft)
+  const latestRef = useRef({ raw, dismissed, pendingTagIds, tagDraft })
+  latestRef.current = { raw, dismissed, pendingTagIds, tagDraft }
   const [draftDue, setDraftDue] = useState<string | null>(null)
   const [fallbackDue, setFallbackDue] = useState(() => quickDuePreset(t).value)
   const panelAnchorRef = useRef<HTMLButtonElement | null>(null)
@@ -96,6 +111,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
   const projectFilter = useTaskStore((state) => state.projectFilter)
   const projects = useTaskStore((state) => state.projects)
   const tags = useTaskStore((state) => state.tags)
+  const createTag = useTaskStore((state) => state.createTag)
 
   const now = useMemo(readNow, [nowTick])
 
@@ -128,7 +144,9 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
       const target =
         panel === 'due'
           ? root?.querySelector<HTMLElement>('.dp-day[tabindex="0"], .dp-today, input')
-          : root?.querySelector<HTMLElement>('button:not(:disabled)')
+          : panel === 'tags'
+            ? root?.querySelector<HTMLElement>('.qa-tag-input')
+            : root?.querySelector<HTMLElement>('button:not(:disabled)')
       target?.focus()
     }, 30)
     return () => window.clearTimeout(timer)
@@ -205,13 +223,15 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     performance.now() - compositionEndAtRef.current < 30
 
   const clearDraft = (): void => {
+    draftEpochRef.current += 1
     setRaw('')
     setParseText('')
     setDismissed(new Map())
     setNote(null)
     setPanel(null)
     setPendingTagIds([])
-    draftCache = { raw: '', dismissed: new Map() }
+    setTagDraft('')
+    draftCache = { raw: '', dismissed: new Map(), pendingTagIds: [], tagDraft: '' }
   }
 
   const commitText = (next: string, caret: number): void => {
@@ -319,8 +339,33 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     )
   }
 
+  // 标签面板的新建行：标签没有文本 token 语法，走「先建实体、再贴草稿」。
+  // 重名时 store/DB 复用已有标签，不会建出重复行；失败时保留草稿供重试。
+  const commitTagDraft = async (): Promise<void> => {
+    const name = tagDraft.trim()
+    if (!name) return
+    const epoch = draftEpochRef.current
+    try {
+      const tag = await createTag(name)
+      // 返回时草稿已被提交/清空：这条标签属于上一份草稿，不能再贴到
+      // 下一条任务上，也不能清掉用户正在输入的新标签名。
+      if (draftEpochRef.current !== epoch) return
+      setPendingTagIds((ids) => (ids.includes(tag.id) ? ids : [...ids, tag.id]))
+      setTagDraft((current) => (current.trim() === name ? '' : current))
+      requestAnimationFrame(() => {
+        popoverRef.current?.querySelector<HTMLInputElement>('.qa-tag-input')?.focus()
+      })
+    } catch (error) {
+      console.error('Failed to create tag:', error)
+    }
+  }
+
   const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    // 输入框里的方向键归光标/输入法；面板的按钮循环只在按钮上生效。
+    if (event.nativeEvent.isComposing) return
+    const target = event.target as HTMLElement | null
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return
     event.preventDefault()
     const items = Array.from(
       popoverRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []
@@ -603,7 +648,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
             aria-expanded={panel === 'priority'}
             onClick={(event) => togglePanel('priority', event)}
           >
-            <Flag size={16} aria-hidden="true" />
+            <PriorityFlag priority={parse.priority} size={16} />
           </button>
           <button
             type="button"
@@ -644,7 +689,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           <motion.div
             key="strip"
             className="quick-add-parse"
-            {...STRIP_MOTION}
+            {...SHELF_MOTION}
             style={{ overflow: 'clip', overflowClipMargin: '4px' }}
             inert={animating}
             onAnimationStart={() => setAnimating(true)}
@@ -699,7 +744,8 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           <motion.div
             key="note"
             className={`quick-add-note${note.kind === 'error' ? ' error' : ''}`}
-            {...STRIP_MOTION}
+            title={note.text}
+            {...SHELF_MOTION}
             style={{ overflow: 'clip', overflowClipMargin: '4px' }}
           >
             {note.text}
@@ -773,17 +819,16 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
         >
           <div className="qa-menu-label">{t('detail.priority')}</div>
           <div className="qa-flag-row" role="group" aria-label={t('detail.priority')}>
-            {[3, 2, 1, 0].map((value) => (
+            {PRIORITIES.map((value) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={parse.priority === value}
                 aria-label={t(`detail.priority.${value}` as MessageKey)}
                 className="qa-flag"
-                data-priority={value}
                 onClick={() => applyPriority(value)}
               >
-                <Flag size={16} aria-hidden="true" />
+                <PriorityFlag priority={value} size={16} />
               </button>
             ))}
           </div>
@@ -800,6 +845,37 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           onKeyDown={onPanelKeyDown}
         >
           <div className="qa-menu-label">{t('detail.tags')}</div>
+          <div className="qa-tag-create">
+            <input
+              className="qa-tag-input"
+              value={tagDraft}
+              maxLength={40}
+              placeholder={t('quickAdd.newTagPlaceholder')}
+              aria-label={t('quickAdd.newTagPlaceholder')}
+              onChange={(event) => setTagDraft(event.target.value)}
+              onKeyDown={(event) => {
+                // keyCode 229 是输入法组合态的兜底（部分 IME 的 isComposing
+                // 在 Enter 确认候选那一帧已经翻回 false）。
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void commitTagDraft()
+                } else if (event.key === 'Escape' && tagDraft) {
+                  // 有草稿时 Esc 只清草稿；空草稿的 Esc 照旧交给弹层收起。
+                  event.stopPropagation()
+                  setTagDraft('')
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="qa-tag-save"
+              disabled={!tagDraft.trim()}
+              onClick={() => void commitTagDraft()}
+            >
+              {t('common.save')}
+            </button>
+          </div>
           {tags.length === 0 && <div className="qa-menu-empty">{t('quickAdd.noTags')}</div>}
           {tags.map((tag) => {
             const checked = pendingTagIds.includes(tag.id)
