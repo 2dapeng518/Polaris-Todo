@@ -7883,6 +7883,16 @@ button.calendar-daynum:hover {
   animation: splash-fade-up 450ms var(--ease-out) 1500ms both;
 }
 
+/* 英文诗集的行比中文长、字距也该更紧：0.14em 在拉丁文里会散架。 */
+.splash-poem.is-en .splash-poem-line {
+  letter-spacing: 0.02em;
+  text-indent: 0;
+}
+
+.splash-poem.is-en .splash-poem-by {
+  letter-spacing: 0.04em;
+}
+
 .splash-status {
   margin-top: 26px;
   color: var(--text-tertiary);

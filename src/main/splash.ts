@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import log from 'electron-log/main'
 import { join } from 'node:path'
 import { themeBackgroundColor } from './theme'
+import { getCurrentLocale } from './locale'
 import type { AppTheme } from '../shared/themes'
 
 // 启动动画：主窗口就绪前的品牌过渡。独立小窗加载第二渲染入口 splash.html，
@@ -61,14 +62,18 @@ export function createSplashWindow(theme: AppTheme, version: string): BrowserWin
     }
   })
 
+  // 界面语言决定启动诗句选哪套诗集：zh-CN 用中文古诗，en 用英文诗集
+  // （见 splash.html 内联脚本）。与主题、版本号一样走 query，不加 preload。
+  const locale = getCurrentLocale()
   if (process.env['ELECTRON_RENDERER_URL']) {
     const url = new URL('/splash.html', process.env['ELECTRON_RENDERER_URL'])
     url.searchParams.set('theme', theme)
     url.searchParams.set('v', version)
+    url.searchParams.set('locale', locale)
     void win.loadURL(url.toString())
   } else {
     void win.loadFile(join(__dirname, '../renderer/splash.html'), {
-      query: { theme, v: version }
+      query: { theme, v: version, locale }
     })
   }
 

@@ -66,34 +66,71 @@
       })()
     </script>
     <script>
-      // 启动诗句：每次启动从池里随机一首（页面加载即定格，不随动画中途换），
-      // 两句 + 落款，随 fade-up 依次显现。诗词是中文文化内容，与品牌名同列
-      // 不进 i18n 词典；文本解析失败时保持 hidden，不影响动画其余部分。
+      // 状态文案跟随界面语言：启动页是独立静态页，不接 i18n 模块，
+      // 与诗句同一套 query 参数判定。
       ;(function () {
         try {
-          var pool = [
-            { lines: ['危楼高百尺', '手可摘星辰'], by: '李白 · 夜宿山寺' },
-            { lines: ['星垂平野阔', '月涌大江流'], by: '杜甫 · 旅夜书怀' },
-            { lines: ['天阶夜色凉如水', '卧看牵牛织女星'], by: '杜牧 · 秋夕' },
-            { lines: ['星汉灿烂', '若出其里'], by: '曹操 · 观沧海' },
-            { lines: ['天接云涛连晓雾', '星河欲转千帆舞'], by: '李清照 · 渔家傲' },
-            { lines: ['海上生明月', '天涯共此时'], by: '张九龄 · 望月怀远' },
-            { lines: ['明月松间照', '清泉石上流'], by: '王维 · 山居秋暝' },
-            { lines: ['行到水穷处', '坐看云起时'], by: '王维 · 终南别业' },
-            { lines: ['春江潮水连海平', '海上明月共潮生'], by: '张若虚 · 春江花月夜' },
-            { lines: ['采菊东篱下', '悠然见南山'], by: '陶渊明 · 饮酒' },
-            { lines: ['但愿人长久', '千里共婵娟'], by: '苏轼 · 水调歌头' },
-            { lines: ['晚来天欲雪', '能饮一杯无'], by: '白居易 · 问刘十九' },
-            { lines: ['疏影横斜水清浅', '暗香浮动月黄昏'], by: '林逋 · 山园小梅' },
-            { lines: ['月出惊山鸟', '时鸣春涧中'], by: '王维 · 鸟鸣涧' }
-          ]
+          var locale = new URLSearchParams(window.location.search).get('locale')
+          if (locale === 'en') {
+            var status = document.querySelector('.splash-status span')
+            if (status) status.textContent = 'Starting…'
+          }
+        } catch (error) {
+          /* 文案缺席不影响启动过程。 */
+        }
+      })()
+    </script>
+    <script>
+      // 启动诗句：每次启动从当前界面语言的池里随机一首（页面加载即定格，不随
+      // 动画中途换），两句 + 落款，随 fade-up 依次显现。诗词是内容不是 UI 文案，
+      // 不进 i18n 词典：中文界面用中文古诗，英文界面用英文诗集（均为公版作品）。
+      // 文本解析失败时保持 hidden，不影响动画其余部分。
+      ;(function () {
+        try {
+          var locale = ''
+          try {
+            locale = new URLSearchParams(window.location.search).get('locale') || ''
+          } catch (error) {
+            locale = ''
+          }
+          var isEn = locale === 'en'
+          var pool = isEn
+            ? [
+                { lines: ['When the stars threw down their spears', "And water'd heaven with their tears"], by: 'William Blake · The Tyger' },
+                { lines: ['Bright star, would I were stedfast as thou art', 'Not in lone splendour hung aloft the night'], by: 'John Keats · Bright Star' },
+                { lines: ['Hope is the thing with feathers', 'That perches in the soul'], by: 'Emily Dickinson · Hope Is the Thing with Feathers' },
+                { lines: ['She walks in beauty, like the night', 'Of cloudless climes and starry skies'], by: 'Lord Byron · She Walks in Beauty' },
+                { lines: ['The lights begin to twinkle from the rocks', 'The long day wanes; the slow moon climbs'], by: 'Alfred, Lord Tennyson · Ulysses' },
+                { lines: ['Darest thou now O soul', 'Walk out with me toward the unknown region'], by: 'Walt Whitman · Darest Thou Now O Soul' },
+                { lines: ['The stars of midnight shall be dear', 'To her; and she shall lean her ear'], by: 'William Wordsworth · Three Years She Grew' },
+                { lines: ['I arise from dreams of thee', 'In the first sweet sleep of night'], by: 'Percy Bysshe Shelley · Lines to an Indian Air' },
+                { lines: ['There is no light in earth or heaven', 'But the cold light of stars'], by: 'Henry Wadsworth Longfellow · The Light of Stars' },
+                { lines: ['The night is darkening round me', 'The wild winds coldly blow'], by: 'Emily Brontë · The Night Is Darkening Round Me' }
+              ]
+            : [
+                { lines: ['危楼高百尺', '手可摘星辰'], by: '李白 · 夜宿山寺' },
+                { lines: ['星垂平野阔', '月涌大江流'], by: '杜甫 · 旅夜书怀' },
+                { lines: ['天阶夜色凉如水', '卧看牵牛织女星'], by: '杜牧 · 秋夕' },
+                { lines: ['星汉灿烂', '若出其里'], by: '曹操 · 观沧海' },
+                { lines: ['天接云涛连晓雾', '星河欲转千帆舞'], by: '李清照 · 渔家傲' },
+                { lines: ['海上生明月', '天涯共此时'], by: '张九龄 · 望月怀远' },
+                { lines: ['明月松间照', '清泉石上流'], by: '王维 · 山居秋暝' },
+                { lines: ['行到水穷处', '坐看云起时'], by: '王维 · 终南别业' },
+                { lines: ['春江潮水连海平', '海上明月共潮生'], by: '张若虚 · 春江花月夜' },
+                { lines: ['采菊东篱下', '悠然见南山'], by: '陶渊明 · 饮酒' },
+                { lines: ['但愿人长久', '千里共婵娟'], by: '苏轼 · 水调歌头' },
+                { lines: ['晚来天欲雪', '能饮一杯无'], by: '白居易 · 问刘十九' },
+                { lines: ['疏影横斜水清浅', '暗香浮动月黄昏'], by: '林逋 · 山园小梅' },
+                { lines: ['月出惊山鸟', '时鸣春涧中'], by: '王维 · 鸟鸣涧' }
+              ]
           var pick = pool[Math.floor(Math.random() * pool.length)]
           var root = document.getElementById('splash-poem')
           var lineEls = root.querySelectorAll('.splash-poem-line')
           for (var i = 0; i < lineEls.length && i < pick.lines.length; i++) {
             lineEls[i].textContent = pick.lines[i]
           }
-          root.querySelector('.splash-poem-by').textContent = '—— ' + pick.by
+          if (isEn) root.classList.add('is-en')
+          root.querySelector('.splash-poem-by').textContent = (isEn ? '— ' : '—— ') + pick.by
           root.hidden = false
         } catch (error) {
           /* 诗句缺席不影响启动动画其余部分。 */
