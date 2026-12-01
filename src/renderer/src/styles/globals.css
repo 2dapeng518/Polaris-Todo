@@ -7821,12 +7821,25 @@ button.calendar-daynum:hover {
   background: var(--accent-2);
 }
 
-/* teal→violet 渐变只属于星标记；点亮是一次性的缩放 + 旋转落定。 */
+/* 品牌标位图（晶体星）：与标题栏/关于页同源，按主题换版。 */
 .splash-mark {
   position: relative;
   display: grid;
   place-items: center;
   animation: splash-ignite 650ms var(--ease-out) 450ms both;
+}
+
+.splash-mark img {
+  display: block;
+}
+
+/* 轨道环是启动进度指示（loading 语义，设计系统允许的唯一循环动画）：
+   reduced-motion 下仍保留旋转，让「正在启动」可感知；splash 其余入场动画
+   继续尊重系统设置，瞬间落定最终状态。 */
+@media (prefers-reduced-motion: reduce) {
+  .splash .splash-orbit-spin {
+    animation: spin 2.4s linear 900ms infinite !important;
+  }
 }
 
 .splash-name {
