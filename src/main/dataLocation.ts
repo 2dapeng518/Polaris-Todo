@@ -235,6 +235,9 @@ export async function applyDataDirectory(): Promise<DataLocationState> {
  *  覆盖），然后删除指针。已在默认位置时无事可做。 */
 export async function resetDataDirectory(): Promise<DataLocationState> {
   if (pointerDir === null) return getDataLocationState()
+  // 第一次恢复已经成功、只等重启时，再点一次不重复复制；否则第二次会删
+  // 已经不存在的指针文件（ENOENT），把成功操作误报成失败。
+  if (pendingRestart) return getDataLocationState()
   const target = defaultDir
   try {
     const targetDb = join(target, 'polaris.db')
@@ -251,7 +254,11 @@ export async function resetDataDirectory(): Promise<DataLocationState> {
     // 恢复默认是误报重灾区：默认目录旁躺着上次退出写的旧指纹，复制出的新
     // 文件必然与之不符。随写随记，下次启动不再误报。
     writeSyncStampAt(targetDb)
-    unlinkSync(pointerPath())
+    // 指针文件可能已被外部清理；目标状态已达成，不该把 ENOENT 报成失败。
+    if (existsSync(pointerPath())) unlinkSync(pointerPath())
+    // 成功后立刻翻回「默认位置」：设置页据此隐藏恢复按钮，重复点击也走
+    // 上面的 pendingRestart 早退，不会再复制一遍。
+    pointerDir = null
     opError = null
     pendingRestart = true
     restartTarget = target
@@ -276,9 +283,22 @@ export function cancelDataDirectoryOffer(): DataLocationState {
 
 /** 测试专用：只翻转会话内存里的「指针生效」旗标（isCustom），让冒烟能断言
  *  「恢复默认」入口的出现与确认取消链路；不触碰 activeDir，也不写磁盘。
- *  生产路径 pointerDir 只在 resolveDataDirectory（启动）时赋值。 */
-export function markPointerForTest(directory: string | null): void {
+ *  resetPending=true 用于模拟「重启之后」：清掉上一段 apply 的待重启状态，
+ *  否则恢复按钮会被 pendingRestart 禁用。生产路径 pointerDir 只在启动时赋值。 */
+export function markPointerForTest(directory: string | null, resetPending = false): void {
   pointerDir = directory ? resolve(directory) : null
+  if (resetPending) {
+    pendingRestart = false
+    restartTarget = null
+    restartAdopted = false
+    opError = null
+  }
+}
+
+/** 测试专用：把默认目录指向临时目录，隔离「恢复默认」复制路径，不碰
+ *  冒烟自身的 userData 库。 */
+export function setDefaultDirectoryForTest(directory: string): void {
+  defaultDir = resolve(directory)
 }
 
 /** will-quit 兜底：apply 到退出之间渲染层可能又写了任务。同步 checkpoint +

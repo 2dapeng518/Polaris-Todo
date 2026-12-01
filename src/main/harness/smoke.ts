@@ -43,7 +43,8 @@ import {
   getDataLocationState,
   markPointerForTest,
   resetDataDirectory,
-  setDataDirectoryOffer
+  setDataDirectoryOffer,
+  setDefaultDirectoryForTest
 } from '../dataLocation'
 import { describeTrayCheck, installingNotice } from '../updater'
 import {
@@ -4522,7 +4523,7 @@ export async function runSmokeTest(): Promise<void> {
 
       // ---- UI #2：模拟重启后指针生效（只翻旗标）→「恢复默认」出现；确认框
       //      走「取消」：对话框关、面板活、磁盘指针原样（取消语义零副作用）。----
-      markPointerForTest(targetB)
+      markPointerForTest(targetB, true)
       let uiResetCancel = false
       {
         const resetResult = await withSettings('data', null, (settings) => settings.webContents.executeJavaScript(`(async () => {
@@ -4561,6 +4562,37 @@ export async function runSmokeTest(): Promise<void> {
           (await readPointer()) === targetB
         if (!uiResetCancel) console.error('DATA_LOCATION_UI_RESET_FAIL', JSON.stringify(resetResult))
       }
+
+      // ---- 恢复默认成功后再点一次：第一次成功后应切回默认态并只等重启，
+      //      第二次必须早退，不能重复复制或对已删除的指针报 ENOENT。----
+      let resetIdempotent = false
+      {
+        const previousDefault = getDataLocationState().defaultPath
+        const tempDefault = await mkdtemp(join(app.getPath('temp'), 'polaris-dataloc-reset-default-'))
+        const tempCustom = await mkdtemp(join(app.getPath('temp'), 'polaris-dataloc-reset-custom-'))
+        dataLocationDirs.push(tempDefault, tempCustom)
+        try {
+          setDefaultDirectoryForTest(tempDefault)
+          markPointerForTest(tempCustom, true)
+          const firstReset = await resetDataDirectory()
+          const secondReset = await resetDataDirectory()
+          resetIdempotent =
+            firstReset.isCustom === false &&
+            firstReset.pendingRestart === true &&
+            !firstReset.error &&
+            secondReset.pendingRestart === true &&
+            !secondReset.error
+          if (!resetIdempotent) {
+            console.error(
+              'DATA_LOCATION_RESET_IDEMPOTENT_FAIL',
+              JSON.stringify({ firstReset, secondReset })
+            )
+          }
+        } finally {
+          setDefaultDirectoryForTest(previousDefault)
+          markPointerForTest(null, true)
+        }
+      }
       markPointerForTest(null)
 
       // ---- offer 生命周期：取消清空；同路径与文件路径都被拒且不产生 offer。----
@@ -4577,11 +4609,11 @@ export async function runSmokeTest(): Promise<void> {
         typeof invalidState.error === 'string' && invalidState.offered === undefined
 
       dataLocationWorks =
-        noopReset && copyOk && uiPending && adoptOk && uiResetCancel && cancelOk && sameOk && invalidOk
+        noopReset && copyOk && uiPending && adoptOk && uiResetCancel && resetIdempotent && cancelOk && sameOk && invalidOk
       if (!dataLocationWorks) {
         console.error(
           'DATA_LOCATION_FAIL',
-          JSON.stringify({ noopReset, copyOk, uiPending, adoptOk, uiResetCancel, cancelOk, sameOk, invalidOk })
+          JSON.stringify({ noopReset, copyOk, uiPending, adoptOk, uiResetCancel, resetIdempotent, cancelOk, sameOk, invalidOk })
         )
       }
     } finally {

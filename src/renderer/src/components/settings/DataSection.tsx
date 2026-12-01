@@ -469,7 +469,7 @@ export function DataSection() {
               {dataLoc.isCustom && (
                 <button
                   className="backup-btn backup-btn--small settings-row-btn-sm"
-                  disabled={dataLocBusy}
+                  disabled={dataLocBusy || dataLoc.pendingRestart}
                   onClick={() => setDataLocConfirm('reset')}
                 >
                   {t('settings.dataLocationReset')}
