@@ -6,7 +6,7 @@ export function TitleBar() {
     <header className="titlebar">
       <div className="titlebar-inner">
         <div className="brand">
-          <PolarisMark size={24} />
+          <PolarisMark size={30} />
           <span className="brand-name" translate="no">Polaris</span>
         </div>
         <ThemeToggle />

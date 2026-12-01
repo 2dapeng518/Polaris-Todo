@@ -255,20 +255,20 @@ tokens:
 
   iconography:
     observed_style:
-      description: "Lucide outline icons with a 1.75px stroke override, rounded caps and a geometric-clean construction. Checks and the primary complete action use 2.2px; small trailing affordances (row chevrons, add +, close, inline remove) use 1.5px."
-      stroke_weight: "regular (1.75px); strong (2.2px); light affordance (1.5px)"
+      description: "Phosphor outline icons (Regular weight), rounded caps and a geometric-clean construction. The completed check is a hand-drawn stroke animation, not a fill variant."
+      stroke_weight: "regular by default; bold for stronger emphasis"
       corner_treatment: "soft"
       fill_style: "outline"
       form_language: "geometric"
       visual_density: "minimal to balanced"
     fallback_kit:
-      name: "Lucide"
-      weight: "1.75px override"
+      name: "Phosphor"
+      weight: "regular; bold for emphasis"
       match_score: "high"
-      match_reasoning: "Polaris already uses Lucide; the observed 1.75px stroke is a deliberate lightening of Lucide's 2px default. Keeping the same kit means no visual migration and full glyph coverage."
-      cdn: "https://unpkg.com/lucide-static@1.8.0/font/lucide.css"
-      icon_class_prefix: "icon icon-"
-    disclaimer: "Polaris uses Lucide as its actual open-source icon kit, not a proprietary set. The 1.75px stroke, the 2.2px check and the 1.5px trailing affordance are the brand's overrides."
+      match_reasoning: "0.40.0 起全应用统一使用 @phosphor-icons/react（MIT，可商用）；所有图标经 components/Icon.tsx 适配层接入，旧导出名保留，调用点不直接依赖图标库。"
+      cdn: "https://unpkg.com/@phosphor-icons/react"
+      icon_class_prefix: "ph ph-"
+    disclaimer: "Polaris uses Phosphor as its open-source icon kit (MIT). Every icon goes through the Icon.tsx adapter; strokeWidth props are ignored and weight variants carry emphasis."
 
 components:
   button_primary:

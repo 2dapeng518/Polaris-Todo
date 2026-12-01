@@ -286,8 +286,8 @@ Rules:
 
 | Attribute | Value |
 |-----------|-------|
-| Description | Lucide outline icons with a 1.75px stroke override, rounded caps, geometric-clean. Checks and the primary complete action use 2.2px; small trailing affordances use 1.5px. |
-| Stroke weight | 1.75px regular; 2.2px strong (`--icon-stroke-strong`); 1.5px light (`--icon-stroke-light`) |
+| Description | Phosphor outline icons (Regular weight), rounded caps, geometric-clean. The completed check is a hand-drawn stroke animation, not a fill variant. |
+| Weight | regular by default; `bold` for stronger emphasis (`weight="bold"`), never a fake stroke-width |
 | Corner treatment | Soft |
 | Fill style | Outline |
 | Form language | Geometric |
@@ -295,10 +295,10 @@ Rules:
 
 ### Kit
 
-- **Kit:** Lucide (`lucide-react`)
-- **Weight:** 1.75px override; 2.2px for checks and the primary complete action; 1.5px for small trailing affordances (row chevrons, add `+`, close, inline remove)
-- **Match:** High. Polaris already uses Lucide; the override is the brand's adjustment.
-- **Rule:** One kit only. No mixing with Phosphor, Heroicons, or emoji.
+- **Kit:** Phosphor (`@phosphor-icons/react`, MIT)
+- **Weight:** Regular by default; `bold` when the icon must carry stronger emphasis
+- **Entry point:** every icon goes through `src/renderer/src/components/Icon.tsx` — that adapter maps the old export names, so call sites never import the kit directly
+- **Match:** High. One kit only; no mixing with other icon sets or emoji.
 
 ### Sizes
 
@@ -317,6 +317,7 @@ Icons inherit `--text2` by default. Active navigation icons and reminder bells u
 ### Do not
 
 - Use emoji as a structural icon.
-- Use filled icons except the completed check.
+- Use fill variants; the completed check is the only drawn check and it is a stroke animation.
+- Pass `strokeWidth` to fake weight — Phosphor uses `weight` variants.
 - Use an icon-only control without an accessible name.
 - Leave decorative icons visible to screen readers; use `aria-hidden="true"`.

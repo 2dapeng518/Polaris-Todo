@@ -1,0 +1,272 @@
+---
+name: Polaris
+description: 本地优先的 Windows 11 待办应用——夜墨昼瓷的安静界面，一个青绿信号色
+colors:
+  signal-teal-night: "#5EEAD4"
+  signal-teal-day: "#0F766E"
+  on-signal-night: "#07110F"
+  on-signal-day: "#FFFFFF"
+  star-violet: "#A78BFA"
+  night-ink-950: "#080A0F"
+  night-ink-900: "#0D1018"
+  night-ink-800: "#12161F"
+  night-ink-700: "#1E2430"
+  night-text: "#E8ECF4"
+  night-text-secondary: "#9AA4B2"
+  night-text-tertiary: "#7A8494"
+  day-paper-50: "#F4F3EF"
+  day-paper-100: "#FBFAF7"
+  day-paper-200: "#E5E1D8"
+  day-paper-300: "#D2CEC3"
+  day-text: "#14120F"
+  day-text-secondary: "#5F5A51"
+  day-text-tertiary: "#6B655B"
+  attention-night: "#FBBF24"
+  attention-day: "#B45309"
+  danger-night: "#FB7185"
+  danger-day: "#BE123C"
+typography:
+  display:
+    fontFamily: "Manrope Variable, Noto Sans SC Variable, Segoe UI Variable Display, sans-serif"
+    fontSize: "34px"
+    fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+  heading:
+    fontFamily: "Manrope Variable, Noto Sans SC Variable, Segoe UI Variable Display, sans-serif"
+    fontSize: "24px"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  body:
+    fontFamily: "Inter Variable, Noto Sans SC Variable, Segoe UI Variable Text, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.6
+  body-small:
+    fontFamily: "Inter Variable, Noto Sans SC Variable, Segoe UI Variable Text, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.55
+  label:
+    fontFamily: "Inter Variable, Noto Sans SC Variable, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
+    lineHeight: 1.4
+    letterSpacing: "0.06em"
+  mono-metric:
+    fontFamily: "Geist Mono Variable, Noto Sans SC Variable, Cascadia Code, Consolas, monospace"
+    fontSize: "11px"
+    fontWeight: 400
+    fontFeature: "tabular-nums"
+rounded:
+  element: "6px"
+  control: "8px"
+  component: "12px"
+  container: "16px"
+  pill: "999px"
+spacing:
+  xxs: "2px"
+  xs: "4px"
+  sm: "8px"
+  control: "12px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
+  2xl: "48px"
+components:
+  button-primary:
+    backgroundColor: "{colors.signal-teal-night}"
+    textColor: "{colors.on-signal-night}"
+    typography: "{typography.body-small}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "28px"
+  button-primary-hover:
+    backgroundColor: "{colors.signal-teal-night}"
+  button-secondary:
+    backgroundColor: "transparent"
+    textColor: "{colors.night-text-secondary}"
+    typography: "{typography.body-small}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "28px"
+  nav-item:
+    backgroundColor: "transparent"
+    textColor: "{colors.night-text-secondary}"
+    typography: "{typography.body-small}"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "36px"
+  nav-item-active:
+    backgroundColor: "{colors.night-ink-800}"
+    textColor: "{colors.night-text}"
+  card:
+    backgroundColor: "{colors.night-ink-900}"
+    textColor: "{colors.night-text}"
+    rounded: "{rounded.component}"
+    padding: "16px"
+  chip:
+    backgroundColor: "transparent"
+    textColor: "{colors.night-text-secondary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    padding: "2px 8px"
+    height: "20px"
+  input-inline:
+    backgroundColor: "transparent"
+    textColor: "{colors.night-text}"
+    typography: "{typography.body}"
+    rounded: "0px"
+    height: "28px"
+---
+
+# Design System: Polaris
+
+## Overview
+
+**Creative North Star: "Still Point at Night"**
+
+Polaris 是一天中最安静的那个点。它借夜空的沉着与好纸的清晰：一颗星用来定位，一个青绿信号用来行动，其余全部退让。夜是冷墨，日晨暖瓷，四角星是两边共同的常量。界面应该像一件做得好的桌面工具——精确、温暖，从不装饰。
+
+系统的张力是**技术精度被人性的安静软化**。密到好用，静到能在里面思考。六个主题（夜阑、暮蓝、松墨、昼白、暖砂、天蓝）不是六个皮肤，而是同一套材质在冷/暖两个温度带上的六种落点；信号色的色相在所有主题中保持一致，主题改的只是画布温度。
+
+**Key Characteristics:**
+- 一个信号色（青绿）承担所有动作与成功；琥珀只做注意力；星紫只属于品牌标
+- 边框优先：内联表面靠 1px 线与表面色分层，阴影只给浮层
+- 层级由字号与字重承担，不靠色块与阴影堆叠
+- 夜墨与昼瓷是两种材质，不是互为反色
+- 键盘是一等公民：每个自绘控件都有可见焦点环
+
+## Colors
+
+夜与昼的两套中性温度 + 一个恒定的青绿信号，是本系统全部的颜色故事。
+
+### Primary
+- **Signal Teal / 信号青**（夜 `#5EEAD4`，日 `#0F766E`）：唯一的主行动色。主按钮、完成勾选、进度环、活动导航图标、成功状态都用它。它在任意一屏上的占比应该很小——出现即意味着「这里可以行动」。
+- **On Signal**（夜 `#07110F`，日 `#FFFFFF`）：信号色上的文字与图标，保证对比度。
+
+### Tertiary
+- **Star Violet / 星紫**（`#A78BFA`）：只属于品牌标与空状态构图的渐变终点，不是 UI 强调色。任何按钮、导航、勾选框都不允许使用紫。
+
+### Neutral
+- **Night Ink / 夜墨**（`#080A0F` → `#0D1018` → `#12161F` → `#1E2430`）：深色主题的画布、卡片、输入与边框阶梯。冷调，不是纯黑。
+- **Day Porcelain / 昼瓷**（`#F4F3EF` → `#FBFAF7` → `#E5E1D8` → `#D2CEC3`）：浅色主题的画布、卡片、输入与边框阶梯。暖调，不是纯白。
+- **Night Text**（`#E8ECF4` / `#9AA4B2` / `#7A8494`）与 **Day Text**（`#14120F` / `#5F5A51` / `#6B655B`）：三级文字，前景永远从对应的材质阶梯里取。
+- **Attention**（夜 `#FBBF24`，日 `#B45309`）与 **Danger**（夜 `#FB7185`，日 `#BE123C`）：提醒/临期与破坏性/逾期。琥珀永远不是主行动色。
+
+### Named Rules
+**The One Star, One Signal Rule.** 青绿是动作与成功，琥珀是注意力，紫色只属于品牌标。同一屏里不允许出现第二个强调色；品牌渐变只出现在星标与空状态，绝不上按钮、导航或勾选框。
+
+**The Night and Day, Not Inverted Rule.** 深色是冷墨、浅色是暖瓷，两者是独立调过的材质。永远不要用一个模式反色得到另一个模式。
+
+## Typography
+
+**Display Font:** Manrope Variable（中文回退 Noto Sans SC Variable）
+**Body Font:** Inter Variable（中文回退 Noto Sans SC Variable）
+**Label/Mono Font:** Geist Mono Variable（数字、日期、时间、计数）
+
+**Character:** Manrope 的几何骨架给标题一点棱角，Inter 在正文里保持中性可读，Noto Sans SC 承担全部中文，Geist Mono 只做数据纹理——计数、时间戳、日期。这四者的分工是这套系统字体的全部性格。
+
+### Hierarchy
+- **Display**（600，34px，1.15，-0.02em）：视图标题（今天 / 设置 / 统计）。一屏只有一个。
+- **Heading**（600，24px，1.2，-0.02em）：详情标题、对话框标题。
+- **Subheading**（600，18px，1.3，-0.01em）：空状态标题、卡片标题。
+- **Body**（400，14px，1.6）：任务标题与正文。
+- **Body Small**（400，13px，1.55）：备注、描述、导航项。
+- **Caption**（400，11px，1.5）：时间戳与元数据。
+- **Label**（600，11px，0.06em）：分区小标签；中文标签字距 0.04–0.06em，英文大写可用 0.1–0.12em。
+- **Mono Metric**（400，11px，tabular-nums）：计数、日期、进度。
+
+### Named Rules
+**The Type Carries Hierarchy Rule.** 层级由字号、字重与字距承担，不靠色块、边框或阴影堆叠。如果一段文字需要靠加框才能被发现，说明层级没做对。
+
+**The Eleven Floor Rule.** 中文永远不小于 11px；Manrope 永远不小于 18px（更小尺寸下它的性格就消失了）。
+
+## Layout
+
+8px 基础网格，12px 是紧凑控件的例外。窗口最小宽度 980px，标题栏高 48px，侧栏展开 252px / 收窄 60px（展开与收窄共用同一个宽度变量，网格首列与侧栏同源）。
+
+主界面是「侧栏 + 内容」两列：侧栏承载视图、项目、标签与设置入口；内容区自上而下是标题行、快速添加、任务列表。宽屏（≥1180px）时任务详情是右侧内联列，窄于 1180px 变成模态抽屉——这是本系统唯一的主要响应式切换点，其余断点（1100 / 960 / 900 / 800 / 720）只做密度与排布的微调。
+
+密度节奏：任务行 36px 级别、导航项 36px、按钮 28px 高；区块间距 24px，页面级呼吸 32–48px。日历与统计这类数据视图允许更密的网格，但不改变字号阶梯。
+
+## Elevation & Depth
+
+**Border-first，阴影只给浮层。** 内联表面（任务行、设置卡片、内容卡）永远不用阴影，用「表面色 + 1px 边框」分层；阴影只属于真正浮在应用之上的表面：快捷添加、命令面板、详情抽屉、提醒卡、Toast。系统没有玻璃拟态，内容表面永远不透明；模糊只允许出现在遮罩层。
+
+### Shadow Vocabulary
+- **Level 1**（`0 8px 24px -18px rgba(20,18,15,.25)` / 夜 `rgba(0,0,0,.80)`）：小型浮动卡片。
+- **Level 2**（`0 18px 50px -24px rgba(20,18,15,.30)` / 夜 `rgba(0,0,0,.80)`）：快捷添加、Toast。
+- **Level 3**（`0 32px 80px -32px rgba(20,18,15,.35)` / 夜 `rgba(0,0,0,.85)`）：命令面板、抽屉、提醒卡。
+
+### Named Rules
+**The Flat-By-Default Rule.** 表面在静止状态下是平的。阴影是「它浮起来了」的回答，不是装饰。任务行与内容卡永远没有阴影。
+
+## Shapes
+
+圆角阶梯：6px（小控件、色板）→ 8px（按钮、输入、chip、开关）→ 12px（任务行、快捷添加、Toast）→ 16px（命令面板、设置、提醒卡）→ 999px（只给标签与状态 pill）。
+
+任务行永远不是胶囊；卡片圆角不超过 16px。边框策略：卡片与表面 1px 常规边框；输入框 1px 常规边框、聚焦变信号色；主按钮无边框，次按钮与破坏性按钮 1px 可见边框；模态与抽屉 1px 可见边框。
+
+几何语言以「四角星 + 圆角矩形」为骨架：星形只出现在品牌标、空状态构图与完成勾选的动效里，其余形状都是安静的圆角矩形。
+
+## Components
+
+### Buttons
+- **Shape:** 8px 圆角（`--radius-control`），28px 高。
+- **Primary:** 信号青实底 + on-signal 文字，`0 12px` 内边距，12px/600 字重；悬停用 `filter: brightness(1.06)` 提亮，不用换色。
+- **Secondary / Ghost:** 透明底 + `--text-secondary` 文字，悬停时出现 `--hover` 表面，1px 可见边框只用于需要界定的场合。
+- **Focus:** 焦点环颜色必须与所在表面不同色；信号色实底按钮的焦点环用 `on-accent` 并内缩（`outline-offset: -3px`），避免环压在按钮外缘显得像第二层边框。
+- **Disabled:** 只降透明度（0.4），不改色相。
+
+### Chips / Tags
+- **Style:** 透明或表面色底、1px 常规边框、999px 胶囊（唯一允许胶囊的元素）、11px/600 标签字。
+- **State:** 选中时换信号色描边与文字；优先级 chip 用「形状 + 文字 + 颜色」三重编码，绝不只靠颜色。
+
+### Cards / Containers
+- **Corner Style:** 12px（内容卡）/ 16px（容器级）。
+- **Background:** `--surface-1`（半透明表面色）；不透明面板用 `--panel-bg`。
+- **Border:** 1px `--line`。
+- **Shadow Strategy:** 无（见 Elevation & Depth）。
+- **Internal Padding:** 16–24px（`--space-md` / `--space-lg`）。
+
+### Inputs / Fields
+- **Style:** 快速添加是「无边框输入 + 外层容器边框」——输入框本身透明、0 边框，容器给 1px 边框与 12px 圆角。
+- **Focus:** 容器边框转信号色，不使用外发光。
+- **Error:** 破坏性文案用 `--danger`，配合文字说明，不单独用红框。
+
+### Navigation
+- **Style:** 36px 高、8px 圆角、10px 内边距、13px 正文；默认 `--text-secondary`。
+- **Active:** `--text` + 表面色底 + 左侧 2px 信号色指示（形状与颜色同时变化）。
+- **Collapsed:** 收窄到 60px 时只留图标与项目彩点，导航标签进 `title` 与可访问名。
+
+### Signature: Task Row
+任务行是系统最重要的复合组件：左侧 18–20px 圆形勾选框（边框 3:1 对比，完成时信号青实底 + 白色对勾 + 标题划线），中间标题 14px 正文 + 下方 11px 元数据行（日期、项目彩点、优先级、重复标记），右侧悬停才出现的操作。行内永远没有阴影，悬停只加 `--hover` 表面色；完成状态同时改变勾选、划线、颜色三个通道。
+
+### Signature: Progress Ring
+今日完成进度环：实线信号青，轨道用 `--ring-track`，环内用 mono 数字显示「完成/总数」。它是「今天」视图右上角的锚点，只出现在这里。
+
+### Iconography
+单一图标库：**Phosphor**（MIT，线性风格为主），不与其他图标库或 emoji 混用。图标默认继承 `--text-secondary`；活动导航图标与提醒铃用信号青。完成勾选是唯一允许的自绘描边动效。图标尺寸随文字（行内 12–14px、导航 16px、空状态 20px）；图标按钮必须有可访问名，装饰图标 `aria-hidden="true"`。
+
+## Do's and Don'ts
+
+### Do:
+- **Do** 用信号青表示「可以行动」与「已完成」，一屏最多一个强调色。
+- **Do** 用 1px 边框 + 表面色给内联表面分层，阴影只给浮层。
+- **Do** 让层级由字号/字重/字距承担；中文不小于 11px，Manrope 不小于 18px。
+- **Do** 为每个自绘控件提供可见焦点环，且焦点环颜色与所在表面不同。
+- **Do** 用颜色 + 形状 + 文字三重编码状态（完成、优先级、项目）。
+- **Do** 在深色主题用冷墨、浅色主题用暖瓷，六主题共享同一信号色相。
+- **Do** 给破坏性操作留撤销路径，给图标按钮写可访问名。
+
+### Don't:
+- **Don't** 把品牌渐变（青→紫）用到按钮、导航、勾选框或任何非品牌标的地方。
+- **Don't** 用纯黑 `#000000` 或纯白 `#FFFFFF` 做页面背景。
+- **Don't** 在任务行或内容卡上加阴影，也不要玻璃拟态或背景模糊（模糊只给遮罩）。
+- **Don't** 让一个视图出现第二个强调色；琥珀只做注意力，紫只做品牌与低优先级。
+- **Don't** 给任务行做胶囊圆角，卡片圆角不超过 16px。
+- **Don't** 做连续的装饰性动画；加载指示器是唯一允许的循环动画。
+- **Don't** 用 overshoot 弹簧作用于密集任务列表。
+- **Don't** 只靠颜色表达状态，或用假状态灯（「已连接 / 保存中 / 已保存」）编造中间态。
