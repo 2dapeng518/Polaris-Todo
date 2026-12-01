@@ -1280,6 +1280,10 @@ textarea {
   position: sticky;
   top: 0;
   z-index: 4;
+  /* main 是 flex 列：列表变长时绝不能让这条渐隐带参与收缩。它一旦被压成
+     0 高，margin-bottom:-28px 仍生效，整页内容会被向上拽 28px——切换
+     长/短列表视图时就是用户看到的标题与添加框跳动。 */
+  flex: none;
   height: 28px;
   margin-bottom: -28px;
   background: linear-gradient(to bottom, var(--bg), transparent);

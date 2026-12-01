@@ -373,7 +373,7 @@ npm run check:brands
 ```
 
 - **品牌词守卫**（`npm run check:brands`，pre-push 钩子与 CI 双重执行）扫描已跟踪文件、全部提交说明、tag 说明与历史 blob，命中受保护品牌词即失败；关键词以编码形式存放，守卫脚本自身不含明文字样。
-- **冒烟测试**（`scripts/smoke.mjs`）启动真实 Electron，通过 `webContents.executeJavaScript` 驱动界面，180 条具名断言覆盖从快速添加到在线更新的全链路；使用临时 userData 配置目录，不碰本机数据，失败时以非零退出码结束并单独打印 `POLARIS_SMOKE_FAILED ["断言名", …]`。
+- **冒烟测试**（`scripts/smoke.mjs`）启动真实 Electron，通过 `webContents.executeJavaScript` 驱动界面，181 条具名断言覆盖从快速添加到在线更新的全链路；使用临时 userData 配置目录，不碰本机数据，失败时以非零退出码结束并单独打印 `POLARIS_SMOKE_FAILED ["断言名", …]`。
 - **主题校验**检查六套主题的 WCAG 对比度、注册表不变量与跨家族配对。
 - **日期时间校验**直接 import 渲染层纯函数并注入时钟，用字面量期望表加全天 5760 个真实时刻扫描，再覆盖 7 个时区 2026 年的每一次夏令时跳变（共 17280 个真实时刻），钉死「今天」按钮不落过去这类靠跑 UI 撞概率的边界。
 - **纯函数快速校验**（`npm run verify:pure`，CI 已挂）不启动 Electron，直接在 Node 里 import `shared/quickAddParse.ts`、`shared/retention.ts` 与 `shared/mcpClients.ts`，秒级跑完与冒烟 harness 同源的中文/英文解析真值表、误报反例、撤销状态机与保留期边界表，以及四种 MCP 客户端配置形状与固定前四后四短掩码表；解析/保留期两处断言表需同步维护（`src/main/harness/assertions.ts` 的原断言保留，E2E 仍跑），MCP 配置表以 `shared/mcpClients.ts` 为唯一来源。
@@ -420,7 +420,7 @@ npm run check:brands
 **快速添加解析**分两层：
 
 - `runParseAssertions()` 在主进程用固定时钟跑中文语法真值表 + 英文语法真值表（相对日、星期、时刻、偏移、月日、英文优先级，固定时钟 2026-11-12 10:30）、英文误报反例表（`May the force be with you`、`sat down`、`march forward`、`join 2 hours`、句中日期等必须原样保留）、英文取消识别用例、2000 条随机拼接的不变量校验（标题必须等于原串挖掉 token 区间、区间升序不重叠、token 数不超过 4）、300 组随机编辑序列的撤销状态机校验、优先级取值、重名项目、全角项目名、长输入性能和格式真值表。
-- 界面侧验识别标签、撤销不吃字、`#项目` 映射、视图默认值零回归、空标题拦截与播报、输入法守卫、键盘撤销的焦点归属（含撤销最后一个标签）、检查器打开时识别条内 `Esc`、大小写撤销、优先级落库、草稿跨视图存活、跨项目回执、识别条与提交回执出现时任务列表不位移、英文输入的标签显示与提交（`Call mom tomorrow 3pm` → 标题剥离为 `Call mom`、截止 明天 15:00、取消标签不改写输入），以及 980px 与 1280px（含详情栏）两种宽度下识别条不换行。失败回执通过主进程临时摘掉 `tasks:create` 通道制造真实 IPC 失败来验证。
+- 界面侧验识别标签、撤销不吃字、`#项目` 映射、视图默认值零回归、空标题拦截与播报、输入法守卫、键盘撤销的焦点归属（含撤销最后一个标签）、检查器打开时识别条内 `Esc`、大小写撤销、优先级落库、草稿跨视图存活、跨项目回执、识别条与提交回执出现时任务列表不位移、长/短列表切换视图时标题与快速添加框不位移、英文输入的标签显示与提交（`Call mom tomorrow 3pm` → 标题剥离为 `Call mom`、截止 明天 15:00、取消标签不改写输入），以及 980px 与 1280px（含详情栏）两种宽度下识别条不换行。失败回执通过主进程临时摘掉 `tasks:create` 通道制造真实 IPC 失败来验证。
 
 **动效终态**：`checkDrawn` 断言对勾 `stroke-dashoffset` 为 `0px`；`checkDrawnReduced` 经 CDP 设 `prefers-reduced-motion: reduce` 并让对勾重挂载后断言终态。reduce 下的段宽、分隔线、小字号中文等细节仍靠手动。
 

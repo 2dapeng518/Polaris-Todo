@@ -4908,6 +4908,70 @@ export async function runSmokeTest(): Promise<void> {
       }
     }
 
+    // 视图切换稳定性：今天列表长到溢出、即将到来很短时，顶部 28px 渐隐带
+    // 不能参与 flex 收缩。它一旦被压成 0，负 margin 会把整页上拽 28px；
+    // 从长列表切到短列表时标题与快速添加框会上下跳（用户报障）。
+    let viewSwitchStable = false
+    if (mainWindow) {
+      try {
+        const result = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const nav = (text) => [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes(text));
+          const read = () => {
+            const title = document.querySelector('.view-title')?.getBoundingClientRect();
+            const shell = document.querySelector('.quick-add-shell')?.getBoundingClientRect();
+            const fade = document.querySelector('.scroll-fade-top')?.getBoundingClientRect();
+            const main = document.querySelector('.main');
+            return {
+              view: document.querySelector('.view-title')?.textContent ?? null,
+              titleTop: title ? title.top : null,
+              shellTop: shell ? shell.top : null,
+              fadeHeight: fade ? fade.height : null,
+              scrollHeight: main ? main.scrollHeight : null,
+              clientHeight: main ? main.clientHeight : null
+            };
+          };
+          nav('今天')?.click();
+          await sleep(500);
+          const short = read();
+          const inner = document.querySelector('.main-inner');
+          const spacer = document.createElement('div');
+          spacer.style.height = '1200px';
+          spacer.style.flex = 'none';
+          inner?.appendChild(spacer);
+          await sleep(100);
+          const long = read();
+          spacer.remove();
+          await sleep(80);
+          const released = read();
+          try {
+            nav('即将到来')?.click();
+            await sleep(700);
+            const upcoming = read();
+            nav('今天')?.click();
+            await sleep(700);
+            const back = read();
+            const stable = [long, released, upcoming, back].every((state) =>
+              state.titleTop !== null && state.shellTop !== null &&
+              Math.abs(state.titleTop - short.titleTop) < 0.6 &&
+              Math.abs(state.shellTop - short.shellTop) < 0.6 &&
+              Math.abs(state.fadeHeight - 28) < 0.6
+            );
+            return { short, long, released, upcoming, back, spacerGone: !spacer.isConnected, stable };
+          } finally {
+            spacer.remove();
+          }
+        })()`)
+        viewSwitchStable =
+          result?.stable === true &&
+          result?.spacerGone === true &&
+          result?.long?.scrollHeight > result?.long?.clientHeight
+        if (!viewSwitchStable) console.error('VIEW_SWITCH_STABLE_FAIL', JSON.stringify(result))
+      } catch (error) {
+        console.error('VIEW_SWITCH_STABLE_ERROR', error)
+      }
+    }
+
     // 低分辨率视口：CDP 仿真 1024×536（1024×576 屏减任务栏的工作区），
     // 紧凑档必须让侧栏与今天视图一屏放下，页脚不落滚动线以下。
     let lowResFits = false
@@ -6963,6 +7027,7 @@ export async function runSmokeTest(): Promise<void> {
       dbSyncStampWorks: dbSyncStampWorks === true,
       atomicWriteWorks: atomicWriteWorks === true,
       scalingFrameWorks: scalingFrameWorks === true,
+      viewSwitchStable: viewSwitchStable === true,
       lowResFits: lowResFits === true,
       largeListRenders: largeListRenders === true,
       largeListWindowed: largeListWindowed === true,
@@ -7086,6 +7151,7 @@ export async function runSmokeTest(): Promise<void> {
           dbSyncStampWorks,
           atomicWriteWorks,
           scalingFrameWorks,
+          viewSwitchStable,
           lowResFits,
           largeListRenders,
           largeListWindowed,
