@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.40.5-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.40.6-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)

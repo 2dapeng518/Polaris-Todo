@@ -7751,6 +7751,9 @@ button.calendar-daynum:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* 版本号是 absolute 贴底的，body 留出这段安全区，
+     长句（英文诗）也不会压到版本号上。 */
+  padding-bottom: 34px;
 }
 
 .splash-stage {
@@ -7894,7 +7897,7 @@ button.calendar-daynum:hover {
 }
 
 .splash-status {
-  margin-top: 26px;
+  margin-top: 20px;
   color: var(--text-tertiary);
   font-size: 12px;
   animation: splash-fade-up 450ms var(--ease-out) 1400ms both;

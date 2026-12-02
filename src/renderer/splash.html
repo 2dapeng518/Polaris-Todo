@@ -193,6 +193,36 @@
         }, 4000)
       })()
     </script>
+    <script>
+      // dev 冷启动兜底：electron-vite 的样式/模块可能晚于首帧到达，极端时
+      // 整个模块图请求失败，页面会停在无样式的裸 HTML 上。这里在 http(s)
+      // 页面（仅 dev）轮询样式是否生效，3 秒仍未生效就重载一次（最多两次）。
+      // 生产页面走 <link> 阻塞渲染，样式必然先到，这段不会触发。
+      ;(function () {
+        if (location.protocol !== 'http:' && location.protocol !== 'https:') return
+        var attempts = 0
+        var timer = setInterval(function () {
+          attempts += 1
+          var splash = document.querySelector('.splash')
+          var styled = splash && getComputedStyle(splash).display === 'flex'
+          if (styled) {
+            clearInterval(timer)
+            return
+          }
+          if (attempts <= 12) return
+          clearInterval(timer)
+          try {
+            var tries = Number(sessionStorage.getItem('splash-reload') || '0')
+            if (tries < 2) {
+              sessionStorage.setItem('splash-reload', String(tries + 1))
+              location.reload()
+            }
+          } catch (error) {
+            /* 存储不可用时放弃重载，交给主进程兜底交接。 */
+          }
+        }, 250)
+      })()
+    </script>
     <script type="module" src="/src/splash.ts"></script>
   </body>
 </html>
