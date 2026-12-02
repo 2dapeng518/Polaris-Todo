@@ -18,6 +18,48 @@
       })()
     </script>
     <title>Polaris</title>
+    <script>
+      // 首帧防裸闪：dev 下样式与模块可能晚于 HTML 到达，页面会先画出无样式
+      // 的裸 HTML。这里在样式生效前把整页隐藏（窗口底色仍由主进程按主题
+      // 填充，不会白闪），样式就绪立即显示；就绪检测失败时保持隐藏，交给
+      // 主进程按预算交接，绝不把裸页面亮给用户。生产下样式随 <link> 阻塞
+      // 渲染，DOMContentLoaded 时已就绪，这里同步放行，无额外延迟。
+      ;(function () {
+        var root = document.documentElement
+        root.style.visibility = 'hidden'
+        var revealed = false
+        var reveal = function () {
+          if (revealed) return
+          revealed = true
+          root.style.visibility = 'visible'
+        }
+        var ready = function () {
+          var splash = document.querySelector('.splash')
+          return Boolean(splash && getComputedStyle(splash).display === 'flex')
+        }
+        var wait = function () {
+          if (ready()) {
+            reveal()
+            return
+          }
+          var started = Date.now()
+          var timer = setInterval(function () {
+            if (ready()) {
+              clearInterval(timer)
+              reveal()
+              return
+            }
+            // 4 秒仍未就绪（模块加载失败）：保持隐藏，不闪裸页面。
+            if (Date.now() - started > 4000) clearInterval(timer)
+          }, 50)
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', wait, { once: true })
+        } else {
+          wait()
+        }
+      })()
+    </script>
   </head>
   <body>
     <main class="splash">
@@ -191,36 +233,6 @@
           orbitEnded = true
           settle()
         }, 4000)
-      })()
-    </script>
-    <script>
-      // dev 冷启动兜底：electron-vite 的样式/模块可能晚于首帧到达，极端时
-      // 整个模块图请求失败，页面会停在无样式的裸 HTML 上。这里在 http(s)
-      // 页面（仅 dev）轮询样式是否生效，3 秒仍未生效就重载一次（最多两次）。
-      // 生产页面走 <link> 阻塞渲染，样式必然先到，这段不会触发。
-      ;(function () {
-        if (location.protocol !== 'http:' && location.protocol !== 'https:') return
-        var attempts = 0
-        var timer = setInterval(function () {
-          attempts += 1
-          var splash = document.querySelector('.splash')
-          var styled = splash && getComputedStyle(splash).display === 'flex'
-          if (styled) {
-            clearInterval(timer)
-            return
-          }
-          if (attempts <= 12) return
-          clearInterval(timer)
-          try {
-            var tries = Number(sessionStorage.getItem('splash-reload') || '0')
-            if (tries < 2) {
-              sessionStorage.setItem('splash-reload', String(tries + 1))
-              location.reload()
-            }
-          } catch (error) {
-            /* 存储不可用时放弃重载，交给主进程兜底交接。 */
-          }
-        }, 250)
       })()
     </script>
     <script type="module" src="/src/splash.ts"></script>
