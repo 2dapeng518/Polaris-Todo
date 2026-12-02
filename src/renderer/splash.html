@@ -4,62 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // 首帧主题：主进程把持久化主题（meta 表）经 query 注入，这里在绘制前
-      // 落到 data-theme，与 index.html 的 localStorage 引导同一套六主题白名单。
-      // 窗口 backgroundColor 已按同一主题兜底，两层保证无白闪、无主题色跳变。
+      // 首帧引导：主题与界面语言在绘制前落到 <html>（六主题白名单与 index.html
+      // 同一套），整页先保持不可见——由 splash.ts 在样式与字体就绪后放行
+      // （__SPLASH_READY），主进程只在这个信号之后才显示窗口。dev 下样式/模块
+      // 迟到时既不亮出无样式裸页面，也不会先显示一块空窗。
       ;(function () {
+        var root = document.documentElement
         try {
+          var params = new URLSearchParams(window.location.search)
           var themes = ['dark', 'light', 'dusk', 'sand', 'sky', 'green']
-          var theme = new URLSearchParams(window.location.search).get('theme')
-          document.documentElement.dataset.theme = themes.indexOf(theme) !== -1 ? theme : 'dark'
+          var theme = params.get('theme')
+          root.dataset.theme = themes.indexOf(theme) !== -1 ? theme : 'dark'
+          root.lang = params.get('locale') === 'en' ? 'en' : 'zh-CN'
         } catch (error) {
-          document.documentElement.dataset.theme = 'dark'
+          root.dataset.theme = 'dark'
         }
+        root.style.visibility = 'hidden'
       })()
     </script>
     <title>Polaris</title>
-    <script>
-      // 首帧防裸闪：dev 下样式与模块可能晚于 HTML 到达，页面会先画出无样式
-      // 的裸 HTML。这里在样式生效前把整页隐藏（窗口底色仍由主进程按主题
-      // 填充，不会白闪），样式就绪立即显示；就绪检测失败时保持隐藏，交给
-      // 主进程按预算交接，绝不把裸页面亮给用户。生产下样式随 <link> 阻塞
-      // 渲染，DOMContentLoaded 时已就绪，这里同步放行，无额外延迟。
-      ;(function () {
-        var root = document.documentElement
-        root.style.visibility = 'hidden'
-        var revealed = false
-        var reveal = function () {
-          if (revealed) return
-          revealed = true
-          root.style.visibility = 'visible'
-        }
-        var ready = function () {
-          var splash = document.querySelector('.splash')
-          return Boolean(splash && getComputedStyle(splash).display === 'flex')
-        }
-        var wait = function () {
-          if (ready()) {
-            reveal()
-            return
-          }
-          var started = Date.now()
-          var timer = setInterval(function () {
-            if (ready()) {
-              clearInterval(timer)
-              reveal()
-              return
-            }
-            // 4 秒仍未就绪（模块加载失败）：保持隐藏，不闪裸页面。
-            if (Date.now() - started > 4000) clearInterval(timer)
-          }, 50)
-        }
-        if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', wait, { once: true })
-        } else {
-          wait()
-        }
-      })()
-    </script>
   </head>
   <body>
     <main class="splash">
@@ -90,52 +53,19 @@
           <span class="splash-poem-by"></span>
         </div>
         <div class="splash-status" role="status">
-          <span>正在启动…</span>
+          <span></span>
         </div>
+        <span class="splash-version" id="splash-version"></span>
       </div>
-      <span class="splash-version" id="splash-version"></span>
     </main>
-    <script>
-      // 版本号由主进程 app.getVersion() 经 query 注入；缺席时留空，
-      // 与设置面板 useAppVersion 的失败态一致，渲染层不硬编码版本。
-      ;(function () {
-        try {
-          var version = new URLSearchParams(window.location.search).get('v')
-          if (version) document.getElementById('splash-version').textContent = 'v' + version
-        } catch (error) {
-          /* 版本号缺席不影响启动动画其余部分。 */
-        }
-      })()
-    </script>
-    <script>
-      // 状态文案跟随界面语言：启动页是独立静态页，不接 i18n 模块，
-      // 与诗句同一套 query 参数判定。
-      ;(function () {
-        try {
-          var locale = new URLSearchParams(window.location.search).get('locale')
-          if (locale === 'en') {
-            var status = document.querySelector('.splash-status span')
-            if (status) status.textContent = 'Starting…'
-          }
-        } catch (error) {
-          /* 文案缺席不影响启动过程。 */
-        }
-      })()
-    </script>
     <script>
       // 启动诗句：每次启动从当前界面语言的池里随机一首（页面加载即定格，不随
       // 动画中途换），两句 + 落款，随 fade-up 依次显现。诗词是内容不是 UI 文案，
       // 不进 i18n 词典：中文界面用中文古诗，英文界面用英文诗集（均为公版作品）。
-      // 文本解析失败时保持 hidden，不影响动画其余部分。
+      // 语言取 <html lang>，由 head 的引导脚本按 query 落好。
       ;(function () {
         try {
-          var locale = ''
-          try {
-            locale = new URLSearchParams(window.location.search).get('locale') || ''
-          } catch (error) {
-            locale = ''
-          }
-          var isEn = locale === 'en'
+          var isEn = document.documentElement.lang === 'en'
           var pool = isEn
             ? [
                 { lines: ['When the stars threw down their spears', "And water'd heaven with their tears"], by: 'William Blake · The Tyger' },
@@ -171,7 +101,6 @@
           for (var i = 0; i < lineEls.length && i < pick.lines.length; i++) {
             lineEls[i].textContent = pick.lines[i]
           }
-          if (isEn) root.classList.add('is-en')
           root.querySelector('.splash-poem-by').textContent = (isEn ? '— ' : '—— ') + pick.by
           root.hidden = false
         } catch (error) {

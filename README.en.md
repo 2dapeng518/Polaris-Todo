@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.40.7-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.40.8-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -296,7 +296,7 @@ Fonts: Manrope (headings), Inter (body), Noto Sans SC (Chinese), Geist Mono (num
 - `src/preload/index.ts` exposes a typed `window.polaris` via `contextBridge`; data IPC arguments are validated with zod in `src/main/ipc.ts`.
 - `src/shared/` holds types, the theme registry, recurrence computation, quick-add parsing, attachment limits/helpers, and CSV export shared by both processes — no duplicated implementations.
 - The database lives at Electron's `userData/polaris.db` in WAL mode; tasks use soft deletion, restored by undo and trash recovery, with retention rules in `src/shared/retention.ts`.
-- The reminder window reuses the same renderer entry, loading `ReminderView` via `#/reminder/<taskId>`; the splash is a second renderer entry `splash.html` with theme and version injected by the main process — correct colors from the first frame.
+- The reminder window reuses the same renderer entry, loading `ReminderView` via `#/reminder/<taskId>`; the splash is a second renderer entry `splash.html` with theme, UI language, and version injected by the main process — correct colors and copy from the first frame. The page only reveals itself once styles and fonts are ready, and the main process waits for that signal before showing the window, so a cold dev start never flashes an unstyled page.
 - Update state flows one way: the main process pushes snapshots over `update:state` (the app's only push channel); the renderer never derives progress on its own.
 - There is no router in the renderer — views, project filters, the selected task, and palette state all live in Zustand.
 

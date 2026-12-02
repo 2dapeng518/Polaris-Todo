@@ -7751,9 +7751,6 @@ button.calendar-daynum:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 版本号是 absolute 贴底的，body 留出这段安全区，
-     长句（英文诗）也不会压到版本号上。 */
-  padding-bottom: 34px;
 }
 
 .splash-stage {
@@ -7887,29 +7884,26 @@ button.calendar-daynum:hover {
 }
 
 /* 英文诗集的行比中文长、字距也该更紧：0.14em 在拉丁文里会散架。 */
-.splash-poem.is-en .splash-poem-line {
+.splash-poem:lang(en) .splash-poem-line {
   letter-spacing: 0.02em;
   text-indent: 0;
 }
 
-.splash-poem.is-en .splash-poem-by {
+.splash-poem:lang(en) .splash-poem-by {
   letter-spacing: 0.04em;
 }
 
 .splash-status {
-  margin-top: 20px;
+  margin-top: 24px;
   color: var(--text-tertiary);
   font-size: 12px;
   animation: splash-fade-up 450ms var(--ease-out) 1400ms both;
 }
 
-/* 版本号用 left/right + text-align 居中，把 transform 让给入场动画。 */
+/* 版本号在文档流里跟在状态行后面：内容多高都不会重叠，
+   不再依赖固定窗口高度与 absolute 安全区。 */
 .splash-version {
-  position: absolute;
-  z-index: 2;
-  right: 0;
-  bottom: 18px;
-  left: 0;
+  margin-top: 24px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   font-size: 11px;

@@ -16,6 +16,7 @@ export const common = {
   'common.today': '今天',
   'app.skip': '跳到主内容',
   'app.loading': '正在载入 Polaris…',
+  'splash.starting': '正在启动…',
   'errors.save': '保存失败，改动未写入本地数据库',
   'errors.load': '读取本地数据失败',
   // DB 层守卫（createTask/updateTask）：抛出前按当前界面语言翻译。

@@ -13,7 +13,9 @@ import type { AppTheme } from '../shared/themes'
 
 const SPLASH_WIDTH = 360
 const SPLASH_HEIGHT = 400
-// 最短可见时长：从启动页首帧（ready-to-show）起算，而非建窗时刻——
+// 最短可见时长：从启动页真正显示（showInactive）起算，而非建窗或首帧时刻——
+// 页面在样式/字体就绪前保持隐藏（见 splash.html 与 splash.ts），显示那一刻
+// 动画才真正开始，预算必须从这里算，否则 dev 下样式迟到会把动画预算吃掉。
 // 页面加载（字体/样式）不再吃掉动画预算（旧 2000ms 从建窗算，加载几百毫秒
 // 后动画只播到一半就被交接，用户报障「没转完就启动」）。
 // 3300ms = 轨道环第一整圈（spin 900ms 延迟 + 2400ms 周期）；汇聚 → 点亮 →
@@ -96,10 +98,25 @@ export function openSplashWindow(
   // 首帧即计时原点：若主窗口已先就绪（revealing），画出来立刻开始计最短可见。
   win.once('ready-to-show', () => {
     if (win.isDestroyed()) return
-    paintedAt = Date.now()
-    win.showInactive()
-    log.info('splash painted')
-    if (revealing) scheduleHandoff()
+    void (async () => {
+      // 页面侧在样式与字体就绪前保持不可见（__SPLASH_READY）。等不到它
+      // （dev server 挂了、模块加载失败）就不显示这个窗口，直接按预算交接：
+      // 宁可没有启动页，也不要先亮一块空窗或裸 HTML。
+      const ready = await waitForPageReady(win)
+      if (win.isDestroyed()) return
+      // failsafe 或交接流程已接管时不再显示，避免亮出即将销毁的窗口。
+      if (revealing && paintedAt > 0) return
+      if (!ready) {
+        log.warn('splash page never became ready, skipping splash')
+        paintedAt = Date.now() - MIN_VISIBLE_MS
+        if (revealing) scheduleHandoff()
+        return
+      }
+      paintedAt = Date.now()
+      win.showInactive()
+      log.info('splash painted')
+      if (revealing) scheduleHandoff()
+    })()
   })
   win.on('closed', () => {
     if (splashWindow === win) splashWindow = null
@@ -140,6 +157,25 @@ function reveal(mainWindow: BrowserWindow | null): void {
   // 首帧已画出就立刻计等待；还没画出则等 ready-to-show 回调里起计
   // （主窗口先就绪的快机器上，动画预算从首帧完整起算，不被加载偷走）。
   if (paintedAt > 0) scheduleHandoff()
+}
+
+// 页面放行信号的等待上限：splash.ts 在 globals.css 注入、字体就绪后置
+// __SPLASH_READY。轮询间隔 50ms，超时即视为页面不可用（调用方跳过启动页）。
+const READY_WAIT_MS = 2000
+
+async function waitForPageReady(splash: BrowserWindow): Promise<boolean> {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < READY_WAIT_MS) {
+    if (splash.isDestroyed()) return false
+    try {
+      const ready = await splash.webContents.executeJavaScript('Boolean(window.__SPLASH_READY)')
+      if (ready) return true
+    } catch {
+      return false
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  return false
 }
 
 // 等渲染层的动画播完旗标（splash.html 内联脚本在「一次性链尾 animationend +

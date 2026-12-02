@@ -18,6 +18,7 @@ export const en: Messages = {
   'common.today': 'Today',
   'app.skip': 'Skip to main content',
   'app.loading': 'Loading Polaris…',
+  'splash.starting': 'Starting…',
   'errors.save': "Couldn't save. Your changes weren't written to the local database.",
   'errors.load': "Couldn't read local data.",
   'errors.recurrenceNeedsDue': 'A recurring task needs a due date',

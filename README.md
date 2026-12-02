@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.40.7-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.40.8-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -294,7 +294,7 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 - `src/preload/index.ts` 通过 `contextBridge` 暴露类型化的 `window.polaris`；数据类 IPC 的参数在 `src/main/ipc.ts` 用 zod 校验。
 - `src/shared/` 放两端共用的东西：类型、主题注册表、重复规则计算、快速添加解析、附件限制和纯函数、CSV 导出。目的是两边不各写一套。
 - 数据库是 Electron `userData/polaris.db`，WAL 模式；任务是软删除，撤销和回收站恢复都走还原，保留期规则在 `src/shared/retention.ts`。
-- 提醒窗复用同一个渲染入口，通过 `#/reminder/<taskId>` 加载 `ReminderView`。启动页是第二个渲染入口 `splash.html`，主题和版本号由主进程注入，第一帧就是对的颜色。
+- 提醒窗复用同一个渲染入口，通过 `#/reminder/<taskId>` 加载 `ReminderView`。启动页是第二个渲染入口 `splash.html`：主题、界面语言与版本号由主进程经 query 注入，第一帧就是对的配色与文案；页面在样式与字体就绪后才显示（主进程等这个信号才亮出窗口），dev 冷启动也不会闪无样式页面。
 - 更新状态单向流动：主进程经 `update:state` 推送快照（全应用唯一的 push 通道），渲染层不自己推导进度。
 - 渲染层没有路由。视图、项目筛选、选中任务、命令面板状态都在 Zustand 里。
 
