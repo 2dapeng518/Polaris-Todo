@@ -359,7 +359,7 @@ build/         App icons and installer resources
 
 ## Development Workflow
 
-The repo uses `main` as its primary branch, with basic CI configured (typecheck + theme/date/pure-function checks, see `.github/workflows/ci.yml`). Recommended local flow:
+The repo uses `main` as its primary branch, with no CI workflow — every check runs locally. Recommended flow:
 
 1. Change code and verify interactions with `npm run dev`.
 2. Run `npm run typecheck`.
@@ -394,11 +394,11 @@ npm run verify:pure
 npm run check:brands
 ```
 
-- **Brand-term guard** (`npm run check:brands`, enforced by both the pre-push hook and CI) scans tracked files, every commit message, tag annotations, and historical blobs, failing on any protected brand term; the terms are stored encoded so the guard script itself carries no plaintext.
+- **Brand-term guard** (`npm run check:brands`, enforced by the pre-push hook) scans tracked files, every commit message, tag annotations, and historical blobs, failing on any protected brand term; the terms are stored encoded so the guard script itself carries no plaintext.
 - **Smoke tests** (`scripts/smoke.mjs`) launch real Electron and drive the UI via `webContents.executeJavaScript` — 182 named assertions covering the full chain from quick add to online updates. They use a temporary userData profile, never touch your real data, exit non-zero on failure, and print `POLARIS_SMOKE_FAILED ["assertion", …]` separately.
 - **Theme verification** checks WCAG contrast across all six themes, registry invariants, and cross-family pairing.
 - **Date-time verification** imports the renderer's pure functions directly with an injected clock, using literal expectation tables plus a full-day scan of 5760 real moments, then covers every 2026 DST transition across 7 time zones (17280 real moments total) — pinning down edges like "the Today button never lands in the past" that UI runs would only hit by chance.
-- **Fast pure-function verification** (`npm run verify:pure`, wired into CI) skips Electron entirely, importing `shared/quickAddParse.ts`, `shared/retention.ts`, and `shared/mcpClients.ts` directly in Node to run — in seconds — the same Chinese/English parsing truth tables, false-positive counterexamples, undo state machine, and retention boundary tables as the smoke harness, plus the four MCP client config shapes and the fixed first-four/last-four short mask. The parsing/retention tables must be maintained in sync with the harness originals (`src/main/harness/assertions.ts` stays; E2E still runs them); the MCP config table has `shared/mcpClients.ts` as its single source.
+- **Fast pure-function verification** (`npm run verify:pure`) skips Electron entirely, importing `shared/quickAddParse.ts`, `shared/retention.ts`, and `shared/mcpClients.ts` directly in Node to run — in seconds — the same Chinese/English parsing truth tables, false-positive counterexamples, undo state machine, and retention boundary tables as the smoke harness, plus the four MCP client config shapes and the fixed first-four/last-four short mask. The parsing/retention tables must be maintained in sync with the harness originals (`src/main/harness/assertions.ts` stays; E2E still runs them); the MCP config table has `shared/mcpClients.ts` as its single source.
 
 All expected values are written as literals, never computed through the code under test; cross-process waits use condition polling, never fixed delays. Height assertions use sub-pixel rectangles; smoke emulates 125/150/200% display scaling and a 1024×536 low-resolution viewport via CDP. Details like segment widths, dividers, and small-font Chinese still rely on manual review. Visual checks go through `POLARIS_SHOT` screenshots (rebuild with the harness first — see workflow step 4); screenshots and smoke tests must run locally.
 

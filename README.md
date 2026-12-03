@@ -354,7 +354,7 @@ build/         应用图标与安装包资源
 
 ## 开发流程
 
-当前主分支是 `main`，配了基础 CI（typecheck + 主题/日期/纯函数校验，见 `.github/workflows/ci.yml`）。本地推荐这么走：
+当前主分支是 `main`，没有 CI 工作流，所有检查都在本地跑。推荐这么走：
 
 1. 改代码，用 `npm run dev` 看交互。
 2. 跑 `npm run typecheck`。
@@ -389,11 +389,11 @@ npm run verify:pure
 npm run check:brands
 ```
 
-- **品牌词守卫**（`npm run check:brands`，pre-push 钩子和 CI 都会跑）扫描已跟踪文件、全部提交说明、tag 说明和历史 blob，命中受保护的品牌词就失败。关键词以编码形式存放，脚本本身不含明文字样。
+- **品牌词守卫**（`npm run check:brands`，pre-push 钩子会跑）扫描已跟踪文件、全部提交说明、tag 说明和历史 blob，命中受保护的品牌词就失败。关键词以编码形式存放，脚本本身不含明文字样。
 - **冒烟测试**（`scripts/smoke.mjs`）启动真实 Electron，用 `webContents.executeJavaScript` 驱动界面，182 条具名断言覆盖从快速添加到在线更新的全链路。它用临时 userData 配置目录，不碰本机数据；失败时非零退出，并单独打印 `POLARIS_SMOKE_FAILED ["断言名", …]`。
 - **主题校验**检查六套主题的 WCAG 对比度、注册表不变量和跨家族配对。
 - **日期时间校验**直接 import 渲染层纯函数、注入时钟，用字面量期望表加全天 5760 个真实时刻扫描，再覆盖 7 个时区 2026 年的每一次夏令时跳变（共 17280 个真实时刻），把「今天」按钮不落过去这类边界钉死，不靠跑 UI 撞概率。
-- **纯函数快速校验**（`npm run verify:pure`，CI 已挂）不启动 Electron，直接在 Node 里 import `shared/quickAddParse.ts`、`shared/retention.ts` 和 `shared/mcpClients.ts`，秒级跑完与冒烟 harness 同源的中英解析真值表、误报反例、撤销状态机、保留期边界表，以及四种 MCP 客户端配置形状和固定前四后四短掩码表。解析和保留期两处断言表要同步维护（`src/main/harness/assertions.ts` 的原断言保留，E2E 仍跑），MCP 配置表以 `shared/mcpClients.ts` 为唯一来源。
+- **纯函数快速校验**（`npm run verify:pure`）不启动 Electron，直接在 Node 里 import `shared/quickAddParse.ts`、`shared/retention.ts` 和 `shared/mcpClients.ts`，秒级跑完与冒烟 harness 同源的中英解析真值表、误报反例、撤销状态机、保留期边界表，以及四种 MCP 客户端配置形状和固定前四后四短掩码表。解析和保留期两处断言表要同步维护（`src/main/harness/assertions.ts` 的原断言保留，E2E 仍跑），MCP 配置表以 `shared/mcpClients.ts` 为唯一来源。
 
 期望值全部写成字面量，不经过被测函数自算；跨进程等待一律条件轮询，不用固定延时。高度断言用亚像素矩形，smoke 用 CDP 仿真 125/150/200% 显示缩放和 1024×536 低分辨率视口；段宽、分隔线、小字号中文这些细节还得靠手动。视觉检查通过 `POLARIS_SHOT` 截图完成（要先带 harness 重建，见开发流程第 4 步），截图和冒烟测试都在本地跑。
 
