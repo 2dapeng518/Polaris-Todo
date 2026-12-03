@@ -25,6 +25,7 @@ export function CalendarSection() {
   const locale = useLocale()
   const [sources, setSources] = useState<CalendarSource[]>([])
   const [eventCounts, setEventCounts] = useState<Record<string, number>>({})
+  const [eventRanges, setEventRanges] = useState<Record<string, { from: string; to: string }>>({})
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -41,11 +42,17 @@ export function CalendarSection() {
         window.polaris.calendar.listEvents()
       ])
       const counts: Record<string, number> = {}
+      const ranges: Record<string, { from: string; to: string }> = {}
       for (const event of events) {
         counts[event.sourceId] = (counts[event.sourceId] ?? 0) + 1
+        if (!event.startAt) continue
+        const range = ranges[event.sourceId]
+        if (!range) ranges[event.sourceId] = { from: event.startAt, to: event.startAt }
+        else range.to = event.startAt
       }
       setSources(nextSources)
       setEventCounts(counts)
+      setEventRanges(ranges)
     } catch (loadError) {
       setError(String(loadError))
     } finally {
@@ -184,6 +191,19 @@ export function CalendarSection() {
   const formatChecked = (iso: string | null): string =>
     iso ? formatCompletedAt(iso, locale) : t('settings.calendarNever')
 
+  // 事件日期范围：让「数据其实在 2027 年」一眼可见，而不是只看到同步成功。
+  const formatRange = (range: { from: string; to: string }): string => {
+    const format = (iso: string): string =>
+      new Date(iso).toLocaleDateString(locale === 'en' ? 'en-US' : 'zh-CN', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    return range.from === range.to
+      ? format(range.from)
+      : `${format(range.from)} – ${format(range.to)}`
+  }
+
   return (
     <>
       <section className="settings-card">
@@ -299,10 +319,19 @@ export function CalendarSection() {
                             time: formatChecked(source.lastCheckedAt)
                           })} · ${t('settings.calendarEventCount', {
                             count: eventCounts[source.id] ?? 0
-                          })}`}
+                          })}${eventRanges[source.id] ? ` · ${formatRange(eventRanges[source.id])}` : ''}`}
                 </div>
               </div>
               <div className="calendar-source-actions">
+                {eventRanges[source.id] && (
+                  <button
+                    type="button"
+                    className="calendar-source-link"
+                    onClick={() => void window.polaris.app.openCalendarAt(eventRanges[source.id].from)}
+                  >
+                    {t('settings.calendarOpenInCalendar')}
+                  </button>
+                )}
                 <select
                   className="calendar-refresh-select"
                   value={source.refreshHours}

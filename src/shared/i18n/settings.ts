@@ -191,6 +191,7 @@ export const settings = {
   'settings.calendarErrorNotIcs': '返回的不是 ICS 文件（可能是网页或验证页面）；请在浏览器下载 .ics 后改用「导入 .ics 文件」。',
   'settings.calendarEventCount': '{count} 个事件',
   'settings.calendarNoEvents': '已同步，但没有解析到事件',
+  'settings.calendarOpenInCalendar': '在日历中查看',
   'settings.calendarAddFailed': '添加订阅失败：{error}',
   'settings.calendarRefreshFailed': '刷新失败：{error}',
   'settings.calendarRemoveFailed': '删除失败：{error}',

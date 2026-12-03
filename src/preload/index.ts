@@ -151,7 +151,9 @@ const api: PolarisApi = {
     regenerateMcpToken: (): Promise<string> => ipcRenderer.invoke('app:mcp-token-regenerate'),
     openNoticesDir: (): Promise<OpenDataDirResult> => ipcRenderer.invoke('app:open-notices-dir'),
     getOnboarding: (): Promise<boolean> => ipcRenderer.invoke('app:get-onboarding'),
-    completeOnboarding: (): Promise<void> => ipcRenderer.invoke('app:complete-onboarding')
+    completeOnboarding: (): Promise<void> => ipcRenderer.invoke('app:complete-onboarding'),
+    openCalendarAt: (dateIso: string): Promise<void> =>
+      ipcRenderer.invoke('app:open-calendar-at', dateIso)
   },
   update: {
     getState: (): Promise<UpdateState> => ipcRenderer.invoke('update:get-state'),

@@ -4425,6 +4425,17 @@ export async function runSmokeTest(): Promise<void> {
         const chip = await waitFor(() => document.querySelector('.calendar-chip--event'));
         return { found: Boolean(chip), text: chip?.textContent ?? '', tag: chip?.tagName ?? '' };
       })()`)
+      const jump = await mainWindow?.webContents.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
+        await sleep(300);
+        await window.polaris.app.openCalendarAt(${JSON.stringify(new Date(now.getFullYear(), now.getMonth(), 15).toISOString())});
+        await sleep(600);
+        return {
+          calendar: Boolean(document.querySelector('.calendar-view')),
+          title: document.querySelector('.view-title')?.textContent?.trim() ?? ''
+        };
+      })()`)
       deleteCalendarSource(source.id)
       calendarSourceFixtureId = null
       const after = await mainWindow?.webContents.executeJavaScript(`(async () => {
@@ -4442,11 +4453,13 @@ export async function runSmokeTest(): Promise<void> {
         ui?.found === true &&
         ui?.text === '冒烟订阅事件' &&
         ui?.tag !== 'BUTTON' &&
+        jump?.calendar === true &&
+        jump?.title === '日历' &&
         after?.gone === true
       if (!calendarSubscriptionWorks) {
         console.error(
           'CALENDAR_SUBSCRIPTION_FAIL',
-          JSON.stringify({ htmlRejected, refreshed, eventCount, ui, after })
+          JSON.stringify({ htmlRejected, refreshed, eventCount, ui, jump, after })
         )
       }
     } catch (error) {

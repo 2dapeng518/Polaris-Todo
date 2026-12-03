@@ -503,6 +503,7 @@ export const en: Messages = {
   'settings.calendarErrorNotIcs': 'The response is not an ICS file (possibly a web page or a verification challenge). Download the .ics in a browser and use "Import .ics file" instead.',
   'settings.calendarEventCount': '{count} events',
   'settings.calendarNoEvents': 'Synced, but no events were parsed',
+  'settings.calendarOpenInCalendar': 'Show in calendar',
   'settings.calendarAddFailed': 'Could not add subscription: {error}',
   'settings.calendarRefreshFailed': 'Refresh failed: {error}',
   'settings.calendarRemoveFailed': 'Could not delete: {error}',

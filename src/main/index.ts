@@ -612,6 +612,24 @@ app.whenReady().then(() => {
 
   ipcMain.handle('app:get-locale', () => getCurrentLocale())
 
+  // 设置页订阅源的「在日历中查看」：叫出主窗口、切到日历月视图并把锚点
+  // 定到事件日期。主窗口还没加载完就等 did-finish-load 再派发。
+  ipcMain.handle('app:open-calendar-at', (_event, dateIso: string) => {
+    const target = new Date(dateIso)
+    if (Number.isNaN(target.getTime())) return
+    showMainWindow()
+    const window = mainWindow
+    if (!window || window.isDestroyed()) return
+    const script = `window.__polarisOpenCalendarAt && window.__polarisOpenCalendarAt(${JSON.stringify(target.toISOString())})`
+    if (window.webContents.isLoading()) {
+      window.webContents.once('did-finish-load', () => {
+        void window.webContents.executeJavaScript(script).catch(() => {})
+      })
+      return
+    }
+    return window.webContents.executeJavaScript(script).catch(() => {})
+  })
+
   ipcMain.handle('app:set-locale', (event, locale: string) => {
     if (locale !== 'zh-CN' && locale !== 'en') return getCurrentLocale()
     // 只有主窗口与设置窗口拥有全局语言；提醒窗口回传自身同步值时不回写。

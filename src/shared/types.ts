@@ -576,6 +576,8 @@ export type PolarisApi = {
     getOnboarding: () => Promise<boolean>
     /** 标记欢迎页完成；开始使用与跳过都写，之后不再弹。 */
     completeOnboarding: () => Promise<void>
+    /** 打开主窗口日历并定位到指定日期所在月（设置页订阅源「在日历中查看」）。 */
+    openCalendarAt: (dateIso: string) => Promise<void>
   }
   calendar: {
     listSources: () => Promise<CalendarSource[]>

@@ -8624,6 +8624,20 @@ button.calendar-daynum:hover {
   background: var(--hover);
 }
 
+.calendar-source-link {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.calendar-source-link:hover {
+  text-decoration: underline;
+}
+
 .calendar-source-spin {
   animation: spin 0.9s linear infinite;
 }

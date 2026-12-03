@@ -11,6 +11,7 @@ import { UndoToast } from './components/UndoToast'
 import { UpdateDialog } from './components/UpdateDialog'
 import { WelcomeOverlay } from './components/WelcomeOverlay'
 import { useTaskStore } from './stores/useTaskStore'
+import { useCalendarStore } from './stores/useCalendarStore'
 import { useShortcutsStore } from './stores/useShortcutsStore'
 import { APP_SHORTCUTS } from '@shared/shortcuts'
 import { eventMatchesKeys } from './lib/shortcuts'
@@ -44,6 +45,25 @@ export default function App() {
     void loadTrash()
     void loadShortcuts()
   }, [load, loadTrash, loadShortcuts])
+
+  // 设置页订阅源的「在日历中查看」：主进程通过 executeJavaScript 调用这里，
+  // 切日历月视图并把锚点落到事件日期（固定字符串函数名，同 __polarisSetTheme）。
+  useEffect(() => {
+    const target = window as typeof window & {
+      __polarisOpenCalendarAt?: (dateIso: string) => void
+    }
+    target.__polarisOpenCalendarAt = (dateIso: string): void => {
+      const day = new Date(dateIso)
+      if (Number.isNaN(day.getTime())) return
+      useCalendarStore.getState().setMode('month')
+      useCalendarStore.getState().setAnchor(day)
+      useTaskStore.getState().setView('calendar')
+      void useTaskStore.getState().refreshOnFocus()
+    }
+    return () => {
+      delete target.__polarisOpenCalendarAt
+    }
+  }, [])
 
   // focus 刷新走修订号门控（迁移 7 触发器 + data:revision 探针）：号没变就
   // 跳过全量重拉，频繁 alt-tab 不再让 tasks 数组整体换引用、全员重渲染。
