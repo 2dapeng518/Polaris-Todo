@@ -42,6 +42,7 @@ async function captureTo(filename: string): Promise<void> {
 const SETTINGS_SHOTS: Record<string, SettingsSection> = {
   settings: 'appearance',
   'settings-general': 'general',
+  'settings-calendar': 'calendar',
   'settings-data': 'data',
   'settings-mcp': 'mcp',
   'settings-about': 'about'

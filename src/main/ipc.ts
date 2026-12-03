@@ -11,16 +11,20 @@ import {
   removeTaskAttachmentDirs
 } from './attachments'
 import {
+  createCalendarSource,
   createProject,
   createSubtask,
   createTag,
   createTask,
+  deleteCalendarSource,
   deleteProject,
   deleteSubtask,
   deleteTag,
   deleteTask,
   deleteTaskForever,
   emptyTrash,
+  listCalendarEvents,
+  listCalendarSources,
   listDeletedTasks,
   listProjects,
   listSubtasks,
@@ -29,10 +33,16 @@ import {
   purgeExpiredDeleted,
   restoreTask,
   toggleTask,
+  updateCalendarSource,
   updateProject,
   updateSubtask,
   updateTask
 } from './db'
+import {
+  importCalendarFile,
+  refreshAllCalendarSources,
+  refreshCalendarSource
+} from './calendarSources'
 import { rescheduleReminderScheduler } from './reminders'
 
 const dateTimeSchema = z
@@ -136,6 +146,30 @@ const attachmentDataSchema = z.object({
     (value) => value instanceof ArrayBuffer || ArrayBuffer.isView(value),
     '附件内容无效'
   )
+})
+
+// 日历订阅：源配置（名称/地址/颜色/周期）走 zod；事件缓存只读，不接受写入。
+const calendarSourceIdSchema = z.object({
+  id: z.string().min(1)
+})
+
+const calendarSourceKindSchema = z.enum(['url', 'file'])
+
+const createCalendarSourceSchema = z.object({
+  name: z.string().min(1).max(80),
+  kind: calendarSourceKindSchema,
+  url: z.string().max(2000).nullable().optional(),
+  filePath: z.string().max(2000).nullable().optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  refreshHours: z.number().int().min(0).max(168)
+})
+
+const updateCalendarSourceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  enabled: z.boolean().optional(),
+  refreshHours: z.number().int().min(0).max(168).optional()
 })
 
 // Split out so the smoke test can drop this one channel to exercise the
@@ -277,4 +311,31 @@ export function registerIpc(): void {
     const { id } = taskIdSchema.parse(input)
     return openAttachment(id)
   })
+
+  // ---------- 日历订阅（来源只读展示，事件不进任务库） ----------
+  ipcMain.handle('calendar:sources:list', () => listCalendarSources())
+
+  ipcMain.handle('calendar:sources:add', (_event, input) => {
+    return createCalendarSource(createCalendarSourceSchema.parse(input))
+  })
+
+  ipcMain.handle('calendar:sources:update', (_event, input) => {
+    return updateCalendarSource(updateCalendarSourceSchema.parse(input))
+  })
+
+  ipcMain.handle('calendar:sources:remove', (_event, input) => {
+    const { id } = calendarSourceIdSchema.parse(input)
+    deleteCalendarSource(id)
+  })
+
+  ipcMain.handle('calendar:sources:refresh', (_event, input) => {
+    const { id } = calendarSourceIdSchema.parse(input)
+    return refreshCalendarSource(id)
+  })
+
+  ipcMain.handle('calendar:sources:refresh-all', () => refreshAllCalendarSources())
+
+  ipcMain.handle('calendar:events:list', () => listCalendarEvents())
+
+  ipcMain.handle('calendar:import-file', () => importCalendarFile())
 }

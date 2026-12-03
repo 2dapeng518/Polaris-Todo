@@ -186,6 +186,68 @@ export type UpdateProjectInput = {
   color?: string
 }
 
+/** 日历订阅源：'url' 才联网（拉取时只访问这个地址）；'file' 读本地 .ics。 */
+export type CalendarSourceKind = 'url' | 'file'
+
+export type CalendarSource = {
+  id: string
+  name: string
+  /** 订阅地址（kind='url'）；webcal:// 在拉取前归一化为 https://。 */
+  url: string | null
+  /** 本地 .ics 的绝对路径（kind='file'）。 */
+  filePath: string | null
+  kind: CalendarSourceKind
+  color: string
+  enabled: boolean
+  /** 自动刷新周期（小时）；0 = 只手动刷新。 */
+  refreshHours: number
+  lastCheckedAt: string | null
+  /** 上次拉取失败的原因；成功时清空。仅展示，不进备份。 */
+  lastError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** 订阅源里的只读事件缓存：由主进程解析后整源替换，渲染层只读。 */
+export type CalendarEvent = {
+  id: string
+  sourceId: string
+  uid: string
+  summary: string
+  description: string | null
+  location: string | null
+  startAt: string | null
+  endAt: string | null
+  allDay: boolean
+  rrule: string | null
+  updatedAt: string
+}
+
+export type CreateCalendarSourceInput = {
+  name: string
+  kind: CalendarSourceKind
+  url?: string | null
+  filePath?: string | null
+  color: string
+  refreshHours: number
+}
+
+export type UpdateCalendarSourceInput = {
+  id: string
+  name?: string
+  color?: string
+  enabled?: boolean
+  refreshHours?: number
+}
+
+/** 本地文件导入结果：source 为 null 表示用户取消了文件选择。 */
+export type CalendarImportResult = {
+  source: CalendarSource | null
+  imported: number
+  skipped: number
+  warnings: string[]
+}
+
 /** Backup rows carry no derived counts or tags: both are recomputed from the
  *  subtasks, attachments and task_tags tables after an import, and an old
  *  backup has no such field at all. */
@@ -203,12 +265,17 @@ export type BackupAttachment = {
   createdAt: string
 }
 
+/** 备份里的订阅源配置：运行态（上次同步/错误/etag）不带走，事件缓存也不进
+ *  备份——导入后等下一次刷新即可重建。 */
+export type BackupCalendarSource = Omit<CalendarSource, 'lastCheckedAt' | 'lastError'>
+
 /** schemaVersion 4 added the task time window (startAt/endAt/allDay). Imports
  *  still accept versions 1–3, where those fields are absent and mean "unset".
  *  schemaVersion 5 adds attachment metadata; the files travel beside it.
- *  schemaVersion 6 adds the recurrence anchor (due | completion). */
+ *  schemaVersion 6 adds the recurrence anchor (due | completion).
+ *  schemaVersion 7 adds calendar subscription configs (events re-fetch on sync). */
 export type BackupData = {
-  schemaVersion: 6
+  schemaVersion: 7
   app: 'polaris'
   exportedAt: string
   projects: Project[]
@@ -217,6 +284,8 @@ export type BackupData = {
   taskTags: TaskTag[]
   subtasks: Subtask[]
   attachments: BackupAttachment[]
+  /** v7 起带订阅源配置；旧备份没有这个字段，缺省即「没有订阅」。 */
+  calendarSources: BackupCalendarSource[]
 }
 
 /** One row of the task_tags join table. */
@@ -508,9 +577,20 @@ export type PolarisApi = {
     /** 标记欢迎页完成；开始使用与跳过都写，之后不再弹。 */
     completeOnboarding: () => Promise<void>
   }
+  calendar: {
+    listSources: () => Promise<CalendarSource[]>
+    addSource: (input: CreateCalendarSourceInput) => Promise<CalendarSource>
+    updateSource: (input: UpdateCalendarSourceInput) => Promise<CalendarSource>
+    removeSource: (id: string) => Promise<void>
+    /** 立即刷新一个源（URL 拉取或重读本地文件）；失败原因写在返回值的 lastError。 */
+    refreshSource: (id: string) => Promise<CalendarSource>
+    refreshAll: () => Promise<CalendarSource[]>
+    listEvents: () => Promise<CalendarEvent[]>
+    /** 原生选 .ics 文件导入；取消时 source 为 null。 */
+    importFile: () => Promise<CalendarImportResult>
+  }
   update: {
-    getState: () => Promise<UpdateState>
-    /** 手动检查：忽略「跳过此版本」，用户主动问就要给答案。 */
+    getState: () => Promise<UpdateState>    /** 手动检查：忽略「跳过此版本」，用户主动问就要给答案。 */
     check: () => Promise<UpdateState>
     /** 跳过指定版本（渲染层正在展示的那个）；自动检查不再为它弹窗。 */
     skip: (version: string) => Promise<UpdateState>

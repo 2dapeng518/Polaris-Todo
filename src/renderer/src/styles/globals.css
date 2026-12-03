@@ -5296,6 +5296,73 @@ button.calendar-daynum:hover {
   opacity: 0.55;
 }
 
+/* 订阅日历事件（只读）：虚线左侧条 + 透明底，和可勾选任务卡一眼区分。
+   pointer-events 关掉，避免看起来可点。 */
+.calendar-chip--event {
+  background: transparent;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.calendar-event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.calendar-event-time {
+  flex: none;
+  min-width: 38px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.calendar-event-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.calendar-event-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-event-source {
+  flex: none;
+  max-width: 140px;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 时间轴里的只读事件块：虚线左边、无填充；任务块叠在上层。 */
+.timegrid-block.is-event {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.timegrid-allday-chip.is-event {
+  background: transparent;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
 .calendar-chip.is-done .calendar-chip-title {
   text-decoration: line-through;
 }
@@ -8460,6 +8527,109 @@ button.calendar-daynum:hover {
   gap: var(--space-4);
   max-width: 640px;
   container-type: inline-size;
+}
+
+/* ---------- 设置 → 日历：订阅源管理 ---------- */
+.calendar-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.calendar-input {
+  height: 26px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.calendar-add-url {
+  flex: 2 1 220px;
+}
+
+.calendar-add-name {
+  flex: 1 1 140px;
+}
+
+.calendar-refresh-select {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.calendar-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.calendar-source-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+}
+
+.calendar-source-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.calendar-source-target {
+  overflow-wrap: anywhere;
+}
+
+.calendar-source-kind {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.calendar-source-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-source-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.calendar-source-btn:hover {
+  background: var(--hover);
+}
+
+.calendar-source-spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.settings-calendar-privacy {
+  margin-top: 4px;
 }
 
 .settings-page-title {

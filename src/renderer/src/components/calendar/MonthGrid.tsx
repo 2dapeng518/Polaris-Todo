@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { addDays, getISOWeek, isSameDay, isSameMonth, startOfWeek } from 'date-fns'
 import type { Task } from '@shared/types'
+import type { CalendarOccurrence } from '@shared/calendarEvents'
 import type { Locale } from '@shared/i18n'
 import { lunarLabel } from '@shared/lunarDay'
 import { holidayOf } from '@shared/holidays'
@@ -33,6 +34,8 @@ type MonthGridProps = {
   now: Date
   locale: Locale
   byDay: Map<string, Task[]>
+  /** 订阅日历的只读事件（按本地日键分组）；任务 chip 优先，占满后并入 +N。 */
+  eventsByDay: Map<string, CalendarOccurrence[]>
   showLunar: boolean
   showHolidays: boolean
   showWeekNumbers: boolean
@@ -47,6 +50,7 @@ export function MonthGrid({
   now,
   locale,
   byDay,
+  eventsByDay,
   showLunar,
   showHolidays,
   showWeekNumbers,
@@ -238,8 +242,11 @@ export function MonthGrid({
     const isToday = key === todayKey
     const isRoving = isSameDay(day, rovingDay)
     const dayTasks = byDay.get(key) ?? []
+    const dayEvents = eventsByDay.get(key) ?? []
     const shown = dayTasks.slice(0, visibleChips)
-    const rest = dayTasks.length - shown.length
+    // 任务 chip 先占位；剩下的行数给订阅事件。超出部分一起进 +N。
+    const shownEvents = dayEvents.slice(0, Math.max(0, visibleChips - shown.length))
+    const rest = dayTasks.length - shown.length + (dayEvents.length - shownEvents.length)
     const lunar = showLunar && inMonth ? lunarLabel(day) : null
     const holiday = showHolidays ? holidayOf(day) : null
     return (
@@ -256,7 +263,7 @@ export function MonthGrid({
         aria-label={t('calendar.cellAria', {
           month: day.getMonth() + 1,
           day: day.getDate(),
-          count: dayTasks.length
+          count: dayTasks.length + dayEvents.length
         })}
       >
         <div className="calendar-cell-head">
@@ -324,6 +331,17 @@ export function MonthGrid({
               )}
               <span className="calendar-chip-title">{task.title}</span>
             </button>
+          ))}
+          {shownEvents.map((event) => (
+            <span
+              key={event.key}
+              className="calendar-chip calendar-chip--event"
+              data-calendar-event={event.eventId}
+              title={`${event.summary} · ${event.sourceName}`}
+              style={{ borderLeft: `3px dashed ${event.color}` }}
+            >
+              <span className="calendar-chip-title">{event.summary}</span>
+            </span>
           ))}
         </div>
       </div>

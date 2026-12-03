@@ -31,6 +31,8 @@ const { buildIcsExport, icsDate, icsEscape, icsExportFromBackup, icsFold, icsIns
 const { isAutoBackupFileName } = await import('../src/shared/backupNames.ts')
 const { isUnsafeArchivePath } = await import('../src/shared/backupPaths.ts')
 const { MCP_CLIENT_TEMPLATES, MCP_SERVER_KEY, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
+const { parseIcs } = await import('../src/shared/icsImport.ts')
+const { expandCalendarEvents } = await import('../src/shared/calendarEvents.ts')
 const {
   ATTACHMENT_MAX_BYTES,
   attachmentExtension,
@@ -1059,6 +1061,130 @@ for (const [bytes, expected] of [
 assert(!isAttachmentOverLimit(ATTACHMENT_MAX_BYTES), '恰好 20MB 允许')
 assert(isAttachmentOverLimit(ATTACHMENT_MAX_BYTES + 1), '20MB + 1 字节拒绝')
 assert(isAttachmentOverLimit(Number.NaN), 'NaN 体积按超额处理')
+
+console.log('=== ICS 导入与只读展开真值表 ===')
+// 逐字移植 runIcsImportAssertions()：行折叠、DATE/UTC/TZID、取消与缺字段跳过、
+// 重复展开次数与元信息。
+{
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'UID:holiday-1',
+    'SUMMARY:国庆假期',
+    'DTSTART;VALUE=DATE:20261001',
+    'DTEND;VALUE=DATE:20261008',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:weekly-1',
+    'SUMMARY:周会',
+    'DTSTART:20261113T020000Z',
+    'DTEND:20261113T030000Z',
+    'RRULE:FREQ=WEEKLY',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:cancelled-1',
+    'SUMMARY:取消的会议',
+    'DTSTART:20261113T020000Z',
+    'STATUS:CANCELLED',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:no-summary-1',
+    'DTSTART:20261113T020000Z',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:folded-1',
+    'SUMMARY:被折叠的长标',
+    ' 题',
+    'DTSTART;TZID=Asia/Shanghai:20261113T100000',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n')
+
+  const parsed = parseIcs(ics)
+  assert(parsed.events.length === 3, `ICS 事件数 = 3（实得 ${parsed.events.length}）`)
+  assert(parsed.skipped === 2, `ICS 跳过数 = 2（实得 ${parsed.skipped}）`)
+
+  const holiday = parsed.events.find((event) => event.uid === 'holiday-1')
+  assert(Boolean(holiday) && holiday.allDay === true, 'DATE 事件按全天导入')
+  const holidayDate = holiday ? new Date(holiday.startAt) : null
+  assert(
+    Boolean(holidayDate) &&
+      holidayDate.getFullYear() === 2026 &&
+      holidayDate.getMonth() === 9 &&
+      holidayDate.getDate() === 1 &&
+      holidayDate.getHours() === 0,
+    'DATE 事件落在本地 2026-10-01 00:00'
+  )
+
+  const weekly = parsed.events.find((event) => event.uid === 'weekly-1')
+  assert(
+    Boolean(weekly) &&
+      weekly.startAt === '2026-11-13T02:00:00.000Z' &&
+      weekly.endAt === '2026-11-13T03:00:00.000Z' &&
+      weekly.rrule === 'FREQ=WEEKLY',
+    'UTC 事件时刻与 RRULE 原样保留'
+  )
+
+  const folded = parsed.events.find((event) => event.uid === 'folded-1')
+  assert(
+    Boolean(folded) &&
+      folded.summary === '被折叠的长标题' &&
+      folded.startAt === '2026-11-13T02:00:00.000Z',
+    '折行拼接 + TZID=Asia/Shanghai 换算 UTC'
+  )
+
+  const source = {
+    id: 'src-1',
+    name: '订阅甲',
+    url: null,
+    filePath: null,
+    kind: 'file',
+    color: '#5EEAD4',
+    enabled: true,
+    refreshHours: 0,
+    lastCheckedAt: null,
+    lastError: null,
+    createdAt: '',
+    updatedAt: ''
+  }
+  const eventStart = new Date(2026, 10, 13, 10, 0, 0)
+  const event = {
+    id: 'evt-1',
+    sourceId: 'src-1',
+    uid: 'u-1',
+    summary: '周会',
+    description: null,
+    location: null,
+    startAt: eventStart.toISOString(),
+    endAt: new Date(eventStart.getTime() + 60 * 60 * 1000).toISOString(),
+    allDay: false,
+    rrule: 'FREQ=WEEKLY',
+    updatedAt: ''
+  }
+  const occurrences = expandCalendarEvents(
+    [event],
+    [source],
+    new Date(2026, 10, 12, 0, 0, 0),
+    new Date(2026, 10, 27, 0, 0, 0)
+  )
+  assert(occurrences.length === 2, `每周重复在窗口内展开 2 次（实得 ${occurrences.length}）`)
+  assert(
+    occurrences[0]?.sourceName === '订阅甲' && occurrences[0]?.color === '#5EEAD4',
+    '实例携带来源名与源颜色'
+  )
+  assert(
+    occurrences[0]?.key === `evt-1:${eventStart.toISOString()}`,
+    '实例 key = 事件 id + 实例开始时刻'
+  )
+  const outside = expandCalendarEvents(
+    [{ ...event, rrule: null, startAt: new Date(2026, 11, 1, 10).toISOString() }],
+    [source],
+    new Date(2026, 10, 12, 0, 0, 0),
+    new Date(2026, 10, 27, 0, 0, 0)
+  )
+  assert(outside.length === 0, '窗口外单次事件不展开')
+}
 
 console.log('\n' + (fail === 0 ? '纯函数真值表全部成立 ✓' : fail + ' 项失败 ✗'))
 process.exit(fail === 0 ? 0 : 1)

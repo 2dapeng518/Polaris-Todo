@@ -64,6 +64,20 @@ const backupTaskTagSchema = z.object({
   tagId: z.string().min(1)
 })
 
+// 订阅源配置（v7）：事件缓存不进备份，导入后等下一次刷新重建。
+const backupCalendarSourceSchema = z.object({
+  id: z.string().min(1).max(200),
+  name: z.string().min(1).max(80),
+  url: z.string().max(2000).nullable(),
+  filePath: z.string().max(2000).nullable(),
+  kind: z.enum(['url', 'file']),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  enabled: z.boolean(),
+  refreshHours: z.number().int().min(0).max(168),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
 // 单个附件元数据：storedName 只作为 ZIP 内定位键；导入时目标文件名重新生成，
 // 绝不把备份里的相对路径直接拼到数据目录。
 const backupAttachmentSchema = z.object({
@@ -78,14 +92,15 @@ const backupAttachmentSchema = z.object({
 
 export const backupSchema = z.object({
   // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段，
-  // v5 起带附件元数据，v6 起带重复推进锚点。
+  // v5 起带附件元数据，v6 起带重复推进锚点，v7 起带日历订阅源配置。
   schemaVersion: z.union([
     z.literal(1),
     z.literal(2),
     z.literal(3),
     z.literal(4),
     z.literal(5),
-    z.literal(6)
+    z.literal(6),
+    z.literal(7)
   ]),
   app: z.literal('polaris'),
   exportedAt: z.string(),
@@ -97,7 +112,9 @@ export const backupSchema = z.object({
   // 旧备份没有这个字段，缺省即「没有子任务数据」。
   subtasks: z.array(backupSubtaskSchema).optional().default([]),
   // v5 起带附件元数据；v1–v4 与手工 JSON 都按「没有附件」处理。
-  attachments: z.array(backupAttachmentSchema).optional().default([])
+  attachments: z.array(backupAttachmentSchema).optional().default([]),
+  // v7 起带日历订阅源配置；旧备份缺省即「没有订阅」。
+  calendarSources: z.array(backupCalendarSourceSchema).optional().default([])
 })
 
 export type BackupSchema = typeof backupSchema

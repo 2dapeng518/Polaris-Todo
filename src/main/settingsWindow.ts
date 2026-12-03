@@ -33,6 +33,7 @@ const SECTION_SCRIPTS: Record<SettingsSection, string> = {
   appearance: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'appearance' }))",
   general: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'general' }))",
   hotkey: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'hotkey' }))",
+  calendar: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'calendar' }))",
   data: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'data' }))",
   mcp: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'mcp' }))",
   about: "window.dispatchEvent(new CustomEvent('polaris:settings-section', { detail: 'about' }))"

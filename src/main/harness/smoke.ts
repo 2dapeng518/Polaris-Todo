@@ -4,15 +4,17 @@
 
 import { app, BrowserWindow, globalShortcut, ipcMain, type NativeImage } from 'electron'
 import { join } from 'node:path'
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, unlink, utimes } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import {
+  createCalendarSource,
   createProject,
   createSubtask,
   createTag,
   createTask,
+  deleteCalendarSource,
   deleteProject,
   deleteTag,
   deleteTask,
@@ -23,6 +25,7 @@ import {
   getTask,
   importBackup,
   listAttachmentRows,
+  listCalendarEvents,
   listDeletedTasks,
   listProjects,
   listSubtasks,
@@ -34,6 +37,7 @@ import {
   updateTask,
   writeDbSyncStamp
 } from '../db'
+import { refreshCalendarSource } from '../calendarSources'
 import { registerIpc, registerTaskCreate } from '../ipc'
 import { getAttachmentsDirectory, addAttachmentData, removeTaskAttachmentDirs } from '../attachments'
 import { importFullBackup, readBackupZip, writeBackupZip } from '../backup'
@@ -81,6 +85,7 @@ import { isSettingsWindowVisible } from '../settingsWindow'
 import {
   runBackupNameAssertions,
   runCustomRecurrenceAssertions,
+  runIcsImportAssertions,
   runParseAssertions,
   runRecurrenceAssertions,
   runRetentionAssertions
@@ -117,7 +122,15 @@ function resetTaskIpc(): void {
     'attachments:add-paths',
     'attachments:add-data',
     'attachments:remove',
-    'attachments:open'
+    'attachments:open',
+    'calendar:sources:list',
+    'calendar:sources:add',
+    'calendar:sources:update',
+    'calendar:sources:remove',
+    'calendar:sources:refresh',
+    'calendar:sources:refresh-all',
+    'calendar:events:list',
+    'calendar:import-file'
   ]) {
     ipcMain.removeHandler(channel)
   }
@@ -1523,6 +1536,7 @@ export async function runSmokeTest(): Promise<void> {
 
     const recurrenceOk = runRecurrenceAssertions()
     const customRecurrenceOk = runCustomRecurrenceAssertions()
+    const calendarIcsOk = runIcsImportAssertions()
 
     // A real failed submit: drop the IPC channel so invoke() genuinely rejects.
     // contextBridge freezes window.polaris, so it cannot be stubbed in the page.
@@ -4361,6 +4375,70 @@ export async function runSmokeTest(): Promise<void> {
     const calendarSuiteWorks = calendarSuiteResult?.ok === true
     if (!calendarSuiteWorks) console.error('CALENDAR_SUITE_FAIL', JSON.stringify(calendarSuiteResult))
 
+    // 日历订阅只读链路：本地 .ics → 源 → 事件缓存 → 月格只读 chip；删源后
+    // 事件级联清空。URL 源不测网络（冒烟环境整体跳过自动拉取）。
+    let calendarSubscriptionWorks = false
+    let calendarSourceFixtureId: string | null = null
+    const calendarFixtureDir = await mkdtemp(join(tmpdir(), 'polaris-cal-sub-'))
+    try {
+      const now = new Date()
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}15`
+      const icsText = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        'UID:smoke-cal-1',
+        'SUMMARY:冒烟订阅事件',
+        `DTSTART;VALUE=DATE:${stamp}`,
+        `DTEND;VALUE=DATE:${stamp}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n')
+      const fixturePath = join(calendarFixtureDir, 'smoke.ics')
+      await writeFile(fixturePath, icsText, 'utf8')
+      const source = createCalendarSource({
+        name: '冒烟日历订阅',
+        kind: 'file',
+        filePath: fixturePath,
+        color: '#5EEAD4',
+        refreshHours: 0
+      })
+      calendarSourceFixtureId = source.id
+      const refreshed = await refreshCalendarSource(source.id)
+      const eventCount = listCalendarEvents().length
+      const ui = await mainWindow?.webContents.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('日历')).click();
+        const chip = await waitFor(() => document.querySelector('.calendar-chip--event'));
+        return { found: Boolean(chip), text: chip?.textContent ?? '', tag: chip?.tagName ?? '' };
+      })()`)
+      deleteCalendarSource(source.id)
+      calendarSourceFixtureId = null
+      const after = await mainWindow?.webContents.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
+        await sleep(300);
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('日历')).click();
+        const gone = await waitFor(() => !document.querySelector('.calendar-chip--event'), 6000);
+        return { gone: Boolean(gone) };
+      })()`)
+      calendarSubscriptionWorks =
+        refreshed.lastError === null &&
+        eventCount === 1 &&
+        ui?.found === true &&
+        ui?.text === '冒烟订阅事件' &&
+        ui?.tag !== 'BUTTON' &&
+        after?.gone === true
+      if (!calendarSubscriptionWorks) {
+        console.error('CALENDAR_SUBSCRIPTION_FAIL', JSON.stringify({ refreshed, eventCount, ui, after }))
+      }
+    } catch (error) {
+      console.error('CALENDAR_SUBSCRIPTION_ERROR', error)
+    } finally {
+      if (calendarSourceFixtureId) deleteCalendarSource(calendarSourceFixtureId)
+      await rm(calendarFixtureDir, { recursive: true, force: true }).catch(() => {})
+    }
+
 
 
     // 自定义重复 UI：开弹层 → 自定义 → 周 → 间隔步进(+ 后 −) → 一三五 → 规则落库且弹层不超 420px。
@@ -5958,7 +6036,7 @@ export async function runSmokeTest(): Promise<void> {
                 await sleep(350);
               })()`)
             }
-            for (const section of ['appearance', 'general', 'hotkey', 'data', 'mcp', 'about'] as const) {
+            for (const section of ['appearance', 'general', 'hotkey', 'calendar', 'data', 'mcp', 'about'] as const) {
               // 切页前先把当前内容滚到底：新页必须回到顶部，标题不能被标题栏裁掉。
               await settings.webContents.executeJavaScript(
                 `(() => { const c = document.querySelector('.settings-content'); if (c) c.scrollTop = c.scrollHeight; })()`
@@ -6035,7 +6113,8 @@ export async function runSmokeTest(): Promise<void> {
           return {
             found: true,
             navLeft: navRect.right <= contentRect.left + 1,
-            sixSections: labels.length === 6 && labels.includes('关于'),
+            // 分类注册表当前 7 项（含「关于」固定末尾）。
+            allSections: labels.length === 7 && labels.includes('关于'),
             aboutPinned,
             generalTitle: document.querySelector('.settings-page-title')?.textContent === '常规',
             pageHint: Boolean(document.querySelector('.settings-page-hint')),
@@ -6061,7 +6140,7 @@ export async function runSmokeTest(): Promise<void> {
         })()`)
       )
       settingsWindowLayout =
-        layout?.found === true && layout?.navLeft === true && layout?.sixSections === true &&
+        layout?.found === true && layout?.navLeft === true && layout?.allSections === true &&
         layout?.aboutPinned === true && layout?.generalTitle === true && layout?.navTitle === true &&
         layout?.docTitle === true && layout?.pageHint === true && layout?.generalGroup === true &&
         layout?.activeNavBg !== 'rgba(0, 0, 0, 0)' && layout?.activeNavBg !== 'transparent' &&
@@ -7642,6 +7721,8 @@ export async function runSmokeTest(): Promise<void> {
       reminderTimingWorks: reminderTimingWorks === true,
       reminderEyebrowWorks: reminderEyebrowWorks === true,
       customRecurrenceTable: customRecurrenceOk === true,
+      calendarIcsTable: calendarIcsOk === true,
+      calendarSubscriptionWorks: calendarSubscriptionWorks === true,
       backupNameTable: backupNameOk === true,
       customRepeatUiWorks: customRepeatUiWorks === true,
       paletteDeepSearchWorks: paletteDeepSearchWorks === true,
@@ -7778,6 +7859,8 @@ export async function runSmokeTest(): Promise<void> {
           reminderSnoozeWorks,
           reminderTimingWorks,
           customRecurrenceTable: customRecurrenceOk,
+          calendarIcsTable: calendarIcsOk,
+          calendarSubscriptionWorks,
           backupNameTable: backupNameOk,
           customRepeatUiWorks,
           paletteDeepSearchWorks,

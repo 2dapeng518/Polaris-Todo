@@ -25,8 +25,10 @@ import {
   getAttachmentRow,
   getTask,
   importBackup,
+  importBackupCalendarSources,
   insertAttachmentRow,
   listAllAttachmentRows,
+  listCalendarSources,
   type ImportCounts
 } from './db'
 import log from 'electron-log/main'
@@ -78,6 +80,11 @@ export function collectFullBackup(): FullBackup {
   const files: FullBackupFile[] = []
   let missing = 0
 
+  // 订阅源只导出配置；运行态（上次同步/错误）与事件缓存都不进备份。
+  const calendarSources = listCalendarSources().map(
+    ({ lastCheckedAt: _lastCheckedAt, lastError: _lastError, ...rest }) => rest
+  )
+
   for (const row of listAllAttachmentRows()) {
     if (!taskIds.has(row.task_id)) continue
     const source = attachmentFilePath(row)
@@ -113,7 +120,7 @@ export function collectFullBackup(): FullBackup {
 
   return {
     manifest: {
-      schemaVersion: 6,
+      schemaVersion: 7,
       app: 'polaris',
       exportedAt: new Date().toISOString(),
       projects,
@@ -121,7 +128,8 @@ export function collectFullBackup(): FullBackup {
       tags,
       taskTags,
       subtasks,
-      attachments: files.map((file) => file.meta)
+      attachments: files.map((file) => file.meta),
+      calendarSources
     },
     files,
     missing
@@ -305,6 +313,8 @@ export async function importFullBackup(
   resolveFile: (attachment: BackupAttachment) => string | null
 ): Promise<FullImportCounts> {
   const counts = importBackup(manifest) as FullImportCounts
+  // 订阅源配置按 id 幂等补入；事件缓存不导入，下一次刷新重建。
+  importBackupCalendarSources(manifest.calendarSources ?? [])
   counts.attachmentsImported = 0
   counts.attachmentsSkipped = 0
   counts.attachmentsMissing = 0

@@ -14,7 +14,11 @@ import { translate } from '../shared/i18n'
 // 互不触碰，循环引用安全。
 import { getCurrentLocale } from './locale'
 import type {
+  BackupCalendarSource,
   BackupTask,
+  CalendarEvent,
+  CalendarSource,
+  CreateCalendarSourceInput,
   CreateSubtaskInput,
   CreateTaskInput,
   Project,
@@ -22,10 +26,12 @@ import type {
   Tag,
   Task,
   TaskTag,
+  UpdateCalendarSourceInput,
   UpdateSubtaskInput,
   UpdateTaskInput,
   UpdateTaskResult
 } from '../shared/types'
+import type { ParsedIcsEvent } from '../shared/icsImport'
 
 let db: Database.Database
 // 当前打开的库文件路径：迁移/恢复复制（backupDbTo / checkpointCopyDbSync）用，
@@ -465,6 +471,63 @@ function migrate(): void {
       db.pragma('user_version = 10')
     })()
     version = 10
+  }
+
+  if (version < 11) {
+    // 日历订阅（0.46.0）：源配置 + 只读事件缓存。事件由主进程整源替换，
+    // 渲染层只读；删源级联清事件。两张表都进写修订号触发器，焦点刷新能
+    // 感知后台刷新结果（订阅事件不是任务，但渲染层需要知道缓存变了）。
+    db.transaction(() => {
+      db.exec(`
+      CREATE TABLE IF NOT EXISTS calendar_sources (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        url TEXT,
+        file_path TEXT,
+        kind TEXT NOT NULL DEFAULT 'url',
+        color TEXT NOT NULL DEFAULT '#5EEAD4',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        refresh_hours INTEGER NOT NULL DEFAULT 24,
+        last_checked_at TEXT,
+        last_error TEXT,
+        etag TEXT,
+        last_modified TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS calendar_events (
+        id TEXT PRIMARY KEY,
+        source_id TEXT NOT NULL REFERENCES calendar_sources(id) ON DELETE CASCADE,
+        uid TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        description TEXT,
+        location TEXT,
+        start_at TEXT,
+        end_at TEXT,
+        all_day INTEGER NOT NULL DEFAULT 0,
+        rrule TEXT,
+        updated_at TEXT NOT NULL,
+        UNIQUE(source_id, uid)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_calendar_events_source ON calendar_events(source_id);
+      CREATE INDEX IF NOT EXISTS idx_calendar_events_start ON calendar_events(start_at);
+    `)
+      for (const table of ['calendar_sources', 'calendar_events']) {
+        for (const op of ['INSERT', 'UPDATE', 'DELETE']) {
+          db.exec(`
+          CREATE TRIGGER IF NOT EXISTS trg_write_revision_${table}_${op.toLowerCase()}
+          AFTER ${op} ON ${table}
+          BEGIN
+            UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'write_revision';
+          END;
+        `)
+        }
+      }
+      db.pragma('user_version = 11')
+    })()
+    version = 11
   }
 }
 
@@ -1579,4 +1642,235 @@ export function getNextReminderAt(): string | null {
 
 export function markTaskReminded(id: string, at: string): void {
   db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ?').run(at, id)
+}
+
+// ---------- 日历订阅源与只读事件缓存（0.46.0） ----------
+// 源配置是用户数据（进备份），事件是外部内容的缓存（不进备份，刷新可重建）。
+// 事件只读：不参与任务列表/搜索/统计，渲染层只按时间窗展开展示。
+
+type CalendarSourceRow = {
+  id: string
+  name: string
+  url: string | null
+  file_path: string | null
+  kind: string
+  color: string
+  enabled: number
+  refresh_hours: number
+  last_checked_at: string | null
+  last_error: string | null
+  etag: string | null
+  last_modified: string | null
+  created_at: string
+  updated_at: string
+}
+
+type CalendarEventRow = {
+  id: string
+  source_id: string
+  uid: string
+  summary: string
+  description: string | null
+  location: string | null
+  start_at: string | null
+  end_at: string | null
+  all_day: number
+  rrule: string | null
+  updated_at: string
+}
+
+function mapCalendarSource(row: CalendarSourceRow): CalendarSource {
+  return {
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    filePath: row.file_path,
+    kind: row.kind === 'file' ? 'file' : 'url',
+    color: row.color,
+    enabled: row.enabled === 1,
+    refreshHours: row.refresh_hours,
+    lastCheckedAt: row.last_checked_at,
+    lastError: row.last_error,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }
+}
+
+function mapCalendarEvent(row: CalendarEventRow): CalendarEvent {
+  return {
+    id: row.id,
+    sourceId: row.source_id,
+    uid: row.uid,
+    summary: row.summary,
+    description: row.description,
+    location: row.location,
+    startAt: row.start_at,
+    endAt: row.end_at,
+    allDay: row.all_day === 1,
+    rrule: row.rrule,
+    updatedAt: row.updated_at
+  }
+}
+
+export function listCalendarSources(): CalendarSource[] {
+  const rows = db
+    .prepare('SELECT * FROM calendar_sources ORDER BY created_at ASC')
+    .all() as CalendarSourceRow[]
+  return rows.map(mapCalendarSource)
+}
+
+export function getCalendarSource(id: string): CalendarSource | null {
+  const row = db.prepare('SELECT * FROM calendar_sources WHERE id = ?').get(id) as
+    | CalendarSourceRow
+    | undefined
+  return row ? mapCalendarSource(row) : null
+}
+
+/** URL 归一化：webcal:// 是日历订阅的常见写法，拉取前换成 https://。 */
+function normalizeCalendarUrl(value: string | null | undefined): string | null {
+  const trimmed = (value ?? '').trim()
+  if (!trimmed) return null
+  if (/^webcal:\/\//i.test(trimmed)) return trimmed.replace(/^webcal:\/\//i, 'https://')
+  return trimmed
+}
+
+export function createCalendarSource(input: CreateCalendarSourceInput): CalendarSource {
+  const name = input.name.trim()
+  if (!name) throw new Error('订阅名称不能为空')
+  if (name.length > 80) throw new Error('订阅名称过长')
+  const kind = input.kind === 'file' ? 'file' : 'url'
+  const url = kind === 'url' ? normalizeCalendarUrl(input.url) : null
+  const filePath = kind === 'file' ? (input.filePath ?? '').trim() : null
+  if (kind === 'url' && !url) throw new Error('订阅地址不能为空')
+  if (kind === 'file' && !filePath) throw new Error('文件路径不能为空')
+  if (!/^#[0-9a-fA-F]{6}$/.test(input.color)) throw new Error('颜色格式无效')
+
+  const id = randomUUID()
+  const now = new Date().toISOString()
+  db.prepare(`
+    INSERT INTO calendar_sources (id, name, url, file_path, kind, color, enabled, refresh_hours, last_checked_at, last_error, etag, last_modified, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 1, ?, NULL, NULL, NULL, NULL, ?, ?)
+  `).run(id, name, url, filePath, kind, input.color, input.refreshHours, now, now)
+
+  const source = getCalendarSource(id)
+  if (!source) throw new Error('订阅创建失败')
+  return source
+}
+
+export function updateCalendarSource(input: UpdateCalendarSourceInput): CalendarSource {
+  const existing = getCalendarSource(input.id)
+  if (!existing) throw new Error('订阅不存在')
+
+  const name = input.name !== undefined ? input.name.trim() : existing.name
+  if (!name) throw new Error('订阅名称不能为空')
+  if (name.length > 80) throw new Error('订阅名称过长')
+  if (input.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(input.color)) {
+    throw new Error('颜色格式无效')
+  }
+
+  db.prepare(`
+    UPDATE calendar_sources
+    SET name = ?, color = ?, enabled = ?, refresh_hours = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    name,
+    input.color ?? existing.color,
+    (input.enabled ?? existing.enabled) ? 1 : 0,
+    input.refreshHours ?? existing.refreshHours,
+    new Date().toISOString(),
+    input.id
+  )
+
+  const source = getCalendarSource(input.id)
+  if (!source) throw new Error('订阅更新失败')
+  return source
+}
+
+export function deleteCalendarSource(id: string): void {
+  db.prepare('DELETE FROM calendar_sources WHERE id = ?').run(id)
+}
+
+export function listCalendarEvents(): CalendarEvent[] {
+  const rows = db
+    .prepare('SELECT * FROM calendar_events ORDER BY start_at ASC')
+    .all() as CalendarEventRow[]
+  return rows.map(mapCalendarEvent)
+}
+
+/** 整源替换事件缓存并清掉错误状态；调用方负责先解析成功再进来。 */
+export function replaceCalendarEvents(
+  sourceId: string,
+  events: ParsedIcsEvent[],
+  state: { checkedAt: string; etag?: string | null; lastModified?: string | null }
+): number {
+  const insert = db.prepare(`
+    INSERT OR REPLACE INTO calendar_events (id, source_id, uid, summary, description, location, start_at, end_at, all_day, rrule, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+
+  const write = db.transaction(() => {
+    db.prepare('DELETE FROM calendar_events WHERE source_id = ?').run(sourceId)
+    for (const event of events) {
+      insert.run(
+        `${sourceId}:${event.uid}`,
+        sourceId,
+        event.uid,
+        event.summary,
+        event.description,
+        event.location,
+        event.startAt,
+        event.endAt,
+        event.allDay ? 1 : 0,
+        event.rrule,
+        state.checkedAt
+      )
+    }
+    db.prepare(`
+      UPDATE calendar_sources
+      SET last_checked_at = ?, last_error = NULL, etag = ?, last_modified = ?, updated_at = ?
+      WHERE id = ?
+    `).run(state.checkedAt, state.etag ?? null, state.lastModified ?? null, state.checkedAt, sourceId)
+  })
+  write()
+  return events.length
+}
+
+/** 拉取失败：保留旧缓存，只记错误与检查时间，等下一轮重试。 */
+export function setCalendarSourceError(id: string, checkedAt: string, error: string): CalendarSource {
+  db.prepare(`
+    UPDATE calendar_sources SET last_checked_at = ?, last_error = ?, updated_at = ? WHERE id = ?
+  `).run(checkedAt, error, checkedAt, id)
+  const source = getCalendarSource(id)
+  if (!source) throw new Error('订阅不存在')
+  return source
+}
+
+/** 备份导入：源按 id 幂等，事件缓存不导入（下一次刷新重建）。 */
+export function importBackupCalendarSources(sources: BackupCalendarSource[]): number {
+  const exists = db.prepare('SELECT 1 FROM calendar_sources WHERE id = ?')
+  const insert = db.prepare(`
+    INSERT INTO calendar_sources (id, name, url, file_path, kind, color, enabled, refresh_hours, last_checked_at, last_error, etag, last_modified, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?)
+  `)
+  let imported = 0
+  const write = db.transaction(() => {
+    for (const source of sources) {
+      if (exists.get(source.id)) continue
+      insert.run(
+        source.id,
+        source.name,
+        source.kind === 'url' ? normalizeCalendarUrl(source.url) : null,
+        source.kind === 'file' ? source.filePath : null,
+        source.kind === 'file' ? 'file' : 'url',
+        source.color,
+        source.enabled ? 1 : 0,
+        source.refreshHours,
+        source.createdAt,
+        source.updatedAt
+      )
+      imported += 1
+    }
+  })
+  write()
+  return imported
 }

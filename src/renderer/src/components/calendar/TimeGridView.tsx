@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, isSameDay, startOfDay, startOfWeek } from 'date-fns'
 import { zhCN, enUS } from 'date-fns/locale'
 import type { Task } from '@shared/types'
+import type { CalendarOccurrence } from '@shared/calendarEvents'
 import type { Locale } from '@shared/i18n'
 import { useT, useLocale } from '../../stores/useLocaleStore'
 import { useTaskStore } from '../../stores/useTaskStore'
@@ -102,18 +103,18 @@ function allDayForDay(task: Task, day: Date): boolean {
 }
 
 // 重叠聚类 + 列分配：同一簇内逐列贪心（列尾 <= 块头即复用），簇与簇纵向
-// 相接。全部并排渲染，不藏事件。
-type PlacedBlock = DayBlock & { col: number; cols: number }
+// 相接。全部并排渲染，不藏事件。任务块与订阅事件块共用同一套布局。
+type BlockLike = { startMin: number; endMin: number }
 
-function layoutDay(blocks: DayBlock[]): PlacedBlock[] {
+function layoutDay<T extends BlockLike>(blocks: T[]): Array<T & { col: number; cols: number }> {
   const sorted = [...blocks].sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin)
-  const placed: PlacedBlock[] = []
-  let cluster: DayBlock[] = []
+  const placed: Array<T & { col: number; cols: number }> = []
+  let cluster: T[] = []
   let clusterEnd = -1
   const flush = (): void => {
     if (cluster.length === 0) return
     const colEnds: number[] = []
-    const assigned: Array<DayBlock & { col: number }> = []
+    const assigned: Array<T & { col: number }> = []
     for (const block of cluster) {
       let col = colEnds.findIndex((end) => end <= block.startMin)
       if (col === -1) {
@@ -137,6 +138,47 @@ function layoutDay(blocks: DayBlock[]): PlacedBlock[] {
   return placed
 }
 
+// 订阅事件在某一列的块：与任务的墙钟坐标同一套算法（DST 不漂移）。
+type EventDayBlock = { event: CalendarOccurrence; startMin: number; endMin: number }
+
+function eventBlockForDay(event: CalendarOccurrence, day: Date): EventDayBlock | null {
+  if (event.allDay) return null
+  const startDate = new Date(event.startAt)
+  const endDate = event.endAt
+    ? new Date(event.endAt)
+    : new Date(startDate.getTime() + DEFAULT_BLOCK_MINUTES * 60000)
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null
+
+  const wallMinutes = (date: Date): number =>
+    date.getHours() * 60 +
+    date.getMinutes() +
+    date.getSeconds() / 60 +
+    date.getMilliseconds() / 60000
+  const targetStart = startOfDay(day).getTime()
+  const startDay = startOfDay(startDate).getTime()
+  const endDay = startOfDay(endDate).getTime()
+  if (startDay > targetStart || endDay < targetStart) return null
+  const startMin = startDay < targetStart ? 0 : wallMinutes(startDate)
+  const endMin = endDay > targetStart ? DAY_MINUTES : wallMinutes(endDate)
+  if (endMin <= startMin) return null
+  return { event, startMin, endMin }
+}
+
+// 全天事件覆盖某一列：ICS 的 DTEND 是排他端点（次日零点），要减一天才对。
+function eventAllDayForDay(event: CalendarOccurrence, day: Date): boolean {
+  if (!event.allDay) return false
+  const startDate = startOfDay(new Date(event.startAt))
+  if (Number.isNaN(startDate.getTime())) return false
+  let endDate = startDate
+  if (event.endAt) {
+    const candidate = startOfDay(new Date(event.endAt))
+    endDate =
+      candidate.getTime() > startDate.getTime() ? addDays(candidate, -1) : candidate
+  }
+  const target = startOfDay(day)
+  return target.getTime() >= startDate.getTime() && target.getTime() <= endDate.getTime()
+}
+
 type DragState =
   | { kind: 'create'; dayIndex: number; startMin: number; endMin: number }
   | { kind: 'move'; task: Task; dayIndex: number; startMin: number; endMin: number; moved: boolean }
@@ -147,6 +189,7 @@ type CreateDraft = { day: Date; startMin: number; endMin: number }
 export function TimeGridView({
   mode,
   tasks,
+  events,
   now,
   anchorKey,
   onAnchorChange,
@@ -155,6 +198,7 @@ export function TimeGridView({
 }: {
   mode: TimeMode
   tasks: Task[]
+  events: CalendarOccurrence[]
   now: Date
   anchorKey: string
   onAnchorChange: (day: Date) => void
@@ -211,10 +255,14 @@ export function TimeGridView({
   const byDay = useMemo(() => {
     const blocks = new Map<string, DayBlock[]>()
     const allDay = new Map<string, Task[]>()
+    const eventBlocks = new Map<string, EventDayBlock[]>()
+    const allDayEvents = new Map<string, CalendarOccurrence[]>()
     for (const day of days) {
       const key = dayKey(day)
       blocks.set(key, [])
       allDay.set(key, [])
+      eventBlocks.set(key, [])
+      allDayEvents.set(key, [])
     }
     for (const task of tasks) {
       for (const day of days) {
@@ -227,8 +275,19 @@ export function TimeGridView({
         if (block) blocks.get(key)?.push(block)
       }
     }
-    return { blocks, allDay }
-  }, [tasks, days])
+    for (const event of events) {
+      for (const day of days) {
+        const key = dayKey(day)
+        if (eventAllDayForDay(event, day)) {
+          allDayEvents.get(key)?.push(event)
+          continue
+        }
+        const block = eventBlockForDay(event, day)
+        if (block) eventBlocks.get(key)?.push(block)
+      }
+    }
+    return { blocks, allDay, eventBlocks, allDayEvents }
+  }, [tasks, events, days])
 
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   const nowKey = dayKey(now)
@@ -414,6 +473,7 @@ export function TimeGridView({
       <MultiWeekGrid
         days={days}
         tasks={tasks}
+        events={events}
         now={now}
         anchor={anchor}
         locale={locale}
@@ -452,8 +512,11 @@ export function TimeGridView({
           {days.map((day) => {
             const key = dayKey(day)
             const items = byDay.allDay.get(key) ?? []
+            const eventItems = byDay.allDayEvents.get(key) ?? []
             const shown = items.slice(0, ALL_DAY_MAX)
-            const rest = items.length - shown.length
+            const shownEvents = eventItems.slice(0, Math.max(0, ALL_DAY_MAX - shown.length))
+            const rest =
+              items.length - shown.length + (eventItems.length - shownEvents.length)
             return (
               <div key={key} className="timegrid-allday-cell" data-allday-day={key}>
                 {shown.map((task) => (
@@ -473,6 +536,17 @@ export function TimeGridView({
                   >
                     <span className="timegrid-allday-title">{task.title}</span>
                   </button>
+                ))}
+                {shownEvents.map((event) => (
+                  <span
+                    key={event.key}
+                    className="timegrid-allday-chip is-event"
+                    data-calendar-event={event.eventId}
+                    title={`${event.summary} · ${event.sourceName}`}
+                    style={{ borderLeft: `3px dashed ${event.color}` }}
+                  >
+                    <span className="timegrid-allday-title">{event.summary}</span>
+                  </span>
                 ))}
                 {rest > 0 && <span className="calendar-more">+{rest}</span>}
               </div>
@@ -496,6 +570,7 @@ export function TimeGridView({
             {days.map((day, dayIndex) => {
               const key = dayKey(day)
               const placed = layoutDay(byDay.blocks.get(key) ?? [])
+              const placedEvents = layoutDay(byDay.eventBlocks.get(key) ?? [])
               return (
                 <div
                   key={key}
@@ -532,6 +607,25 @@ export function TimeGridView({
                       }}
                     />
                   )}
+
+                  {/* 订阅事件块先画、任务块后画：重叠时任务在上层，事件只读。 */}
+                  {placedEvents.map((block) => (
+                    <div
+                      key={block.event.key}
+                      className="timegrid-block is-event"
+                      data-timegrid-event={block.event.eventId}
+                      title={`${block.event.summary} · ${block.event.sourceName}`}
+                      style={{
+                        top: block.startMin * PX_PER_MIN,
+                        height: Math.max((block.endMin - block.startMin) * PX_PER_MIN, 18),
+                        left: `calc(${(block.col / block.cols) * 100}% + 2px)`,
+                        width: `calc(${(1 / block.cols) * 100}% - 4px)`,
+                        borderLeft: `3px dashed ${block.event.color}`
+                      }}
+                    >
+                      <span className="timegrid-block-title">{block.event.summary}</span>
+                    </div>
+                  ))}
 
                   {placed.map((block) => {
                     // 正在拖动的块隐藏本体，由幽灵块接力（避免双影）。
@@ -667,6 +761,7 @@ function formatMinutesRange(startMin: number, endMin: number, en: boolean): stri
 function MultiWeekGrid({
   days,
   tasks,
+  events,
   now,
   anchor,
   locale,
@@ -675,6 +770,7 @@ function MultiWeekGrid({
 }: {
   days: Date[]
   tasks: Task[]
+  events: CalendarOccurrence[]
   now: Date
   anchor: Date
   locale: Locale
@@ -711,6 +807,16 @@ function MultiWeekGrid({
     return map
   }, [tasks, days])
 
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarOccurrence[]>()
+    for (const day of days) map.set(dayKey(day), [])
+    for (const event of events) {
+      const key = dayKey(new Date(event.startAt))
+      map.get(key)?.push(event)
+    }
+    return map
+  }, [events, days])
+
   return (
     <div className="multiweek" data-multiweek>
       <div className="calendar-weekdays" aria-hidden="true">
@@ -722,8 +828,11 @@ function MultiWeekGrid({
         {days.map((day) => {
           const key = dayKey(day)
           const items = byDay.get(key) ?? []
+          const eventItems = eventsByDay.get(key) ?? []
           const shown = items.slice(0, maxChips)
-          const rest = items.length - shown.length
+          const shownEvents = eventItems.slice(0, Math.max(0, maxChips - shown.length))
+          const rest =
+            items.length - shown.length + (eventItems.length - shownEvents.length)
           const isToday = key === nowKey
           const isAnchor = key === anchorKey
           return (
@@ -762,6 +871,17 @@ function MultiWeekGrid({
                     )}
                     <span className="calendar-chip-title">{task.title}</span>
                   </button>
+                ))}
+                {shownEvents.map((event) => (
+                  <span
+                    key={event.key}
+                    className="calendar-chip calendar-chip--event"
+                    data-calendar-event={event.eventId}
+                    title={`${event.summary} · ${event.sourceName}`}
+                    style={{ borderLeft: `3px dashed ${event.color}` }}
+                  >
+                    <span className="calendar-chip-title">{event.summary}</span>
+                  </span>
                 ))}
                 {rest > 0 && <span className="calendar-more">+{rest}</span>}
               </div>

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, type ComponentType } from 'react'
 import type { MessageKey } from '@shared/i18n'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@shared/settings'
-import { Cable, Database, Info, Keyboard, Palette, SlidersHorizontal } from '../Icon'
+import { Cable, CalendarDays, Database, Info, Keyboard, Palette, SlidersHorizontal } from '../Icon'
 import { ThemeSync } from '../ThemeSync'
 import { LocaleSync } from '../LocaleSync'
 import { UpdateDialog } from '../UpdateDialog'
@@ -12,6 +12,7 @@ import { useSettingsSectionStore } from './sectionStore'
 import { AppearanceSection } from './AppearanceSection'
 import { GeneralSection } from './GeneralSection'
 import { ShortcutsSection } from './ShortcutsSection'
+import { CalendarSection } from './CalendarSection'
 import { DataSection } from './DataSection'
 import { McpSection } from './McpSection'
 import { AboutSection } from './AboutSection'
@@ -25,6 +26,7 @@ const SECTION_META: Record<SettingsSection, { label: MessageKey; icon: typeof In
   appearance: { label: 'settings.section.appearance', icon: Palette },
   general: { label: 'settings.section.general', icon: SlidersHorizontal },
   hotkey: { label: 'settings.section.hotkey', icon: Keyboard },
+  calendar: { label: 'settings.section.calendar', icon: CalendarDays },
   data: { label: 'settings.section.data', icon: Database },
   mcp: { label: 'settings.section.mcp', icon: Cable },
   about: { label: 'settings.section.about', icon: Info }
@@ -34,6 +36,7 @@ const SECTION_PAGE: Record<SettingsSection, ComponentType> = {
   appearance: AppearanceSection,
   general: GeneralSection,
   hotkey: ShortcutsSection,
+  calendar: CalendarSection,
   data: DataSection,
   mcp: McpSection,
   about: AboutSection

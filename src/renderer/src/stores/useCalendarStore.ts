@@ -39,9 +39,17 @@ type StoredView = {
   showLunar?: unknown
   showHolidays?: unknown
   showWeekNumbers?: unknown
+  showSubscriptions?: unknown
 }
 
-type StoredPrefs = { mode: CalendarMode; miniOpen: boolean; showLunar: boolean; showHolidays: boolean; showWeekNumbers: boolean }
+type StoredPrefs = {
+  mode: CalendarMode
+  miniOpen: boolean
+  showLunar: boolean
+  showHolidays: boolean
+  showWeekNumbers: boolean
+  showSubscriptions: boolean
+}
 
 function readStored(): StoredPrefs {
   const fallback: StoredPrefs = {
@@ -49,7 +57,8 @@ function readStored(): StoredPrefs {
     miniOpen: false,
     showLunar: false,
     showHolidays: false,
-    showWeekNumbers: false
+    showWeekNumbers: false,
+    showSubscriptions: true
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -60,7 +69,9 @@ function readStored(): StoredPrefs {
       miniOpen: parsed.miniOpen === true,
       showLunar: parsed.showLunar === true,
       showHolidays: parsed.showHolidays === true,
-      showWeekNumbers: parsed.showWeekNumbers === true
+      showWeekNumbers: parsed.showWeekNumbers === true,
+      // 订阅事件默认显示；用户明确关掉才隐藏。
+      showSubscriptions: parsed.showSubscriptions !== false
     }
   } catch {
     return fallback
@@ -76,6 +87,8 @@ type CalendarState = {
   showLunar: boolean
   showHolidays: boolean
   showWeekNumbers: boolean
+  /** 订阅日历事件总开关（只读层）；关掉后日历只显示任务。 */
+  showSubscriptions: boolean
   /** 日历内搜索与筛选（P3.5）：查询意图只留会话，不持久化；互斥同主列表。 */
   calendarSearch: string
   calendarProjectFilter: string | null
@@ -87,6 +100,7 @@ type CalendarState = {
   setShowLunar: (show: boolean) => void
   setShowHolidays: (show: boolean) => void
   setShowWeekNumbers: (show: boolean) => void
+  setShowSubscriptions: (show: boolean) => void
   setCalendarSearch: (text: string) => void
   setCalendarProjectFilter: (id: string | null) => void
   setCalendarTagFilter: (id: string | null) => void
@@ -102,7 +116,8 @@ export const useCalendarStore = create<CalendarState>((set, get) => {
           miniOpen: get().miniOpen,
           showLunar: get().showLunar,
           showHolidays: get().showHolidays,
-          showWeekNumbers: get().showWeekNumbers
+          showWeekNumbers: get().showWeekNumbers,
+          showSubscriptions: get().showSubscriptions
         })
       )
     } catch {
@@ -117,6 +132,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => {
     showLunar: readStored().showLunar,
     showHolidays: readStored().showHolidays,
     showWeekNumbers: readStored().showWeekNumbers,
+    showSubscriptions: readStored().showSubscriptions,
     calendarSearch: '',
     calendarProjectFilter: null,
     calendarTagFilter: null,
@@ -147,6 +163,11 @@ export const useCalendarStore = create<CalendarState>((set, get) => {
 
     setShowWeekNumbers: (show) => {
       set({ showWeekNumbers: show })
+      persist()
+    },
+
+    setShowSubscriptions: (show) => {
+      set({ showSubscriptions: show })
       persist()
     },
 

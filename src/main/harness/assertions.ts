@@ -30,6 +30,9 @@ import {
   parseCustomRecurrence,
   type CustomRecurrence
 } from '../../shared/recurrence'
+import { parseIcs } from '../../shared/icsImport'
+import { expandCalendarEvents } from '../../shared/calendarEvents'
+import type { CalendarEvent, CalendarSource } from '../../shared/types'
 
 // Pure-function half of the quick-add checks. Expectations are written as
 // literals, never recomputed through the parser — that would be testing the
@@ -919,5 +922,138 @@ export function runCustomRecurrenceAssertions(): boolean {
       console.error('CUSTOM_RECURRENCE_COMPLEX_FAIL', complex)
     }
   }
+  return ok
+}
+
+// ICS 导入与只读展开的真值表：行折叠、DATE/UTC/TZID、取消与缺字段跳过、
+// 重复展开的次数与元信息。与 verify:pure 的同名表逐字镜像。
+export function runIcsImportAssertions(): boolean {
+  let ok = true
+  const fail = (name: string, detail: unknown): void => {
+    ok = false
+    console.error('ICS_IMPORT_FAIL', name, JSON.stringify(detail))
+  }
+
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'UID:holiday-1',
+    'SUMMARY:国庆假期',
+    'DTSTART;VALUE=DATE:20261001',
+    'DTEND;VALUE=DATE:20261008',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:weekly-1',
+    'SUMMARY:周会',
+    'DTSTART:20261113T020000Z',
+    'DTEND:20261113T030000Z',
+    'RRULE:FREQ=WEEKLY',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:cancelled-1',
+    'SUMMARY:取消的会议',
+    'DTSTART:20261113T020000Z',
+    'STATUS:CANCELLED',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:no-summary-1',
+    'DTSTART:20261113T020000Z',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:folded-1',
+    'SUMMARY:被折叠的长标',
+    ' 题',
+    'DTSTART;TZID=Asia/Shanghai:20261113T100000',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n')
+
+  const parsed = parseIcs(ics)
+  if (parsed.events.length !== 3) fail('event-count', parsed.events.map((event) => event.uid))
+  if (parsed.skipped !== 2) fail('skipped', parsed.skipped)
+
+  const holiday = parsed.events.find((event) => event.uid === 'holiday-1')
+  if (!holiday || holiday.allDay !== true) {
+    fail('holiday-all-day', holiday)
+  } else {
+    const date = new Date(holiday.startAt ?? '')
+    if (
+      date.getFullYear() !== 2026 ||
+      date.getMonth() !== 9 ||
+      date.getDate() !== 1 ||
+      date.getHours() !== 0
+    ) {
+      fail('holiday-date', holiday.startAt)
+    }
+  }
+
+  const weekly = parsed.events.find((event) => event.uid === 'weekly-1')
+  if (
+    !weekly ||
+    weekly.startAt !== '2026-11-13T02:00:00.000Z' ||
+    weekly.endAt !== '2026-11-13T03:00:00.000Z' ||
+    weekly.rrule !== 'FREQ=WEEKLY'
+  ) {
+    fail('weekly', weekly)
+  }
+
+  const folded = parsed.events.find((event) => event.uid === 'folded-1')
+  if (
+    !folded ||
+    folded.summary !== '被折叠的长标题' ||
+    folded.startAt !== '2026-11-13T02:00:00.000Z'
+  ) {
+    fail('folded', folded)
+  }
+
+  const source: CalendarSource = {
+    id: 'src-1',
+    name: '订阅甲',
+    url: null,
+    filePath: null,
+    kind: 'file',
+    color: '#5EEAD4',
+    enabled: true,
+    refreshHours: 0,
+    lastCheckedAt: null,
+    lastError: null,
+    createdAt: '',
+    updatedAt: ''
+  }
+  const eventStart = new Date(2026, 10, 13, 10, 0, 0)
+  const event: CalendarEvent = {
+    id: 'evt-1',
+    sourceId: 'src-1',
+    uid: 'u-1',
+    summary: '周会',
+    description: null,
+    location: null,
+    startAt: eventStart.toISOString(),
+    endAt: new Date(eventStart.getTime() + 60 * 60 * 1000).toISOString(),
+    allDay: false,
+    rrule: 'FREQ=WEEKLY',
+    updatedAt: ''
+  }
+  const rangeStart = new Date(2026, 10, 12, 0, 0, 0)
+  const rangeEnd = new Date(2026, 10, 27, 0, 0, 0)
+  const occurrences = expandCalendarEvents([event], [source], rangeStart, rangeEnd)
+  // 11-13 与 11-20 两次；范围端点 11-27 00:00 之前没有第三个实例。
+  if (occurrences.length !== 2) fail('expand-count', occurrences.map((item) => item.startAt))
+  if (occurrences[0]?.sourceName !== '订阅甲' || occurrences[0]?.color !== '#5EEAD4') {
+    fail('expand-meta', occurrences[0])
+  }
+  if (occurrences[0]?.key !== `evt-1:${eventStart.toISOString()}`) {
+    fail('expand-key', occurrences[0]?.key)
+  }
+
+  const outside = expandCalendarEvents(
+    [{ ...event, rrule: null, startAt: new Date(2026, 11, 1, 10).toISOString() }],
+    [source],
+    rangeStart,
+    rangeEnd
+  )
+  if (outside.length !== 0) fail('expand-outside', outside.length)
+
   return ok
 }

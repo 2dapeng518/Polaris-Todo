@@ -70,6 +70,7 @@ import { defaultKeysFor, isAppShortcutId, isValidAppKeys, normalizeKeys } from '
 import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
 import { isAppTheme, THEME_SYMBOL_COLOR, themeFamily } from '../shared/themes'
 import { dismissReminder, rescheduleReminderScheduler, startReminderScheduler } from './reminders'
+import { startCalendarRefreshScheduler } from './calendarSources'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
 
@@ -1066,6 +1067,9 @@ app.whenReady().then(() => {
     onQuit: () => app.quit()
   })
   startReminderScheduler()
+  // 日历订阅：启动后延迟一次 + 每 30 分钟检查到期 URL 源。没有 URL 源时
+  // 整个应用仍然零请求；渲染层只在打开日历时读事件缓存。
+  startCalendarRefreshScheduler()
   // 窗口和托盘就绪后再注册：处理器要靠 showMainWindow 把窗口叫出来。
   initMcp()
   // 在线更新：未打包（dev/冒烟/截图）时完全惰性，不发网络请求。

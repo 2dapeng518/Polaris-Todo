@@ -5,6 +5,10 @@ import type {
   AutoBackupDeleteResult,
   AutoBackupListResult,
   AutoStartState,
+  CalendarEvent,
+  CalendarImportResult,
+  CalendarSource,
+  CreateCalendarSourceInput,
   CreateProjectInput,
   CreateSubtaskInput,
   CreateTagInput,
@@ -19,6 +23,7 @@ import type {
   PolarisApi,
   SampleLoadResult,
   SettingsSection,
+  UpdateCalendarSourceInput,
   UpdateProjectInput,
   UpdateState,
   UpdateSubtaskInput,
@@ -98,6 +103,21 @@ const api: PolarisApi = {
     apply: (): Promise<DataLocationState> => ipcRenderer.invoke('data-location:apply'),
     reset: (): Promise<DataLocationState> => ipcRenderer.invoke('data-location:reset'),
     cancel: (): Promise<DataLocationState> => ipcRenderer.invoke('data-location:cancel')
+  },
+  calendar: {
+    listSources: (): Promise<CalendarSource[]> => ipcRenderer.invoke('calendar:sources:list'),
+    addSource: (input: CreateCalendarSourceInput): Promise<CalendarSource> =>
+      ipcRenderer.invoke('calendar:sources:add', input),
+    updateSource: (input: UpdateCalendarSourceInput): Promise<CalendarSource> =>
+      ipcRenderer.invoke('calendar:sources:update', input),
+    removeSource: (id: string): Promise<void> =>
+      ipcRenderer.invoke('calendar:sources:remove', { id }),
+    refreshSource: (id: string): Promise<CalendarSource> =>
+      ipcRenderer.invoke('calendar:sources:refresh', { id }),
+    refreshAll: (): Promise<CalendarSource[]> =>
+      ipcRenderer.invoke('calendar:sources:refresh-all'),
+    listEvents: (): Promise<CalendarEvent[]> => ipcRenderer.invoke('calendar:events:list'),
+    importFile: (): Promise<CalendarImportResult> => ipcRenderer.invoke('calendar:import-file')
   },
   app: {
     getVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),

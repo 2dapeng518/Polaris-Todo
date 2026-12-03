@@ -104,6 +104,8 @@ export const features = {
   'calendar.display.lunar': '农历与节气',
   'calendar.display.holidays': '节假日与休班',
   'calendar.display.weekNumbers': '周数',
+  'calendar.display.subscriptions': '订阅日历',
+  'calendar.eventAllDay': '全天',
   'calendar.filter.title': '筛选',
   'calendar.filter.clear': '全部',
   'calendar.search.placeholder': '搜索日历任务',

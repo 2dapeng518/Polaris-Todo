@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format, isSameMonth, startOfMonth } from 'date-fns'
 import { zhCN, enUS } from 'date-fns/locale'
 import type { Task } from '@shared/types'
+import { expandCalendarEvents, type CalendarOccurrence } from '@shared/calendarEvents'
 import { useTaskStore } from '../stores/useTaskStore'
+import { useCalendarEventsStore } from '../stores/useCalendarEventsStore'
 import { useT, useLocale } from '../stores/useLocaleStore'
 import { useCalendarStore, parseDayKey } from '../stores/useCalendarStore'
 import { useThemeStore } from '../stores/useThemeStore'
-import { clampToMonth, dayKey } from '../lib/dateTime'
+import { clampToMonth, dayKey, monthMatrix } from '../lib/dateTime'
 import { ChevronLeft, ChevronRight, PanelLeftOpen, Printer, Search } from './Icon'
 import { MonthGrid } from './calendar/MonthGrid'
 import { MiniMonth } from './calendar/MiniMonth'
@@ -47,6 +49,7 @@ export function CalendarView() {
   const showLunar = useCalendarStore((state) => state.showLunar)
   const showHolidays = useCalendarStore((state) => state.showHolidays)
   const showWeekNumbers = useCalendarStore((state) => state.showWeekNumbers)
+  const showSubscriptions = useCalendarStore((state) => state.showSubscriptions)
   const calendarSearch = useCalendarStore((state) => state.calendarSearch)
   const calendarProjectFilter = useCalendarStore((state) => state.calendarProjectFilter)
   const calendarTagFilter = useCalendarStore((state) => state.calendarTagFilter)
@@ -56,11 +59,32 @@ export function CalendarView() {
   const setShowLunar = useCalendarStore((state) => state.setShowLunar)
   const setShowHolidays = useCalendarStore((state) => state.setShowHolidays)
   const setShowWeekNumbers = useCalendarStore((state) => state.setShowWeekNumbers)
+  const setShowSubscriptions = useCalendarStore((state) => state.setShowSubscriptions)
   const setCalendarSearch = useCalendarStore((state) => state.setCalendarSearch)
   const setCalendarProjectFilter = useCalendarStore((state) => state.setCalendarProjectFilter)
   const setCalendarTagFilter = useCalendarStore((state) => state.setCalendarTagFilter)
   const projects = useTaskStore((state) => state.projects)
   const tags = useTaskStore((state) => state.tags)
+
+  // 订阅日历：只读事件缓存。打开日历时加载，窗口重新聚焦时轻量刷新
+  // （后台自动同步的结果靠这条路径可见；5 秒节流挡住 alt-tab 抖动）。
+  const subscriptionSources = useCalendarEventsStore((state) => state.sources)
+  const subscriptionEvents = useCalendarEventsStore((state) => state.events)
+  const loadCalendarEvents = useCalendarEventsStore((state) => state.load)
+  useEffect(() => {
+    void loadCalendarEvents()
+  }, [loadCalendarEvents])
+  useEffect(() => {
+    let last = 0
+    const onFocus = (): void => {
+      const stamp = Date.now()
+      if (stamp - last < 5000) return
+      last = stamp
+      void loadCalendarEvents()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [loadCalendarEvents])
 
   // 日历可能长时间开着：跨过午夜后「今天」的高亮不能还是昨天。
   const [now, setNow] = useState(() => new Date())
@@ -124,7 +148,71 @@ export function CalendarView() {
     }
     return map
   }, [calendarTasks])
-  const markedDays = useMemo(() => new Set(byDay.keys()), [byDay])
+  // 订阅事件展开窗口：随当前子视图换范围，避免把多年 RRULE 全展开。
+  const subscriptionRange = useMemo(() => {
+    if (mode === 'month') {
+      const cells = monthMatrix(month)
+      return { start: cells[0], end: addDays(cells[cells.length - 1], 1) }
+    }
+    if (timeMode) {
+      const days = visibleDaysFor(timeMode, anchorDay)
+      return { start: days[0], end: addDays(days[days.length - 1], 1) }
+    }
+    if (mode === 'year') {
+      return {
+        start: new Date(anchorDay.getFullYear(), 0, 1),
+        end: new Date(anchorDay.getFullYear() + 1, 0, 1)
+      }
+    }
+    // 日程：过去 30 天 ~ 未来 365 天（再远的事件滚动到那一天时按需展开）。
+    const start = new Date(now)
+    start.setHours(0, 0, 0, 0)
+    start.setDate(start.getDate() - 30)
+    const end = new Date(now)
+    end.setHours(0, 0, 0, 0)
+    end.setDate(end.getDate() + 365)
+    return { start, end }
+  }, [mode, month, timeMode, anchorDay, now])
+
+  const subscriptionOccurrences = useMemo(() => {
+    if (!showSubscriptions || subscriptionEvents.length === 0) return []
+    const enabled = new Set(
+      subscriptionSources.filter((source) => source.enabled).map((source) => source.id)
+    )
+    if (enabled.size === 0) return []
+    const scoped = subscriptionEvents.filter((event) => enabled.has(event.sourceId))
+    return expandCalendarEvents(
+      scoped,
+      subscriptionSources,
+      subscriptionRange.start,
+      subscriptionRange.end
+    )
+  }, [showSubscriptions, subscriptionEvents, subscriptionSources, subscriptionRange])
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CalendarOccurrence[]>()
+    for (const occurrence of subscriptionOccurrences) {
+      const key = dayKey(new Date(occurrence.startAt))
+      const list = map.get(key) ?? []
+      list.push(occurrence)
+      map.set(key, list)
+    }
+    return map
+  }, [subscriptionOccurrences])
+
+  const markedDays = useMemo(
+    () => new Set([...byDay.keys(), ...eventsByDay.keys()]),
+    [byDay, eventsByDay]
+  )
+
+  // 年视图的点标记只认「这天有没有东西」，与任务共用一张 Map；事件日补空桶。
+  const yearByDay = useMemo(() => {
+    const merged = new Map(byDay)
+    for (const key of eventsByDay.keys()) {
+      if (!merged.has(key)) merged.set(key, [])
+    }
+    return merged
+  }, [byDay, eventsByDay])
 
   // 工具栏翻页：月视图翻「月」，时间轴翻一个可见窗（周/日/多日/两周）。
   // 都只动各自的本地/锚点状态，不做夹带同步。
@@ -314,9 +402,11 @@ export function CalendarView() {
               showLunar={showLunar}
               showHolidays={showHolidays}
               showWeekNumbers={showWeekNumbers}
+              showSubscriptions={showSubscriptions}
               onLunar={setShowLunar}
               onHolidays={setShowHolidays}
               onWeekNumbers={setShowWeekNumbers}
+              onSubscriptions={setShowSubscriptions}
             />
           )}
           {mode !== 'year' && (
@@ -361,6 +451,7 @@ export function CalendarView() {
               now={now}
               locale={locale}
               byDay={byDay}
+              eventsByDay={eventsByDay}
               showLunar={showLunar}
               showHolidays={showHolidays}
               showWeekNumbers={showWeekNumbers}
@@ -373,6 +464,7 @@ export function CalendarView() {
             <TimeGridView
               mode={timeMode}
               tasks={calendarTasks}
+              events={subscriptionOccurrences}
               now={now}
               anchorKey={anchorKey}
               onAnchorChange={setAnchor}
@@ -386,7 +478,7 @@ export function CalendarView() {
               anchorKey={anchorKey}
               now={now}
               locale={locale}
-              byDay={byDay}
+              byDay={yearByDay}
               onSelectDay={jumpToDay}
               onSelectMonth={(target) => {
                 jumpToMonth(target)
@@ -394,7 +486,13 @@ export function CalendarView() {
               }}
             />
           )}
-          {mode === 'list' && <CalendarListView tasks={calendarTasks} now={now} />}
+          {mode === 'list' && (
+            <CalendarListView
+              tasks={calendarTasks}
+              events={subscriptionOccurrences}
+              now={now}
+            />
+          )}
         </div>
       </div>
     </div>
