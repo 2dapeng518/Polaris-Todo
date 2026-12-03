@@ -279,6 +279,14 @@ export function CalendarView() {
     setAnchor(clampToMonth(target, anchorDay.getDate()))
   }
 
+  // 年视图点某天：进该月月视图并锚定到那一天（年 → 月 → 日的层级下钻；
+  // 直接甩到日视图会跨两级、丢掉月份上下文）。
+  const openMonthAt = (day: Date) => {
+    setMonth(firstOfMonth(day))
+    setAnchor(day)
+    setMode('month')
+  }
+
   // 离开日历视图（切到其他 AppView / 组件卸载）时把可见月写回锚点——再回到
   // 日历时还在用户翻到的那个月（切换不丢月份锚点）。cleanup 只允许在真卸载
   // 时跑：useEffect 的清理函数在依赖每次变化时都会执行，若把 month 放进依赖，
@@ -502,7 +510,7 @@ export function CalendarView() {
               now={now}
               locale={locale}
               byDay={yearByDay}
-              onSelectDay={jumpToDay}
+              onSelectDay={openMonthAt}
               onSelectMonth={(target) => {
                 jumpToMonth(target)
                 setMode('month')

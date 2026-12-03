@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.47.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.47.2-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -51,7 +51,7 @@ If you once installed the "all users" build under `C:\Program Files`, uninstall 
 - **Stats are derived, not stored.** You get completed today, completed this week (Monday-based), lifetime completions, and the on-time rate, plus a 7-day bar chart and 30-day line for the trend, with value labels on the bars and ticks on the axis. Expand for a daily table and each project's share. Older tasks without a recorded completion time still count toward lifetime totals and project shares, but not toward trends or the on-time rate — the UI tells you how many.
 - **The matrix fills itself.** Important means medium/high priority, urgent means due today or overdue. Unfinished tasks land in Do now / Schedule / Quick wins / Later without any manual filing. No due date means not urgent, and the classification re-evaluates after midnight.
 - **Calendar** has seven sub-views: year, month, week, day, agenda, multi-day, multi-week. The toolbar switches between them, and they share one anchor date, so switching never loses your month.
-  - Year view is twelve mini month grids: days with tasks get a tint, today gets an outline. Click a day to drill into the day view, click a month title to jump to the month view, arrow keys move day by day.
+  - Year view is twelve mini month grids: days with tasks get a tint, today gets an outline. Click a day to open that month anchored to the day, click a month title to jump to the month view, arrow keys move day by day.
   - Month view drops tasks on their due dates, weeks start on Monday, and the grid is always 42 cells so flipping months never jumps. Each day shows up to three tasks inline; on shorter cells one row is given up, and the rest collapse into +N on the date row so every visible chip stays whole. Task chips take their project's color (light fill, solid left bar, matching the sidebar dots), overdue items turn a warning color, completed ones dim and strike through, and medium/high priority gets a small dot. The grid is fully keyboard-navigable: arrows move by day or week, Home/End jump to the week's edges, PageUp/Down flip months, Shift flips years, Enter opens the day's first task.
   - Week, day, and multi-day views are a 00–24 hour axis. Tasks sit as blocks at their scheduled start and end; tasks with only a due time render as a dashed one-hour block. Blocks use project colors too, overlaps split into columns, all-day tasks collect in a top row, and a red line marks now. Drag empty space to create (drag as long as you like, 15-minute snap), drag a block to move it, drag its bottom edge to resize — the due time moves with it.
   - Agenda groups tasks by day: overdue, today, tomorrow, specific dates, and undated. Undated tasks are included, and every row can be checked off or opened directly.
@@ -418,7 +418,7 @@ All expected values are written as literals, never computed through the code und
 
 **CSV export**: pure-function truth tables (contract header, RFC4180 escaping, INDENT subtasks, four-way priority mapping, local wall-clock due, trash filtering, verbatim full-text equality) plus a main-process fixture line-by-line export check in smoke.
 
-**Calendar**: palette direct navigation, 42 cells, tasks placed by due date, no-due-date tasks excluded, month-flip labels and cell counts, the Today button returning to the current month, chips opening the detail pane, month chips never clipped, and the last row never sitting under the footer (the chipsFit / lastRowVisible guards); the year view's 12 month grids, task-day tint, year paging and Today reset, day drill and month-title return.
+**Calendar**: palette direct navigation, 42 cells, tasks placed by due date, no-due-date tasks excluded, month-flip labels and cell counts, the Today button returning to the current month, chips opening the detail pane, month chips never clipped, and the last row never sitting under the footer (the chipsFit / lastRowVisible guards); the year view's 12 month grids, task-day tint, year paging and Today reset, day-to-month drill and month-title return.
 
 **Local MCP**: real HTTP round-trips (bearer token fetched via IPC) — initialize / tools/list / create task / list tasks / complete task / GET returns 405 / missing and wrong tokens get 401 / after regeneration the old token gets 401 and the new one 200 / connections refused when disabled; token shape pinned to `sk-` prefix + 64 hex chars, repeated reads return the same value; client config templates (four clients' JSON/TOML shapes and the fixed first-four/last-four mask) are pinned by the `verify:pure` truth tables.
 

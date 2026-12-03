@@ -4314,7 +4314,10 @@ export async function runSmokeTest(): Promise<void> {
 
         step = 'year-drill';
         document.querySelector('[data-year-date="' + todayKey + '"]')?.click();
-        if (!(await waitFor(() => document.querySelector('[data-timegrid]')))) throw new Error('year drill missing');
+        if (!(await waitFor(() => document.querySelectorAll('.calendar-cell').length === 42)))
+          throw new Error('year drill did not open month');
+        if (!(await waitFor(() => document.querySelector('.calendar-cell.is-today'))))
+          throw new Error('year drill lost today anchor');
 
         step = 'year-month-title';
         document.querySelector('[data-calendar-mode-tab="year"]')?.click();
