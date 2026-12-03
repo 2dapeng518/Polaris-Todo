@@ -34,6 +34,8 @@ import type {
 import type { ParsedIcsEvent } from '../shared/icsImport'
 
 let db: Database.Database
+// 连接是否已显式关闭：退出流程里任何迟到一拍的定时器/回调都不能再 prepare。
+let connectionClosed = false
 // 当前打开的库文件路径：迁移/恢复复制（backupDbTo / checkpointCopyDbSync）用，
 // initDatabase 由 index.ts 传入目录，db.ts 不感知指针文件。
 let dbFilePath = ''
@@ -45,6 +47,7 @@ export type InitDatabaseResult = { quarantinedPath: string | null }
 function openAndMigrate(dbPath: string): void {
   dbFilePath = dbPath
   db = new Database(dbPath)
+  connectionClosed = false
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   migrate()
@@ -117,6 +120,7 @@ export function closeDatabase(): void {
   try {
     db.pragma('wal_checkpoint(TRUNCATE)')
     db.close()
+    connectionClosed = true
   } catch (error) {
     log.error('Polaris database close failed:', error)
   }
@@ -1634,6 +1638,8 @@ export function purgeExpiredDeleted(now: string): string[] {
 }
 
 export function listDueReminders(now: string): Task[] {
+  // 退出收尾后仍可能有一次排队的调度回调：静默返回空，别抛到日志里。
+  if (connectionClosed) return []
   const rows = db
     .prepare(`
       ${TASK_SELECT}
@@ -1651,6 +1657,7 @@ export function listDueReminders(now: string): Task[] {
 /** 最近一条尚未提醒的任务时间（ISO UTC），没有则 null。调度器用它做精确定时，
  *  与 listDueReminders 共用同一组未删除 / 未完成 / 未提醒条件。 */
 export function getNextReminderAt(): string | null {
+  if (connectionClosed) return null
   const row = db
     .prepare(`
       SELECT MIN(remind_at) AS next

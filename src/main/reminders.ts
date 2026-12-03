@@ -15,21 +15,48 @@ const TIMER_SLOP_MS = 20
 
 let started = false
 let nextTimer: ReturnType<typeof setTimeout> | null = null
+let startDelayTimer: ReturnType<typeof setTimeout> | null = null
+let fallbackTimer: ReturnType<typeof setInterval> | null = null
 let reminderWindow: BrowserWindow | null = null
 let currentTaskId: string | null = null
 const reminderQueue: string[] = []
+
+const onResume = (): void => checkRemindersNow()
 
 export function startReminderScheduler(): void {
   if (started) return
   started = true
   // 启动后缓 4 秒再补查：让主窗口/托盘先就位；已经在等待的提醒不会和
   // 启动页抢焦点。之后由精确定时器接管。
-  setTimeout(checkRemindersNow, 4_000)
-  setInterval(checkRemindersNow, FALLBACK_POLL_MS)
-  powerMonitor.on('resume', checkRemindersNow)
+  startDelayTimer = setTimeout(checkRemindersNow, 4_000)
+  fallbackTimer = setInterval(checkRemindersNow, FALLBACK_POLL_MS)
+  powerMonitor.on('resume', onResume)
+}
+
+/** 退出收尾：先停掉所有定时器与监听，再关库。否则已排队的精确定时器会在
+ *  closeDatabase() 之后晚到一拍，抛 "database connection is not open"
+ *  （dev 退出日志里见过）。 */
+export function stopReminderScheduler(): void {
+  if (!started) return
+  started = false
+  if (startDelayTimer) {
+    clearTimeout(startDelayTimer)
+    startDelayTimer = null
+  }
+  if (fallbackTimer) {
+    clearInterval(fallbackTimer)
+    fallbackTimer = null
+  }
+  if (nextTimer) {
+    clearTimeout(nextTimer)
+    nextTimer = null
+  }
+  powerMonitor.off('resume', onResume)
 }
 
 export function checkRemindersNow(): void {
+  // stop 之后仍可能有已进入事件队列的回调；直接返回，别再摸已关闭的库。
+  if (!started) return
   // 调度检查会被 IPC 写入口同步调用；这里任何异常都不能冒泡成「任务保存
   // 失败」——写入已提交，渲染层却回滚是最坏的结果。记日志，等下一轮兜底。
   try {

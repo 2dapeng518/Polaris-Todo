@@ -69,7 +69,12 @@ import { AUTO_BACKUP_PREFIX, isAutoBackupFileName } from '../shared/backupNames'
 import { defaultKeysFor, isAppShortcutId, isValidAppKeys, normalizeKeys } from '../shared/shortcuts'
 import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
 import { isAppTheme, THEME_SYMBOL_COLOR, themeFamily } from '../shared/themes'
-import { dismissReminder, rescheduleReminderScheduler, startReminderScheduler } from './reminders'
+import {
+  dismissReminder,
+  rescheduleReminderScheduler,
+  startReminderScheduler,
+  stopReminderScheduler
+} from './reminders'
 import { startCalendarRefreshScheduler } from './calendarSources'
 import { ensureSampleAttachments } from './sampleAttachments'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
@@ -1186,6 +1191,9 @@ app.on('before-quit', () => {
 })
 
 app.on('will-quit', () => {
+  // 先停提醒调度器：它的精确定时器可能已经排队，若晚于 closeDatabase()
+  // 执行会撞上已关闭的连接（"database connection is not open"）。
+  stopReminderScheduler()
   // 数据目录切换的最后一刻写入先收尾（同步 checkpoint + 覆盖复制），
   // flush 依赖仍打开的 db 句柄，必须排最前。
   flushDataLocationOnQuit()
