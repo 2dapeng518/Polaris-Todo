@@ -22,6 +22,8 @@ import {
   deleteTag,
   deleteTask,
   deleteTaskForever,
+  deleteTasks,
+  deleteTasksForever,
   emptyTrash,
   listCalendarEvents,
   listCalendarSources,
@@ -32,6 +34,7 @@ import {
   listTasks,
   purgeExpiredDeleted,
   restoreTask,
+  restoreTasks,
   toggleTask,
   updateCalendarSource,
   updateProject,
@@ -94,6 +97,10 @@ const toggleTaskSchema = z.object({
 
 const taskIdSchema = z.object({
   id: z.string().min(1)
+})
+
+const taskIdsSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(500)
 })
 
 const createProjectSchema = z.object({
@@ -227,6 +234,28 @@ export function registerIpc(): void {
     const { id } = taskIdSchema.parse(input)
     removeTaskAttachmentDirs(deleteTaskForever(id))
     rescheduleReminderScheduler()
+  })
+
+  // 多选批量：一个事务落库；彻底删除的附件目录随行一起清。
+  ipcMain.handle('tasks:delete-many', (_event, input) => {
+    const { ids } = taskIdsSchema.parse(input)
+    deleteTasks(ids)
+    rescheduleReminderScheduler()
+  })
+
+  ipcMain.handle('tasks:restore-many', (_event, input) => {
+    const { ids } = taskIdsSchema.parse(input)
+    const restored = restoreTasks(ids)
+    rescheduleReminderScheduler()
+    return restored
+  })
+
+  ipcMain.handle('tasks:delete-forever-many', (_event, input) => {
+    const { ids } = taskIdsSchema.parse(input)
+    const removed = deleteTasksForever(ids)
+    removeTaskAttachmentDirs(removed)
+    rescheduleReminderScheduler()
+    return removed
   })
 
   ipcMain.handle('tasks:empty-trash', () => {

@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import type { Task } from '@shared/types'
 import { TRASH_RETENTION_DAYS } from '@shared/retention'
 import { useTaskStore } from '../stores/useTaskStore'
+import { useSelectionStore } from '../stores/useSelectionStore'
 import { formatDeletedAt } from '../lib/dates'
 import { useLocale, useT } from '../stores/useLocaleStore'
 
@@ -20,6 +21,10 @@ export function TrashItem({ task, onAskPurge }: TrashItemProps) {
   const locale = useLocale()
   const restoreFromTrash = useTaskStore((state) => state.restoreFromTrash)
   const projects = useTaskStore((state) => state.projects)
+  const selecting = useSelectionStore((state) => state.active)
+  const isSelected = useSelectionStore((state) => state.selectedIds.has(task.id))
+  const toggleSelection = useSelectionStore((state) => state.toggle)
+  const selectRange = useSelectionStore((state) => state.selectRange)
   const rowRef = useRef<HTMLDivElement | null>(null)
 
   const project = task.projectId
@@ -55,9 +60,22 @@ export function TrashItem({ task, onAskPurge }: TrashItemProps) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -10 }}
       transition={{ type: 'spring', stiffness: 420, damping: 40 }}
-      className="task-item trash-item"
+      className={`task-item trash-item ${selecting ? 'is-selecting' : ''} ${isSelected ? 'is-selected' : ''}`}
     >
-      <div className="task-content">
+      <div
+        className="task-content"
+        onClick={(event) => {
+          if (event.shiftKey) {
+            event.preventDefault()
+            selectRange(task.id)
+            return
+          }
+          if (event.ctrlKey || event.metaKey || selecting) {
+            event.preventDefault()
+            toggleSelection(task.id)
+          }
+        }}
+      >
         <span className="task-title" title={task.title}>{task.title}</span>
         <span className="task-meta">
           {task.deletedAt && (

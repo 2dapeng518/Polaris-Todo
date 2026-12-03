@@ -1633,6 +1633,54 @@ export function deleteTaskForever(id: string): string[] {
   return info.changes > 0 ? [id] : []
 }
 
+// ---------- 多选批量删除（0.51.0） ----------
+// 一个事务处理整批；只动 id 列表里的行。恢复/彻底删除都返回权威结果，
+// 渲染层据此更新缓存（不靠猜）。
+
+/** 批量软删：已软删的行不动（changes 为 0 也不算失败）。 */
+export function deleteTasks(ids: string[]): void {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return
+  const now = new Date().toISOString()
+  const stmt = db.prepare(
+    'UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL'
+  )
+  const write = db.transaction(() => {
+    for (const id of unique) stmt.run(now, now, id)
+  })
+  write()
+}
+
+/** 批量恢复：返回恢复后的权威行（含标签与派生计数），供撤销整批使用。 */
+export function restoreTasks(ids: string[]): Task[] {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return []
+  const now = new Date().toISOString()
+  const stmt = db.prepare(
+    'UPDATE tasks SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL'
+  )
+  const restored: string[] = []
+  const write = db.transaction(() => {
+    for (const id of unique) if (stmt.run(now, id).changes > 0) restored.push(id)
+  })
+  write()
+  return restored
+    .map((id) => getTask(id))
+    .filter((task): task is Task => task !== undefined)
+}
+
+/** 批量彻底删除：只删回收站里的行，返回实际删掉的 id（附件目录清理用）。 */
+export function deleteTasksForever(ids: string[]): string[] {
+  const unique = [...new Set(ids)]
+  const removed: string[] = []
+  const stmt = db.prepare('DELETE FROM tasks WHERE id = ? AND deleted_at IS NOT NULL')
+  const write = db.transaction(() => {
+    for (const id of unique) if (stmt.run(id).changes > 0) removed.push(id)
+  })
+  write()
+  return removed
+}
+
 export function emptyTrash(): string[] {
   const rows = db
     .prepare('SELECT id FROM tasks WHERE deleted_at IS NOT NULL')

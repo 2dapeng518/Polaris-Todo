@@ -5,6 +5,7 @@ import { PriorityFlag } from './PriorityFlag'
 import type { Task } from '@shared/types'
 import { recurrenceLabel } from '@shared/recurrence'
 import { useTaskStore } from '../stores/useTaskStore'
+import { useSelectionStore } from '../stores/useSelectionStore'
 import { formatCompletedAt, formatDue, isOverdue } from '../lib/dates'
 import { useLocale, useT } from '../stores/useLocaleStore'
 
@@ -20,6 +21,11 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
   // 布尔 selector：订阅 selectedTaskId 整值会让每次选中切换重渲染所有行；
   // 只有「本行是否被选中」翻转的那两行需要重渲染。
   const selected = useTaskStore((state) => state.selectedTaskId === task.id)
+  // 多选态：actives 订阅布尔，只有翻转的行重渲染。
+  const selecting = useSelectionStore((state) => state.active)
+  const isSelected = useSelectionStore((state) => state.selectedIds.has(task.id))
+  const toggleSelection = useSelectionStore((state) => state.toggle)
+  const selectRange = useSelectionStore((state) => state.selectRange)
   // 只取本行需要的项目对象：订阅整个 projects 数组会让项目编辑波及每一行。
   const project = useTaskStore((state) =>
     task.projectId ? state.projects.find((candidate) => candidate.id === task.projectId) : undefined
@@ -52,17 +58,28 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -10 }}
       transition={{ type: 'spring', stiffness: 420, damping: 40 }}
-      className={`task-item ${task.completed ? 'done' : ''} ${selected ? 'selected' : ''}`}
+      className={`task-item ${task.completed ? 'done' : ''} ${selected ? 'selected' : ''} ${selecting ? 'is-selecting' : ''} ${isSelected ? 'is-selected' : ''}`}
     >
       <button
-        className={`task-check ${task.completed ? 'done' : ''}`}
-        onClick={() => void toggleTask(task.id)}
-        aria-label={task.completed ? t('views.item.markIncomplete') : t('views.item.markComplete')}
-        aria-pressed={task.completed}
+        className={`task-check ${selecting ? 'is-select' : ''} ${selecting && isSelected ? 'is-checked' : ''} ${task.completed ? 'done' : ''}`}
+        onClick={() => {
+          if (selecting) toggleSelection(task.id)
+          else void toggleTask(task.id)
+        }}
+        aria-label={
+          selecting
+            ? isSelected
+              ? t('views.item.deselect')
+              : t('views.item.select')
+            : task.completed
+              ? t('views.item.markIncomplete')
+              : t('views.item.markComplete')
+        }
+        aria-pressed={selecting ? isSelected : task.completed}
       >
         {/* 对勾是自绘描边（见 Icon.tsx），保留 check-draw 入场动画；
             其余图标使用 Phosphor 的 weight，不再靠 strokeWidth。 */}
-        {task.completed && (
+        {(selecting ? isSelected : task.completed) && (
           <Check
             size={12}
             aria-hidden="true"
@@ -74,7 +91,24 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
       <button
         type="button"
         className="task-content task-open"
-        onClick={() => selectTask(task.id)}
+        onClick={(event) => {
+          // 多选：Shift 选范围、Ctrl/Cmd 切换单条；激活后普通点击也是切换。
+          if (event.shiftKey) {
+            event.preventDefault()
+            selectRange(task.id)
+            return
+          }
+          if (event.ctrlKey || event.metaKey) {
+            event.preventDefault()
+            toggleSelection(task.id)
+            return
+          }
+          if (selecting) {
+            toggleSelection(task.id)
+            return
+          }
+          void selectTask(task.id)
+        }}
       >
         <span className="task-title" title={task.title}>{task.title}</span>
         <span className="task-meta">

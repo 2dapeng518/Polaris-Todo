@@ -109,7 +109,7 @@ type TaskState = {
   // 安全方向。绝不能拿全局号盖章求安静：那个号可能包含 store 尚未拉到的外部
   // 写入（MCP/导入），盖上去会让那行在整个会话里不可见（2026-11-27 修复）。
   lastSyncedRevision: number | null
-  pendingDeletion: Task | null
+  pendingDeletion: Task[] | null
   trashConfirm: TrashConfirm | null
   notice: { dueAt: string } | null
   storageError: MessageKey | null
@@ -148,9 +148,13 @@ type TaskState = {
   // 失败 ok:false spawned:null（回滚与错误提示已在内部完成）。
   toggleTask: (id: string) => Promise<{ ok: boolean; spawned: Task | null }>
   removeTask: (id: string) => Promise<void>
+  /** 多选批量软删：进回收站，撤销槽装整批（Ctrl+Z 一次恢复全部）。 */
+  removeTasks: (ids: string[]) => Promise<void>
   undoDelete: () => Promise<void>
   restoreFromTrash: (id: string) => Promise<void>
   deleteForever: (id: string) => Promise<void>
+  /** 回收站多选彻底删除（不可撤销，调用方先确认）。 */
+  deleteForeverMany: (ids: string[]) => Promise<void>
   emptyTrash: () => Promise<void>
   clearPendingDeletion: () => void
   clearNotice: () => void
@@ -160,8 +164,17 @@ type TaskState = {
   deleteProject: (id: string) => Promise<void>
 }
 
-export const useTaskStore = create<TaskState>((set, get) => {
-  // load 序号：mount 与 focus（或设置页导入后的刷新）可能并发触发 load，只允许
+/** 批量撤销槽里摘掉一行；摘空即 null。 */
+function removePending(pending: Task[] | null, id: string): Task[] | null {
+  if (!pending) return null
+  return nullIfEmpty(pending.filter((task) => task.id !== id))
+}
+
+function nullIfEmpty(list: Task[]): Task[] | null {
+  return list.length > 0 ? list : null
+}
+
+export const useTaskStore = create<TaskState>((set, get) => {  // load 序号：mount 与 focus（或设置页导入后的刷新）可能并发触发 load，只允许
   // 最新一次落数据与盖章——晚到的旧快照若覆盖新数据还盖上新号，门控会漏拉。
   // 过期的成功/失败都直接丢弃，由最新一次给出权威结果。
   let loadSeq = 0
@@ -678,20 +691,23 @@ export const useTaskStore = create<TaskState>((set, get) => {
   removeTask: async (id) => {
     const current = get().tasks.find((task) => task.id === id)
     if (!current) return
+    const deletedAt = new Date().toISOString()
 
     set((state) => ({
       tasks: state.tasks.filter((task) => task.id !== id),
       // 双向同步：乐观软删的同时插进回收站，计数立刻涨；deletedAt 只是
       // 近似值，下一次 loadTrash 会用 DB 盖章的真实时间替换。
       trashedTasks: [
-        { ...current, deletedAt: new Date().toISOString() },
+        { ...current, deletedAt },
         ...state.trashedTasks.filter((task) => task.id !== id)
       ],
       selectedTaskId: state.selectedTaskId === id ? null : state.selectedTaskId,
-      pendingDeletion: current
+      // 撤销槽统一是数组；单条删除也装一条，撤销入口不分叉。
+      pendingDeletion: [current]
     }))
 
     try {
+      // 单条仍走单条通道：故障注入/审计语义与批量区分开。
       await window.polaris.tasks.remove(id)
       set(clearError())
     } catch (error) {
@@ -705,22 +721,63 @@ export const useTaskStore = create<TaskState>((set, get) => {
     }
   },
 
+  removeTasks: async (ids) => {
+    const idSet = new Set(ids)
+    const current = get().tasks.filter((task) => idSet.has(task.id))
+    if (current.length === 0) return
+    const deletedAt = new Date().toISOString()
+
+    set((state) => ({
+      tasks: state.tasks.filter((task) => !idSet.has(task.id)),
+      // 双向同步：乐观软删的同时插进回收站，计数立刻涨；deletedAt 只是
+      // 近似值，下一次 loadTrash 会用 DB 盖章的真实时间替换。
+      trashedTasks: [
+        ...current.map((task) => ({ ...task, deletedAt })),
+        ...state.trashedTasks.filter((task) => !idSet.has(task.id))
+      ],
+      selectedTaskId:
+        state.selectedTaskId !== null && idSet.has(state.selectedTaskId)
+          ? null
+          : state.selectedTaskId,
+      // 撤销槽装整批：Ctrl+Z / 撤销按钮一次恢复全部。
+      pendingDeletion: current
+    }))
+
+    try {
+      await window.polaris.tasks.deleteMany(current.map((task) => task.id))
+      set(clearError())
+    } catch (error) {
+      console.error('Failed to delete tasks:', error)
+      set((state) => ({
+        tasks: [...current, ...state.tasks],
+        trashedTasks: state.trashedTasks.filter((task) => !idSet.has(task.id)),
+        pendingDeletion: null,
+        ...writeFailed()
+      }))
+    }
+  },
+
   undoDelete: async () => {
     const pending = get().pendingDeletion
-    if (!pending) return
+    if (!pending || pending.length === 0) return
 
     set({ pendingDeletion: null })
 
     try {
-      const restored = await window.polaris.tasks.restore(pending.id)
+      // 单条撤销走单条通道（故障注入/审计语义与批量区分开），整批才走批量。
+      const restored =
+        pending.length === 1
+          ? [await window.polaris.tasks.restore(pending[0].id)]
+          : await window.polaris.tasks.restoreMany(pending.map((task) => task.id))
+      const restoredIds = new Set(restored.map((task) => task.id))
       set((state) => ({
-        tasks: [restored, ...state.tasks.filter((task) => task.id !== restored.id)],
+        tasks: [...restored, ...state.tasks.filter((task) => !restoredIds.has(task.id))],
         // 双向同步：撤销成功即从回收站移除，否则同一行会同时出现在两处。
-        trashedTasks: state.trashedTasks.filter((task) => task.id !== restored.id),
+        trashedTasks: state.trashedTasks.filter((task) => !restoredIds.has(task.id)),
         ...clearError()
       }))
     } catch (error) {
-      console.error('Failed to restore task:', error)
+      console.error('Failed to restore tasks:', error)
       set({ pendingDeletion: pending, ...writeFailed() })
     }
   },
@@ -733,8 +790,8 @@ export const useTaskStore = create<TaskState>((set, get) => {
     set((state) => ({
       trashedTasks: state.trashedTasks.filter((task) => task.id !== id),
       // 回收站恢复不复用撤销槽，但要清掉指向该行的 pendingDeletion，
-      // 否则 Ctrl+Z 会对一个已恢复的任务再 restore 一次。
-      pendingDeletion: state.pendingDeletion?.id === id ? null : state.pendingDeletion
+      // 否则 Ctrl+Z 会对一个已恢复的任务再 restore 一次（批量槽只摘这一行）。
+      pendingDeletion: removePending(state.pendingDeletion, id)
     }))
 
     try {
@@ -763,7 +820,7 @@ export const useTaskStore = create<TaskState>((set, get) => {
       trashedTasks: state.trashedTasks.filter((task) => task.id !== id),
       // 硬删必须清掉对应的撤销槽：否则「软删→清空→Ctrl+Z」会触发
       // 一个永远失败的撤销。
-      pendingDeletion: state.pendingDeletion?.id === id ? null : state.pendingDeletion
+      pendingDeletion: removePending(state.pendingDeletion, id)
     }))
 
     try {
@@ -781,6 +838,34 @@ export const useTaskStore = create<TaskState>((set, get) => {
         trashedTasks.splice(Math.min(index, trashedTasks.length), 0, current)
         return { trashedTasks, ...writeFailed() }
       })
+    }
+  },
+
+  deleteForeverMany: async (ids) => {
+    const idSet = new Set(ids)
+    const current = get().trashedTasks.filter((task) => idSet.has(task.id))
+    if (current.length === 0) return
+
+    set((state) => ({
+      trashedTasks: state.trashedTasks.filter((task) => !idSet.has(task.id)),
+      pendingDeletion: state.pendingDeletion
+        ? nullIfEmpty(state.pendingDeletion.filter((task) => !idSet.has(task.id)))
+        : null
+    }))
+
+    try {
+      await window.polaris.tasks.deleteForeverMany([...idSet])
+      set((state) => {
+        const subtasksByTask = { ...state.subtasksByTask }
+        for (const id of idSet) delete subtasksByTask[id]
+        return { subtasksByTask, ...clearError() }
+      })
+    } catch (error) {
+      console.error('Failed to delete tasks forever:', error)
+      set((state) => ({
+        trashedTasks: [...current, ...state.trashedTasks],
+        ...writeFailed()
+      }))
     }
   },
 

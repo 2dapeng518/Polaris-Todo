@@ -5,6 +5,7 @@ import type { AppView, Task } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
 import { TRASH_RETENTION_DAYS } from '@shared/retention'
 import { useTaskStore } from '../stores/useTaskStore'
+import { useSelectionStore } from '../stores/useSelectionStore'
 import { useShortcutKeys } from '../stores/useShortcutsStore'
 import { displayKeys, eventMatchesKeys } from '../lib/shortcuts'
 import { useAppVersion } from '../stores/useAppVersion'
@@ -69,7 +70,15 @@ export function TaskView() {
   const trashConfirm = useTaskStore((state) => state.trashConfirm)
   const setTrashConfirm = useTaskStore((state) => state.setTrashConfirm)
   const deleteForever = useTaskStore((state) => state.deleteForever)
+  const deleteForeverMany = useTaskStore((state) => state.deleteForeverMany)
+  const removeTasks = useTaskStore((state) => state.removeTasks)
   const emptyTrash = useTaskStore((state) => state.emptyTrash)
+  // 多选（最小闭环）：选中集合只属于当前视图，切视图/筛选即清空。
+  const selectionActive = useSelectionStore((state) => state.active)
+  const selectedIds = useSelectionStore((state) => state.selectedIds)
+  const clearSelection = useSelectionStore((state) => state.clear)
+  const selectAll = useSelectionStore((state) => state.selectAll)
+  const setSelectionOrder = useSelectionStore((state) => state.setOrder)
 
   // 钉底状态栏的条件渐隐带：仅「下面还有内容没滚完」时亮（scrollTop +
   // clientHeight < scrollHeight - 8），滚到底/短内容关闭——resting 态与
@@ -136,6 +145,7 @@ export function TaskView() {
   // 已完成区默认折叠：组件内状态，不持久化——每次启动回到折叠。
   // 勾选完成不自动展开（防抢焦点）：行从活动区退场，只有计数 +1。
   const [completedExpanded, setCompletedExpanded] = useState(false)
+  const [bulkPurgeOpen, setBulkPurgeOpen] = useState(false)
   // 待办 / 无期限两个分组也可折叠：组件内状态，与已完成区同一套交互。
   const [todoCollapsed, setTodoCollapsed] = useState(false)
   const [noDueCollapsed, setNoDueCollapsed] = useState(false)
@@ -288,6 +298,72 @@ export function TaskView() {
   // 「已完成」视图本身就是看完成项的地方：全局的显示开关在那里不该把
   // 唯一列表藏掉，否则侧栏角标仍有数字、页面却报「还没有完成的任务」。
   const showCompletedSection = view === 'completed' || showCompleted
+
+  // 多选：当前视图活动任务的顺序（Shift 范围选择用）。切视图/筛选清空选择；
+  // 首次进入多选时收起详情，避免批量条与详情面板同时占着屏幕。
+  const selectableIds = useMemo(
+    () => [...scheduled, ...noDue].map((task) => task.id),
+    [scheduled, noDue]
+  )
+  useEffect(() => {
+    clearSelection()
+  }, [view, projectFilter, tagFilter, clearSelection])
+  useEffect(() => {
+    setSelectionOrder(selectableIds)
+  }, [selectableIds, setSelectionOrder])
+  useEffect(() => {
+    if (!selectionActive) return
+    if (useTaskStore.getState().selectedTaskId) void useTaskStore.getState().selectTask(null)
+  }, [selectionActive])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // 事件目标可能是 window（自动化派发）或文档节点；只有元素才做 closest。
+      const target = event.target instanceof HTMLElement ? event.target : null
+      const typing = target?.closest('input, textarea, [contenteditable="true"]') != null
+      if (typing) return
+      // Esc 退出多选优先于关闭详情/弹层；浮层开着时让浮层自己处理。
+      if (selectionActive && event.key === 'Escape') {
+        if (paletteOpen || trashConfirm || bulkPurgeOpen || hasOpenOverlay()) return
+        event.preventDefault()
+        event.stopPropagation()
+        clearSelection()
+        return
+      }
+      // Ctrl/Cmd+A 全选当前视图的活动任务（只在列表/回收站，不劫持输入框）。
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        if (view === 'stats' || view === 'matrix' || view === 'calendar') return
+        if (selectableIds.length === 0) return
+        if (paletteOpen || trashConfirm || hasOpenOverlay()) return
+        event.preventDefault()
+        selectAll()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [
+    selectionActive,
+    clearSelection,
+    selectAll,
+    selectableIds,
+    view,
+    paletteOpen,
+    trashConfirm,
+    bulkPurgeOpen
+  ])
+
+  const handleBulkDelete = () => {
+    const ids = [...selectedIds]
+    if (ids.length === 0) return
+    clearSelection()
+    void removeTasks(ids)
+  }
+
+  const handleBulkPurge = () => {
+    const ids = [...selectedIds]
+    setBulkPurgeOpen(false)
+    clearSelection()
+    if (ids.length > 0) void deleteForeverMany(ids)
+  }
 
   const projectName = projectFilter
     ? projects.find((project) => project.id === projectFilter)?.name
@@ -465,6 +541,39 @@ export function TaskView() {
           <EmptyState view={view} />
         ) : (
           <div className={`task-sections${hasQuickAdd ? ' has-quick-add' : ''}`}>
+            {selectionActive && selectedIds.size > 0 && (
+              <div
+                className="bulk-bar"
+                data-bulk-bar
+                role="toolbar"
+                aria-label={t('views.bulk.aria')}
+              >
+                <span className="bulk-count" data-bulk-count>
+                  {t('views.bulk.selected', { count: selectedIds.size })}
+                </span>
+                <div className="bulk-actions">
+                  <button
+                    type="button"
+                    className="bulk-btn is-danger"
+                    data-bulk-delete
+                    onClick={() => {
+                      if (view === 'trash') setBulkPurgeOpen(true)
+                      else handleBulkDelete()
+                    }}
+                  >
+                    {view === 'trash' ? t('views.bulk.purge') : t('views.bulk.delete')}
+                  </button>
+                  <button
+                    type="button"
+                    className="bulk-btn"
+                    data-bulk-cancel
+                    onClick={clearSelection}
+                  >
+                    {t('views.bulk.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
             {scheduled.length > 0 && (
               <section className="task-section">
                 <button
@@ -591,6 +700,14 @@ export function TaskView() {
             }
             onConfirm={runConfirm}
             onClose={() => setTrashConfirm(null)}
+          />
+        )}
+        {bulkPurgeOpen && (
+          <ConfirmDialog
+            message={t('views.bulk.purgeConfirm', { count: selectedIds.size })}
+            confirmLabel={t('views.bulk.purge')}
+            onConfirm={handleBulkPurge}
+            onClose={() => setBulkPurgeOpen(false)}
           />
         )}
       </AnimatePresence>

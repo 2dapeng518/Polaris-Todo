@@ -40,6 +40,9 @@ const api: PolarisApi = {
     restore: (id: string) => ipcRenderer.invoke('tasks:restore', { id }),
     listDeleted: () => ipcRenderer.invoke('tasks:list-deleted'),
     deleteForever: (id: string) => ipcRenderer.invoke('tasks:delete-forever', { id }),
+    deleteMany: (ids: string[]) => ipcRenderer.invoke('tasks:delete-many', { ids }),
+    restoreMany: (ids: string[]) => ipcRenderer.invoke('tasks:restore-many', { ids }),
+    deleteForeverMany: (ids: string[]) => ipcRenderer.invoke('tasks:delete-forever-many', { ids }),
     emptyTrash: () => ipcRenderer.invoke('tasks:empty-trash')
   },
   projects: {

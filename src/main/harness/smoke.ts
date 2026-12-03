@@ -105,6 +105,9 @@ function resetTaskIpc(): void {
     'tasks:restore',
     'tasks:list-deleted',
     'tasks:delete-forever',
+    'tasks:delete-many',
+    'tasks:restore-many',
+    'tasks:delete-forever-many',
     'tasks:empty-trash',
     'subtasks:list',
     'subtasks:create',
@@ -1575,6 +1578,7 @@ export async function runSmokeTest(): Promise<void> {
     let storageErrorDismiss = false
     let storageErrorClears = false
     let trashDeleteVisible = false
+    let bulkDeleteWorks = false
     let trashRestoreWorks = false
     let trashPurgeWorks = false
     let confirmGhostFree = false
@@ -1762,6 +1766,124 @@ export async function runSmokeTest(): Promise<void> {
         await sleep(300);
         return Boolean(gone);
       })()`)
+
+      // 多选与批量删除（0.51.0）：Ctrl 点选 → 批量条 → 软删 → 整批撤销 →
+      // Esc 退出 / Ctrl+A 全选 → 回收站多选彻底删除（确认条数）。
+      try {
+        const bulkResult = await wc.executeJavaScript(`(async () => {
+          ${pageHelpers}
+          const due = new Date(); due.setHours(23, 59, 0, 0);
+          const created = [];
+          for (const name of ['冒烟批量 A', '冒烟批量 B', '冒烟批量 C']) {
+            created.push(await window.polaris.tasks.create({ title: name, dueAt: due.toISOString(), projectId: null }));
+          }
+          const ids = created.map((t) => t.id);
+          const ctrlClick = async (title) => {
+            const row = await waitFor(() => findRow(title));
+            if (!row) {
+              const titles = [...document.querySelectorAll('.task-title')].map((el) => el.textContent).slice(0, 20);
+              throw new Error(
+                'row missing: ' + title +
+                ' view=' + (document.querySelector('.view-title')?.textContent ?? '') +
+                ' titles=' + JSON.stringify(titles)
+              );
+            }
+            row.querySelector('.task-title').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+          };
+          // 撤销恢复后的行在入场动画里可能被替换一次：点选后校验计数，必要时重试。
+          const selectPair = async (first, second) => {
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              await ctrlClick(first); await sleep(200);
+              await ctrlClick(second); await sleep(250);
+              const count = document.querySelector('[data-bulk-count]')?.textContent ?? '';
+              if (count.includes('2')) return true;
+              document.querySelector('[data-bulk-cancel]')?.click();
+              window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+              await sleep(300);
+            }
+            return false;
+          };
+          try {
+            [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+            window.dispatchEvent(new Event('focus'));
+            if (!(await waitFor(() => findRow('冒烟批量 A') && findRow('冒烟批量 B') && findRow('冒烟批量 C')))) throw new Error('rows missing');
+            if (!(await selectPair('冒烟批量 A', '冒烟批量 B'))) throw new Error('select pair failed');
+            const bar = await waitFor(() => document.querySelector('.bulk-bar'));
+            const countText = bar?.querySelector('[data-bulk-count]')?.textContent ?? '';
+            const selectedOk = countText.includes('2');
+            bar?.querySelector('[data-bulk-delete]')?.click();
+            const removedOk = await waitFor(() => !findRow('冒烟批量 A') && !findRow('冒烟批量 B') && Boolean(findRow('冒烟批量 C')));
+            const deleted = await window.polaris.tasks.listDeleted();
+            const trashedOk = ['冒烟批量 A', '冒烟批量 B'].every((name) => deleted.some((t) => t.title === name));
+            // 整批撤销：撤销 toast 出现后点一次，两条都回来（与 Ctrl+Z 同一入口）。
+            const undoButton = await waitFor(() => document.querySelector('.toast-action'));
+            undoButton?.click();
+            const restored = await waitFor(() => findRow('冒烟批量 A') && findRow('冒烟批量 B'));
+            await sleep(500);
+            // Esc 退出多选。
+            await ctrlClick('冒烟批量 A'); await sleep(150);
+            const barAgain = Boolean(await waitFor(() => document.querySelector('.bulk-bar')));
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            const cleared = await waitFor(() => !document.querySelector('.bulk-bar'));
+            // Ctrl+A 全选当前视图。
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+            const allBar = await waitFor(() => document.querySelector('.bulk-bar'));
+            const allCount = allBar?.querySelector('[data-bulk-count]')?.textContent ?? '';
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await sleep(200);
+            // 再删 A/B（走 store 的批量路径），进回收站多选彻底删除。
+            if (!(await selectPair('冒烟批量 A', '冒烟批量 B'))) throw new Error('select pair 2 failed');
+            document.querySelector('[data-bulk-delete]')?.click();
+            const removed2 = await waitFor(() => !findRow('冒烟批量 A') && !findRow('冒烟批量 B'));
+            [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('回收站')).click();
+            if (!(await waitFor(() => [...document.querySelectorAll('.trash-item')].some((el) => el.textContent.includes('冒烟批量 A'))))) {
+              const deletedTitles = (await window.polaris.tasks.listDeleted()).map((t) => t.title);
+              const trashTitles = [...document.querySelectorAll('.trash-item')].map((el) => el.textContent.slice(0, 12));
+              throw new Error(
+                'trash rows missing removed2=' + Boolean(removed2) +
+                ' deleted=' + JSON.stringify(deletedTitles) +
+                ' trash=' + JSON.stringify(trashTitles) +
+                ' view=' + (document.querySelector('.view-title')?.textContent ?? '')
+              );
+            }
+            const trashClick = (title) => {
+              const row = [...document.querySelectorAll('.trash-item')].find((el) => el.textContent.includes(title));
+              row?.querySelector('.task-content')?.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+            };
+            trashClick('冒烟批量 A'); await sleep(150);
+            trashClick('冒烟批量 B'); await sleep(250);
+            const purgeButton = await waitFor(() => document.querySelector('[data-bulk-delete]'));
+            purgeButton?.click();
+            const dialog = await waitFor(() => document.querySelector('.confirm-panel'));
+            const dialogOk = Boolean(dialog?.textContent?.includes('2 条任务'));
+            [...document.querySelectorAll('.confirm-actions button')].find((b) => b.textContent.includes('彻底删除'))?.click();
+            const purgeGone = await waitFor(() => ![...document.querySelectorAll('.trash-item')].some((el) => el.textContent.includes('冒烟批量 A')));
+            const storedGone = !(await window.polaris.tasks.listDeleted()).some((t) => t.title === '冒烟批量 A');
+            return {
+              ok: selectedOk && Boolean(removedOk) && trashedOk && Boolean(restored) && barAgain &&
+                Boolean(cleared) && Boolean(allBar) && allCount.includes('已选') && dialogOk &&
+                Boolean(purgeGone) && storedGone,
+              countText, selectedOk, removedOk, trashedOk, restored: Boolean(restored), barAgain,
+              cleared: Boolean(cleared), allCount, dialogOk, purgeGone: Boolean(purgeGone), storedGone
+            };
+          } finally {
+            // 失败路径也要退出多选：残留的选中态会让后续点击变成「选择」。
+            document.querySelector('[data-bulk-cancel]')?.click();
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            await sleep(150);
+            for (const id of ids) {
+              await window.polaris.tasks.remove(id).catch(() => {});
+              await window.polaris.tasks.deleteForever(id).catch(() => {});
+            }
+            [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
+            window.dispatchEvent(new Event('focus'));
+          }
+        })()`)
+        bulkDeleteWorks = bulkResult?.ok === true
+        if (!bulkDeleteWorks) console.error('BULK_DELETE_FAIL', JSON.stringify(bulkResult))
+      } catch (error) {
+        console.error('BULK_DELETE_ERROR', error)
+      }
 
       // ---------- 详情编辑中切换任务 ----------
       // 点击另一条任务是「切换」不是「关闭」：先 flush 当前标题/备注，写成功才切；
@@ -7789,6 +7911,7 @@ export async function runSmokeTest(): Promise<void> {
       trashPurgeWorks: trashPurgeWorks === true,
       confirmGhostFree: confirmGhostFree === true,
       trashEmptyWorks: trashEmptyWorks === true,
+      bulkDeleteWorks: bulkDeleteWorks === true,
       storagePurgeError: storagePurgeError === true,
       storagePurgeClears: storagePurgeClears === true,
       storageEmptyError: storageEmptyError === true,
@@ -7938,6 +8061,7 @@ export async function runSmokeTest(): Promise<void> {
           trashPurgeWorks,
           confirmGhostFree,
           trashEmptyWorks,
+          bulkDeleteWorks,
           storagePurgeError,
           storagePurgeClears,
           storageEmptyError,

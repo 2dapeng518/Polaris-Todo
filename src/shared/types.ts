@@ -443,6 +443,11 @@ export type PolarisApi = {
     restore: (id: string) => Promise<Task>
     listDeleted: () => Promise<Task[]>
     deleteForever: (id: string) => Promise<void>
+    /** 多选批量软删（一个事务，进回收站）；撤销整批走 restoreMany。 */
+    deleteMany: (ids: string[]) => Promise<void>
+    restoreMany: (ids: string[]) => Promise<Task[]>
+    /** 回收站多选彻底删除；返回实际删掉的 id（附件目录随之清理）。 */
+    deleteForeverMany: (ids: string[]) => Promise<string[]>
     emptyTrash: () => Promise<void>
   }
   projects: {

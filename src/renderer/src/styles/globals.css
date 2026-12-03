@@ -2306,6 +2306,77 @@ textarea {
   gap: 2px;
 }
 
+/* ---------- 多选与批量删除（0.51.0） ---------- */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: 10px;
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.bulk-count {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bulk-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.bulk-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.bulk-btn:hover {
+  background: var(--hover);
+}
+
+.bulk-btn.is-danger {
+  border-color: rgba(var(--danger-rgb), 0.4);
+  color: var(--danger);
+}
+
+.task-item.is-selected {
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.task-item.is-selecting .task-content {
+  cursor: pointer;
+}
+
+/* 多选态隐藏单行删除：批量条才是此刻的删除入口。 */
+.task-item.is-selecting .task-delete {
+  display: none;
+}
+
+.task-check.is-select {
+  border-radius: 5px;
+  border-color: var(--line);
+  background: transparent;
+}
+
+.task-check.is-select.is-checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
 .task-item {
   position: relative;
   display: flex;

@@ -25,10 +25,10 @@ export function UndoToast() {
 
   useEffect(() => {
     setPaused(false)
-  }, [pending?.id])
+  }, [pending])
 
   useEffect(() => {
-    if (!pending || paused) return
+    if (!pending || pending.length === 0 || paused) return
     const timer = window.setTimeout(() => clearPendingDeletion(), DISMISS_AFTER)
     return () => window.clearTimeout(timer)
   }, [pending, paused, clearPendingDeletion])
@@ -40,7 +40,7 @@ export function UndoToast() {
   }, [notice, clearNotice])
 
   useEffect(() => {
-    if (!pending) return
+    if (!pending || pending.length === 0) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (!eventMatchesKeys(event, undoKeys)) return
       // 破坏性确认弹窗开着时不响应撤销：否则被确认的行会被悄悄恢复，
@@ -82,9 +82,9 @@ export function UndoToast() {
             </button>
           </motion.div>
         ) : null}
-        {pending ? (
+        {pending && pending.length > 0 ? (
           <motion.div
-            key={`undo-${pending.id}`}
+            key={`undo-${pending[0].id}-${pending.length}`}
             className="toast"
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -100,7 +100,11 @@ export function UndoToast() {
             }}
           >
             <Trash2 size={14} aria-hidden="true" />
-            <span className="toast-message">{t('views.toast.deleted', { title: pending.title })}</span>
+            <span className="toast-message">
+              {pending.length > 1
+                ? t('views.toast.deletedMany', { count: pending.length })
+                : t('views.toast.deleted', { title: pending[0].title })}
+            </span>
             <kbd className="toast-key">{displayKeys(undoKeys)}</kbd>
             <button className="toast-action" onClick={() => void undoDelete()}>
               {t('common.undo')}
