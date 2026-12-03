@@ -29,11 +29,19 @@ export type SampleTask = {
   endDayOffset?: number
   remind?: { dayOffset: number; hour: number; minute?: number }
   recurrenceRule?: string
+  /** 重复推进锚点：'completion' 演示按完成日推进；缺省按到期日。 */
+  recurrenceAnchor?: 'due' | 'completion'
   /** 'polaris' | 'personal' —— 示例项目键，入库时按名称解析/创建。 */
   project: 'polaris' | 'personal'
   priority: 0 | 1 | 2 | 3
   tags?: { zh: string; en: string }[]
   completed?: boolean
+  /** 已完成任务的完成时刻（相对今天的日偏移）：统计趋势用。 */
+  completedDayOffset?: number
+  /** 前 N 个子任务初始为完成态（演示项目进度）。 */
+  subtaskDone?: number
+  /** 软删进回收站（相对今天的日偏移）；非空即不出现在活跃列表。 */
+  deletedDayOffset?: number
 }
 
 export type SampleProject = { key: 'polaris' | 'personal'; color: string; sortOrder: number }
@@ -94,7 +102,8 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
     dayOffset: 0,
     hour: 18,
     project: 'polaris',
-    priority: 2
+    priority: 2,
+    subtaskDone: 1
   },
   {
     id: 'sample-task-4',
@@ -301,5 +310,182 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
     hour: 12,
     project: 'personal',
     priority: 0
+  },
+  {
+    id: 'sample-task-15',
+    zh: {
+      title: '已逾期：红色提醒别再拖',
+      notes:
+        '这条任务的截止在前天：列表里会标成逾期色，四象限落到「立即做」。\n逾期不等于失败，改个截止或直接完成都行。'
+    },
+    en: {
+      title: 'Overdue: the red nudge',
+      notes:
+        'This one was due two days ago: rows turn the overdue color and the matrix puts it in "Do now".\nOverdue is not a failure — move the due date or just finish it.'
+    },
+    dayOffset: -2,
+    hour: 18,
+    project: 'personal',
+    priority: 2
+  },
+  {
+    id: 'sample-task-16',
+    zh: {
+      title: '每月账单：短月钳到月末',
+      notes:
+        '按月重复的任务在 2 月这类短月会钳到月末（31 日 → 28/29 日），不会整月跳过。\n在详情的「重复」里能看到「下次」预览。'
+    },
+    en: {
+      title: 'Monthly bill: short months clamp to month end',
+      notes:
+        'Monthly tasks clamp to the last day of short months (the 31st → 28/29) instead of skipping the month.\nThe Repeat row in the details shows a "Next" preview.'
+    },
+    dayOffset: 7,
+    hour: 9,
+    recurrenceRule: 'FREQ=MONTHLY',
+    project: 'polaris',
+    priority: 1
+  },
+  {
+    id: 'sample-task-17',
+    zh: {
+      title: '自定义重复：每两周的周一三五',
+      notes:
+        '重复弹层的「自定义」可以选频率、间隔和星期；这条是每 2 周的周一/三/五。'
+    },
+    en: {
+      title: 'Custom repeat: Mon/Wed/Fri every two weeks',
+      notes:
+        'The Custom chip in the repeat popover picks frequency, interval and weekdays; this one runs Mon/Wed/Fri every two weeks.'
+    },
+    dayOffset: 3,
+    hour: 19,
+    recurrenceRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR',
+    project: 'personal',
+    priority: 0
+  },
+  {
+    id: 'sample-task-18',
+    zh: {
+      title: '按完成日推进：今天做完再顺延',
+      notes:
+        '这条重复任务的推进方式是「按完成日」：完成时以完成那一刻为锚重新起算，提前或逾期完成都从完成那天算。\n在详情的「重复」里可以切换「按到期日 / 按完成日」。'
+    },
+    en: {
+      title: 'Advance from completion: finish today, next starts today',
+      notes:
+        'This repeating task advances from its completion date: the series re-anchors at the moment you complete it, early or late.\nThe Repeat row switches between "Due date" and "Completion date".'
+    },
+    dayOffset: 0,
+    hour: 9,
+    recurrenceRule: 'FREQ=DAILY',
+    recurrenceAnchor: 'completion',
+    project: 'polaris',
+    priority: 1
+  },
+  {
+    id: 'sample-task-19',
+    zh: {
+      title: '富文本备注：标题、清单和引用',
+      notes:
+        '<p><strong>备注支持富文本</strong>：加粗、斜体、下划线、删除线、高亮都能用。</p><ul><li>工具栏在编辑框上方</li><li>待办清单可以勾选</li></ul><blockquote>粘贴进来的内容会先消毒，再存进本地库。</blockquote>'
+    },
+    en: {
+      title: 'Rich notes: headings, checklists and quotes',
+      notes:
+        '<p><strong>Notes support rich text</strong>: bold, italic, underline, strike-through and highlight.</p><ul><li>The toolbar sits above the editor</li><li>Checklist items can be ticked</li></ul><blockquote>Pasted content is sanitized before it is stored locally.</blockquote>'
+    },
+    dayOffset: null,
+    hour: 12,
+    project: 'personal',
+    priority: 0
+  },
+  {
+    id: 'sample-task-20',
+    zh: {
+      title: '我在回收站里（示例）',
+      notes:
+        '这是一条软删除的示例：侧栏「回收站」能看到它，保留 30 天，可恢复或彻底删除。'
+    },
+    en: {
+      title: 'I live in the trash (sample)',
+      notes:
+        'This one is soft-deleted: the Trash view lists it for 30 days with restore and delete-forever.'
+    },
+    dayOffset: -1,
+    hour: 12,
+    project: 'personal',
+    priority: 0,
+    deletedDayOffset: -1
+  },
+  {
+    id: 'sample-task-21',
+    zh: {
+      title: '昨天完成的一项',
+      notes: '完成时刻会记进统计：打开「统计」看完成趋势和项目分布。'
+    },
+    en: {
+      title: 'Finished yesterday',
+      notes:
+        'The completion instant feeds the stats view: open Stats for the trend and project distribution.'
+    },
+    dayOffset: -1,
+    hour: 12,
+    project: 'polaris',
+    priority: 1,
+    completed: true,
+    completedDayOffset: -1
+  },
+  {
+    id: 'sample-task-22',
+    zh: {
+      title: '三天前完成的一项',
+      notes: '三条不同日期的完成记录，让统计页的 7 天趋势有柱子可看。'
+    },
+    en: {
+      title: 'Finished three days ago',
+      notes:
+        'Three completions on different days give the seven-day trend something to draw.'
+    },
+    dayOffset: -3,
+    hour: 12,
+    project: 'personal',
+    priority: 2,
+    completed: true,
+    completedDayOffset: -3
+  },
+  {
+    id: 'sample-task-23',
+    zh: {
+      title: '五天前完成的一项',
+      notes: '完成记录越多，统计的趋势与按时率越有参考价值。'
+    },
+    en: {
+      title: 'Finished five days ago',
+      notes: 'The more completion records, the more useful the trend and on-time rate.',
+    },
+    dayOffset: -5,
+    hour: 12,
+    project: 'polaris',
+    priority: 0,
+    completed: true,
+    completedDayOffset: -5
+  },
+  {
+    id: 'sample-task-attachment',
+    zh: {
+      title: '附件：拖文件或粘贴截图',
+      notes:
+        '打开详情，把文件拖进面板、粘贴一张截图，或点「添加附件」。\n图片可以点开灯箱；单文件 20 MB，单任务最多 20 个。示例附件已放在下面。'
+    },
+    en: {
+      title: 'Attachments: drop a file or paste a screenshot',
+      notes:
+        'Open the details and drop a file, paste a screenshot, or click Add attachment.\nImages open in a lightbox; 20 MB per file, 20 per task. A sample attachment is included below.'
+    },
+    dayOffset: 0,
+    hour: 12,
+    project: 'polaris',
+    priority: 1
   }
 ]

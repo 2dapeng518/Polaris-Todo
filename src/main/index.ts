@@ -71,6 +71,7 @@ import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
 import { isAppTheme, THEME_SYMBOL_COLOR, themeFamily } from '../shared/themes'
 import { dismissReminder, rescheduleReminderScheduler, startReminderScheduler } from './reminders'
 import { startCalendarRefreshScheduler } from './calendarSources'
+import { ensureSampleAttachments } from './sampleAttachments'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
 
@@ -608,6 +609,9 @@ app.whenReady().then(() => {
   removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
   initAppTheme()
   initAppLocale()
+  // 首启种子（initDatabase）可能刚插了示例附件任务：补一个真实的小文件，
+  // 让附件区在第一次打开时就有内容。老库没有该任务时是 no-op。
+  ensureSampleAttachments(getCurrentLocale())
   registerIpc()
 
   ipcMain.handle('app:get-locale', () => getCurrentLocale())
@@ -715,6 +719,7 @@ app.whenReady().then(() => {
   // 固定 ID）幂等合并进库——重复点击只补新增示例，绝不覆盖现有数据。
   ipcMain.handle('samples:load', () => {
     const result = loadSampleTasks(getCurrentLocale())
+    ensureSampleAttachments(getCurrentLocale())
     rescheduleReminderScheduler()
     return result
   })

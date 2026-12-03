@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.47.2-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.48.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -331,7 +331,7 @@ npm run dev
 | `npm run release:win` | 构建并发布到 GitHub Releases（需 `GH_TOKEN`） |
 | `npm run make:icon` | 重新生成应用图标（png/ico/icns）与托盘图标 |
 
-开发时关掉主窗口只是收进托盘；要结束 `npm run dev`，用托盘菜单的「退出」或者 `Ctrl+C`。第一次启动会在主窗口显示一次性欢迎页，可先选主题（之后在 设置 → 外观 里随时改）；同时会准备好一组教学示例任务，每条演示一个功能（快速添加、子任务、标签、重复、提醒、四象限、完成区、时间段、全天、跨天、日历信息层、打印），用法写在备注里。之后随时可以在 设置 → 数据与备份 →「载入示例」重新合并最新示例集——按固定 ID 幂等，已有的示例跳过、只补新增，不会覆盖你的数据。开发态可以用 `POLARIS_WELCOME=1 npm run dev` 强制预览欢迎页（只对未打包版本生效）。
+开发时关掉主窗口只是收进托盘；要结束 `npm run dev`，用托盘菜单的「退出」或者 `Ctrl+C`。第一次启动会在主窗口显示一次性欢迎页，可先选主题（之后在 设置 → 外观 里随时改）；同时会准备好一组教学示例任务，每条演示一个功能（快速添加、子任务、标签、重复与自定义重复、按完成日推进、提醒、四象限、逾期、完成区、时间段、全天、跨天、富文本备注、回收站、统计完成记录、附件、日历信息层、打印），用法写在备注里。之后随时可以在 设置 → 数据与备份 →「载入示例」重新合并最新示例集——按固定 ID 幂等，已有的示例跳过、只补新增，不会覆盖你的数据。开发态可以用 `POLARIS_WELCOME=1 npm run dev` 强制预览欢迎页（只对未打包版本生效）。
 
 ## 目录结构
 

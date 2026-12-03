@@ -1633,11 +1633,18 @@ export async function runSmokeTest(): Promise<void> {
       const seedWriteTask = (title: string) =>
         wc.executeJavaScript(`(async () => {
           ${pageHelpers}
+          // 兜底：写任务前必须处于带 QuickAdd 的列表视图（回收站等视图里
+          // 新建的任务不会出现在当前列表，后续 findRow 会扑空）。
+          if (!document.querySelector('.quick-add input')) {
+            [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click();
+            await sleep(400);
+          }
           const due = new Date();
           due.setHours(23, 59, 0, 0);
           await window.polaris.tasks.create({ title: ${JSON.stringify(title)}, dueAt: due.toISOString(), projectId: null });
           window.dispatchEvent(new Event('focus'));
-          await waitFor(() => findRow(${JSON.stringify(title)}));
+          const found = await waitFor(() => findRow(${JSON.stringify(title)}));
+          if (!found) throw new Error('seedWriteTask row missing: ' + ${JSON.stringify(title)} + ' view=' + (document.querySelector('.view-title')?.textContent ?? ''));
           await waitFor(() => !errorToast());
         })()`)
 
@@ -1847,7 +1854,11 @@ export async function runSmokeTest(): Promise<void> {
       await wc.executeJavaScript(`(async () => {
         ${pageHelpers}
         for (const t of await window.polaris.tasks.listDeleted()) {
-          if (/^(冒烟|重复)/.test(t.title)) await window.polaris.tasks.deleteForever(t.id);
+          // 示例集里的软删任务（sample-task-20）会污染回收站计数与清空文案：
+          // 先硬删，回收站链只留本段自己种的夹具。
+          if (/^(冒烟|重复)/.test(t.title) || t.id === 'sample-task-20') {
+            await window.polaris.tasks.deleteForever(t.id);
+          }
         }
         window.dispatchEvent(new Event('focus'));
         const trashNav = () => [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('回收站'));
@@ -6434,10 +6445,10 @@ export async function runSmokeTest(): Promise<void> {
     // 齐全；项目按名复用（不重名重建）。结束把示例行清干净，不留尾巴给后续守卫。
     let sampleLoadWorks = false
     try {
-      const before = listTasks().length
+      const before = listTasks().length + listDeletedTasks().length
       const projectsBefore = listProjects().length
       const first = loadSampleTasks('zh-CN')
-      const afterFirst = listTasks().length
+      const afterFirst = listTasks().length + listDeletedTasks().length
       const mergeOk = afterFirst === before + first.tasksAdded && afterFirst >= SAMPLE_TASKS.length
       const second = loadSampleTasks('zh-CN')
       const idempotent = second.tasksAdded === 0 && second.tasksSkipped === SAMPLE_TASKS.length
@@ -6449,6 +6460,10 @@ export async function runSmokeTest(): Promise<void> {
         third.tasksAdded === 1 &&
         Boolean(refilled?.startAt && refilled?.endAt) &&
         refilled?.allDay === false
+      // 新示例覆盖：按完成日锚点、完成时刻盖章、回收站软删行各一条。
+      const completionAnchorOk = getTask('sample-task-18')?.recurrenceAnchor === 'completion'
+      const completedAtOk = Boolean(getTask('sample-task-21')?.completedAt)
+      const trashedSampleOk = listDeletedTasks().some((task) => task.id === 'sample-task-20')
       // 跨天全天示例只给 endDayOffset：加载器必须补出 endAt，否则月格/全天行
       // 只亮一天，与示例文案矛盾。
       const multiDay = getTask('sample-task-11')
@@ -6460,11 +6475,31 @@ export async function runSmokeTest(): Promise<void> {
         multiDayEnd !== null &&
         multiDayEnd.getDate() !== multiDayStart.getDate()
       const projectsStable = listProjects().length === projectsBefore
-      sampleLoadWorks = mergeOk && idempotent && refilledOk && multiDayOk && projectsStable
+      sampleLoadWorks =
+        mergeOk &&
+        idempotent &&
+        refilledOk &&
+        multiDayOk &&
+        projectsStable &&
+        completionAnchorOk &&
+        completedAtOk &&
+        trashedSampleOk
       if (!sampleLoadWorks) {
         console.error(
           'SAMPLE_LOAD_FAIL',
-          JSON.stringify({ before, first, second, third, refilledOk, multiDayOk, projectsStable, afterFirst })
+          JSON.stringify({
+            before,
+            first,
+            second,
+            third,
+            refilledOk,
+            multiDayOk,
+            projectsStable,
+            completionAnchorOk,
+            completedAtOk,
+            trashedSampleOk,
+            afterFirst
+          })
         )
       }
       // 清场：示例行软删+硬删，不污染后续守卫（trash 空态断言等）。

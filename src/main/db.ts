@@ -589,8 +589,8 @@ function insertSampleTasks(
     return date.toISOString()
   }
   const insertTask = db.prepare(`
-    INSERT INTO tasks (id, title, notes, completed, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, project_id, priority, created_at, updated_at, deleted_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    INSERT INTO tasks (id, title, notes, completed, completed_at, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, recurrence_anchor, project_id, priority, created_at, updated_at, deleted_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const insertSubtask = db.prepare(
     'INSERT INTO subtasks (id, task_id, title, completed, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)'
@@ -635,16 +635,21 @@ function insertSampleTasks(
       lang.title,
       lang.notes,
       sample.completed ? 1 : 0,
+      // 完成时刻要盖章：统计趋势/按时率靠它，示例不能留 NULL。
+      sample.completed ? at(sample.completedDayOffset ?? 0, 12) : null,
       dueAt,
       startAt,
       endAt,
       allDay ? 1 : 0,
       remindAt,
       sample.recurrenceRule ?? null,
+      sample.recurrenceAnchor ?? 'due',
       projectIds[sample.project],
       sample.priority,
       stamp,
-      stamp
+      stamp,
+      // 回收站示例：软删行不进活跃列表，只在回收站/备份里出现。
+      sample.deletedDayOffset === undefined ? null : at(sample.deletedDayOffset, 12)
     )
     tasksAdded += 1
     seedIds.tasks.push(sample.id)
@@ -652,7 +657,8 @@ function insertSampleTasks(
     ;(lang.subtasks ?? []).forEach((title, index) => {
       const subtaskId = randomUUID()
       seedIds.subtasks.push(subtaskId)
-      insertSubtask.run(subtaskId, sample.id, title, 0, index, stamp)
+      const done = index < (sample.subtaskDone ?? 0) ? 1 : 0
+      insertSubtask.run(subtaskId, sample.id, title, done, index, stamp)
       subtasksAdded += 1
     })
     for (const tag of sample.tags ?? []) {
