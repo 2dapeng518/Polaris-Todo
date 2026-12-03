@@ -14,6 +14,8 @@ export function formatBackupWhen(mtimeMs: number, locale: string): string {
 }
 
 export function formatBackupSize(bytes: number): string {
+  if (bytes <= 0) return '0 KB'
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
@@ -116,6 +118,11 @@ export function BackupListDialog({
                   {formatBackupWhen(item.mtimeMs, locale)}
                 </span>
                 <span className="auto-backup-size">{formatBackupSize(item.sizeBytes)}</span>
+                <span className="auto-backup-scope">
+                  {item.name.endsWith('.zip')
+                    ? t('settings.autoBackupFull')
+                    : t('settings.autoBackupLegacy')}
+                </span>
                 <span className="auto-backup-row-actions">
                   <button
                     className="backup-btn backup-btn--small"

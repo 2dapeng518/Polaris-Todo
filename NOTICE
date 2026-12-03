@@ -1,7 +1,7 @@
 Polaris — 第三方组件与素材声明
 
-本文件由 scripts/make-notice.mjs 生成（Polaris v0.39.0）。
-采集范围：生产依赖闭包（npm ls --omit=dev --all），共 41 个组件。
+本文件由 scripts/make-notice.mjs 生成（Polaris v0.44.0）。
+采集范围：生产依赖闭包（npm ls --omit=dev --all），共 45 个组件。
 Polaris 以 NSIS 安装包分发，下列组件与字体随包再分发，
 按其许可要求在此保留版权声明与许可指引。许可原文见同目录 licenses/。
 
@@ -82,6 +82,10 @@ MIT    许可原文：licenses/MIT.txt
     Copyright (c) 2017 Joshua Wise
     http://github.com/WiseLibs/better-sqlite3
 
+  buffer-crc32 1.0.0
+    Copyright (c) 2013-2024 Brian J. Brennan
+    https://github.com/brianloveswords/buffer-crc32
+
   builder-util-runtime 9.7.0
     Copyright (c) 2015 Loopline Systems
     https://github.com/electron-userland/electron-builder
@@ -152,6 +156,9 @@ MIT    许可原文：licenses/MIT.txt
     Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators)
     https://github.com/nodejs/node-addon-api
 
+  pend 1.2.0
+    Copyright (c) 2014 Andrew Kelley
+
   react 19.3.1
     Copyright (c) Meta Platforms, Inc. and affiliates.
     https://react.dev/
@@ -170,6 +177,14 @@ MIT    许可原文：licenses/MIT.txt
   universalify 2.0.1
     Copyright (c) 2017, Ryan Zimmerman <opensrc@ryanzim.com>
     https://github.com/RyanZim/universalify#readme
+
+  yauzl 3.4.0
+    Copyright (c) 2014 Josh Wolfe
+    https://github.com/thejoshwolfe/yauzl
+
+  yazl 3.3.1
+    Copyright (c) 2014 Josh Wolfe
+    https://github.com/thejoshwolfe/yazl
 
   zod 4.6.7
     Copyright (c) 2025 Colin McDonnell

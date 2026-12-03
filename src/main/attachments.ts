@@ -80,6 +80,25 @@ function filePathOf(row: Pick<AttachmentRow, 'task_id' | 'stored_name'>): string
   return join(attachmentsRoot, row.task_id, row.stored_name)
 }
 
+/** 备份导入/导出共用的路径门禁：库内数据仍视为不可信输入，段只能是单层名。 */
+export function isSafeAttachmentSegment(value: string): boolean {
+  return isSafeSegment(value)
+}
+
+/** 附件源文件路径；不安全的 task_id/stored_name 返回 null，调用方跳过。 */
+export function attachmentFilePath(
+  row: Pick<AttachmentRow, 'task_id' | 'stored_name'>
+): string | null {
+  if (!isSafeSegment(row.task_id) || !isSafeSegment(row.stored_name)) return null
+  return join(attachmentsRoot, row.task_id, row.stored_name)
+}
+
+/** 恢复附件时的目标路径：storedName 由调用方生成并再次过门禁。 */
+export function attachmentStoragePath(taskId: string, storedName: string): string | null {
+  if (!attachmentsRoot || !isSafeSegment(taskId) || !isSafeSegment(storedName)) return null
+  return join(attachmentsRoot, taskId, storedName)
+}
+
 function mapAttachment(row: AttachmentRow): Attachment {
   return {
     id: row.id,

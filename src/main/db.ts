@@ -1022,6 +1022,13 @@ export function listAttachmentRows(taskId: string): AttachmentRow[] {
     .all(taskId) as AttachmentRow[]
 }
 
+/** 全量附件行：备份导出按任务集合过滤，避免逐任务查询。 */
+export function listAllAttachmentRows(): AttachmentRow[] {
+  return db
+    .prepare('SELECT * FROM attachments ORDER BY task_id ASC, created_at ASC, id ASC')
+    .all() as AttachmentRow[]
+}
+
 export function getAttachmentRow(id: string): AttachmentRow | undefined {
   return db.prepare('SELECT * FROM attachments WHERE id = ?').get(id) as
     | AttachmentRow

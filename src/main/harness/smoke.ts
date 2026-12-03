@@ -6,6 +6,7 @@ import { app, BrowserWindow, globalShortcut, ipcMain, type NativeImage } from 'e
 import { join } from 'node:path'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, unlink, utimes } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import {
   createProject,
@@ -21,6 +22,7 @@ import {
   getMeta,
   getTask,
   importBackup,
+  listAttachmentRows,
   listDeletedTasks,
   listProjects,
   listSubtasks,
@@ -33,7 +35,8 @@ import {
   writeDbSyncStamp
 } from '../db'
 import { registerIpc, registerTaskCreate } from '../ipc'
-import { getAttachmentsDirectory, removeTaskAttachmentDirs } from '../attachments'
+import { getAttachmentsDirectory, addAttachmentData, removeTaskAttachmentDirs } from '../attachments'
+import { importFullBackup, readBackupZip, writeBackupZip } from '../backup'
 import { request as httpRequest } from 'node:http'
 import { getMcpState, MCP_ENDPOINT, MCP_PORT, setMcpEnabled } from '../mcp'
 import {
@@ -4425,6 +4428,10 @@ export async function runSmokeTest(): Promise<void> {
 
     // 备份往返（主进程直调 db）：原样导入全跳过（幂等）；新 ID 插入；孤儿 projectId 归「无项目」。
     let backupRoundTripWorks = false
+    // 完整 ZIP：manifest + attachments 往返；先硬删任务与附件目录，再从 ZIP 恢复。
+    let backupZipWorks = false
+    let backupZipTaskId: string | null = null
+    let backupZipTempDir: string | null = null
     const backupFixtureIds: string[] = []
     let backupProjectId: string | null = null
     try {
@@ -4474,6 +4481,80 @@ export async function runSmokeTest(): Promise<void> {
       if (backupProjectId) deleteProject(backupProjectId)
     }
 
+    try {
+      const task = createTask({ title: '冒烟 ZIP 备份' })
+      backupZipTaskId = task.id
+      const added = addAttachmentData({
+        taskId: task.id,
+        fileName: 'zip-note.txt',
+        mimeType: 'text/plain',
+        data: new TextEncoder().encode('zip attachment bytes').buffer as ArrayBuffer
+      })
+      if (added.added.length !== 1) throw new Error('附件夹具创建失败')
+      const attachmentId = added.added[0].id
+      backupZipTempDir = await mkdtemp(join(tmpdir(), 'polaris-backup-zip-'))
+      const zipPath = join(backupZipTempDir, 'backup.zip')
+      const written = await writeBackupZip(zipPath)
+
+      // 把任务连同磁盘附件一起硬删，确保恢复只能来自 ZIP。
+      deleteTask(task.id)
+      deleteTaskForever(task.id)
+      removeTaskAttachmentDirs([task.id])
+      const gone = !getTask(task.id) && listAttachmentRows(task.id).length === 0
+
+      const archive = await readBackupZip(zipPath)
+      const counts = await importFullBackup(
+        archive.manifest,
+        (attachment) =>
+          archive.files.get(`attachments/${attachment.taskId}/${attachment.storedName}`) ?? null
+      )
+      await rm(archive.tempDir, { recursive: true, force: true })
+
+      const restored = getTask(task.id)
+      const rows = listAttachmentRows(task.id)
+      const row = rows[0]
+      const restoredFile = row
+        ? join(getAttachmentsDirectory(), task.id, row.stored_name)
+        : ''
+      const restoredBytes =
+        restoredFile && existsSync(restoredFile) ? await readFile(restoredFile, 'utf8') : ''
+
+      backupZipWorks = Boolean(
+        written.attachments === 1 &&
+          gone &&
+          restored &&
+          counts.tasksImported === 1 &&
+          counts.attachmentsImported === 1 &&
+          row?.id === attachmentId &&
+          restoredBytes === 'zip attachment bytes'
+      )
+      if (!backupZipWorks) {
+        console.error(
+          'BACKUP_ZIP_FAIL',
+          JSON.stringify({
+            written,
+            counts,
+            gone,
+            restored: Boolean(restored),
+            attachmentRows: rows.length,
+            attachmentId,
+            restoredBytes
+          })
+        )
+      }
+    } catch (error) {
+      console.error('BACKUP_ZIP_ERROR', error)
+    } finally {
+      if (backupZipTaskId) {
+        deleteTask(backupZipTaskId)
+        deleteTaskForever(backupZipTaskId)
+        removeTaskAttachmentDirs([backupZipTaskId])
+      }
+      if (backupZipTempDir) {
+        await rm(backupZipTempDir, { recursive: true, force: true }).catch(() => {})
+      }
+    }
+
     // 自动备份列表（设置页 E2E，模态版）：fixture 备份落盘 → 点固定行 [查看备份…]
     // 开对话框 → 断言列表行（newest first）→ 行内「导入」合并回库（反馈落
     // 对话框常驻槽）；周期 chips 在卡面内联，全新 profile 默认 24（主进程读值 +
@@ -4481,6 +4562,9 @@ export async function runSmokeTest(): Promise<void> {
     // 管理器；「另存为」只断言存在——原生保存对话框无自动化，不点；
     // Esc 只关对话框、面板存活；开/关模态前后面板几何逐像素不变（零抖动）。
     let autoBackupListWorks = false
+    let backupQuotaWorks = false
+    let quotaDefault: number | null = null
+    let quotaSet: number | null = null
     const autoBackupFixtureName = 'polaris-auto-2026-11-19T02-00-00-000Z.json'
     const autoBackupFixture2Name = 'polaris-auto-2026-11-19T01-00-00-000Z.json'
     let autoBackupFixtureId: string | null = null
@@ -4505,6 +4589,14 @@ export async function runSmokeTest(): Promise<void> {
       // 先删掉 fixture 任务，合并导入才有得插（已存在的 ID 会跳过）。
       deleteTask(fixtureTask.id)
       deleteTaskForever(fixtureTask.id)
+      // 配额 UI：先把配额压到 1 字节，让夹具备份的用量必然越过上限，
+      // 设置页应显示 limit 状态和可拖动的 range；测完在 finally 恢复默认。
+      quotaDefault = (await mainWindow?.webContents.executeJavaScript(
+        `window.polaris.backups.getQuota()`
+      )) as number
+      quotaSet = (await mainWindow?.webContents.executeJavaScript(
+        `window.polaris.backups.setQuota(1)`
+      )) as number
       {
         // 设置是独立窗口：脚本在设置窗口的 webContents 里跑（withSettings 经
         // 真实侧栏入口开窗、切到数据页、收尾关窗），断言结构不变。
@@ -4512,6 +4604,18 @@ export async function runSmokeTest(): Promise<void> {
           ${pageHelpers}
           const manage = await waitFor(() => document.querySelector('.auto-backup-manage'));
           if (!manage) return { opened: false };
+          // 配额设成 1 字节后，夹具备份的用量必然越过上限：卡片应进入 limit
+          // 状态（红色），配额滑块必须是可拖动的 range。
+          const quotaLimit = Boolean(
+            await waitFor(
+              () =>
+                document.querySelector('.backup-space')?.getAttribute('data-backup-usage-state') ===
+                'limit'
+            )
+          );
+          const quotaSliderOk = Boolean(
+            document.querySelector('.backup-quota-slider')?.getAttribute('type') === 'range'
+          );
           // 周期 chips 已内联到自动备份卡：5 档即点即存——页面状态行 + meta 回读双确认。
           const chips = [...document.querySelectorAll('.backup-interval-chip')];
           const chipsOk = chips.length === 5;
@@ -4599,6 +4703,8 @@ export async function runSmokeTest(): Promise<void> {
             openDirOpened: openDir.opened === true,
             escClosed: Boolean(escClosed),
             windowAlive,
+            quotaLimit,
+            quotaSliderOk,
             zeroShift: eq(before, during)
           };
         })()`)
@@ -4628,7 +4734,23 @@ export async function runSmokeTest(): Promise<void> {
           listResult?.openDirOpened === false &&
           listResult?.escClosed === true &&
           listResult?.windowAlive === true &&
-          listResult?.zeroShift === true
+          listResult?.zeroShift === true;
+        backupQuotaWorks =
+          quotaDefault === 30 * 1024 * 1024 * 1024 &&
+          quotaSet === 1 &&
+          listResult?.quotaLimit === true &&
+          listResult?.quotaSliderOk === true
+        if (!backupQuotaWorks) {
+          console.error(
+            'BACKUP_QUOTA_FAIL',
+            JSON.stringify({
+              quotaDefault,
+              quotaSet,
+              quotaLimit: listResult?.quotaLimit,
+              quotaSliderOk: listResult?.quotaSliderOk
+            })
+          )
+        }
         if (!autoBackupListWorks) console.error('AUTO_BACKUP_LIST_FAIL', JSON.stringify({ listResult, backInDb, fixture2Gone }))
       }
     } catch (error) {
@@ -4640,6 +4762,9 @@ export async function runSmokeTest(): Promise<void> {
       }
       if (autoBackupFixturePath) await unlink(autoBackupFixturePath).catch(() => {})
       if (autoBackupFixture2Path) await unlink(autoBackupFixture2Path).catch(() => {})
+      await mainWindow?.webContents
+        .executeJavaScript(`window.polaris.backups.setQuota(30 * 1024 * 1024 * 1024)`)
+        .catch(() => {})
     }
 
     // 数据存放位置（主进程直驱 + 设置页 E2E）：复制（空目录）/ 采用（已有库）
@@ -7418,7 +7543,9 @@ export async function runSmokeTest(): Promise<void> {
       backupNameTable: backupNameOk === true,
       customRepeatUiWorks: customRepeatUiWorks === true,
       backupRoundTripWorks: backupRoundTripWorks === true,
+      backupZipWorks: backupZipWorks === true,
       autoBackupListWorks: autoBackupListWorks === true,
+      backupQuotaWorks: backupQuotaWorks === true,
       dataLocationWorks: dataLocationWorks === true,
       dbSyncStampWorks: dbSyncStampWorks === true,
       atomicWriteWorks: atomicWriteWorks === true,
@@ -7550,7 +7677,9 @@ export async function runSmokeTest(): Promise<void> {
           backupNameTable: backupNameOk,
           customRepeatUiWorks,
           backupRoundTripWorks,
+          backupZipWorks,
           autoBackupListWorks,
+          backupQuotaWorks,
           dataLocationWorks,
           dbSyncStampWorks,
           atomicWriteWorks,

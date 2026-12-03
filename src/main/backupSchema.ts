@@ -1,0 +1,100 @@
+import { z } from 'zod'
+
+// 备份文件整体校验：版本号/来源标识 + 项目/任务字段，重复任务必须带截止。
+// 校验通过才落库，非法文件整体拒绝，绝不部分写入。
+// 日期字段必须可解析：备份可能被手改或由第三方工具生成，而渲染层直接
+// new Date(...) 后交给 date-fns format，非法值会抛 RangeError 并卸掉整棵
+// React 树；同 ID 重导又会被跳过，应用内再也修不好。这里与 ipc.ts 的
+// dateTimeSchema 同一把尺子：宁可整份拒绝，也不把坏行写进库。
+const backupDateTimeSchema = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)), '日期无效')
+
+const backupProjectSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  sortOrder: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+const backupTaskSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1).max(500),
+    notes: z.string().max(20000),
+    completed: z.boolean(),
+    completedAt: backupDateTimeSchema.nullable(),
+    dueAt: backupDateTimeSchema.nullable(),
+    // v4 起带计划时间段；v1–v3 旧备份没有这三个字段，缺省即「未设置」。
+    startAt: backupDateTimeSchema.nullable().optional().default(null),
+    endAt: backupDateTimeSchema.nullable().optional().default(null),
+    allDay: z.boolean().optional().default(false),
+    remindAt: backupDateTimeSchema.nullable(),
+    remindedAt: backupDateTimeSchema.nullable(),
+    recurrenceRule: z.string().nullable(),
+    projectId: z.string().nullable(),
+    priority: z.number().int().min(0).max(3),
+    createdAt: backupDateTimeSchema,
+    updatedAt: backupDateTimeSchema,
+    deletedAt: backupDateTimeSchema.nullable()
+  })
+  .refine((task) => !task.recurrenceRule || task.dueAt, '重复任务需要截止时间')
+
+const backupSubtaskSchema = z.object({
+  id: z.string().min(1),
+  taskId: z.string().min(1),
+  title: z.string().min(1).max(500),
+  completed: z.boolean(),
+  sortOrder: z.number().int(),
+  createdAt: z.string()
+})
+
+const backupTagSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(40),
+  createdAt: z.string()
+})
+
+const backupTaskTagSchema = z.object({
+  taskId: z.string().min(1),
+  tagId: z.string().min(1)
+})
+
+// 单个附件元数据：storedName 只作为 ZIP 内定位键；导入时目标文件名重新生成，
+// 绝不把备份里的相对路径直接拼到数据目录。
+const backupAttachmentSchema = z.object({
+  id: z.string().min(1).max(200),
+  taskId: z.string().min(1).max(200),
+  fileName: z.string().min(1).max(500),
+  mimeType: z.string().max(200),
+  size: z.number().int().min(0).max(100 * 1024 * 1024),
+  storedName: z.string().min(1).max(300),
+  createdAt: backupDateTimeSchema
+})
+
+export const backupSchema = z.object({
+  // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段。
+  schemaVersion: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5)
+  ]),
+  app: z.literal('polaris'),
+  exportedAt: z.string(),
+  projects: z.array(backupProjectSchema),
+  tasks: z.array(backupTaskSchema),
+  // 旧备份没有这两个字段，缺省即「没有标签数据」。
+  tags: z.array(backupTagSchema).optional().default([]),
+  taskTags: z.array(backupTaskTagSchema).optional().default([]),
+  // 旧备份没有这个字段，缺省即「没有子任务数据」。
+  subtasks: z.array(backupSubtaskSchema).optional().default([]),
+  // v5 起带附件元数据；v1–v4 与手工 JSON 都按「没有附件」处理。
+  attachments: z.array(backupAttachmentSchema).optional().default([])
+})
+
+export type BackupSchema = typeof backupSchema
+export type ParsedBackup = z.infer<typeof backupSchema>

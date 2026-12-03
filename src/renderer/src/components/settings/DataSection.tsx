@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import type { AutoBackupItem, DataLocationState } from '@shared/types'
-import { Check, Copy } from '../Icon'
+import { Check, Copy, HardDrive } from '../Icon'
 import { ConfirmDialog } from '../ConfirmDialog'
-import { BackupListDialog } from '../BackupListDialog'
+import { BackupListDialog, formatBackupSize } from '../BackupListDialog'
 import { useLocale, useT } from '../../stores/useLocaleStore'
 import { formatCompletedAt } from '../../lib/dates'
 import { SettingsRow } from './SettingsRow'
@@ -21,6 +21,10 @@ type BusyAction =
   | 'dialog-delete'
 
 const INTERVAL_CHOICES = [0, 12, 24, 72, 168] as const
+const GIB = 1024 ** 3
+const QUOTA_DEFAULT_GB = 30
+const QUOTA_MIN_GB = 1
+const QUOTA_MAX_GB = 200
 
 // 「数据与备份」：备份/恢复（JSON）、导出（CSV/ICS）、自动备份、数据存放位置，
 // 四个任务模块各一张卡；示例数据降为底部低强调行，载入前必须确认。
@@ -42,6 +46,9 @@ export function DataSection() {
   const [autoBackupError, setAutoBackupError] = useState<string | null>(null)
   const [backupInterval, setBackupInterval] = useState(24)
   const [intervalBusy, setIntervalBusy] = useState(false)
+  // 自动备份空间软配额：本地拖动即时动画，松手/失焦才落库。
+  const [quotaBytes, setQuotaBytes] = useState(QUOTA_DEFAULT_GB * GIB)
+  const quotaPersistSeq = useRef(0)
   const [samplesConfirm, setSamplesConfirm] = useState(false)
   // 数据存放位置：offered 待确认（复制/采用二选一弹框）；pendingRestart 只存在到重启。
   const [dataLoc, setDataLoc] = useState<DataLocationState>({
@@ -103,6 +110,10 @@ export function DataSection() {
       .getInterval()
       .then((hours) => setBackupInterval(hours))
       .catch(() => {})
+    void window.polaris.backups
+      .getQuota()
+      .then((bytes) => setQuotaBytes(bytes))
+      .catch(() => {})
 
     window.polaris.dataLocation
       .getState()
@@ -150,7 +161,10 @@ export function DataSection() {
             projects: result.projectsImported ?? 0,
             projectsSkipped: result.projectsSkipped ?? 0,
             subtasks: result.subtasksImported ?? 0,
-            subtasksSkipped: result.subtasksSkipped ?? 0
+            subtasksSkipped: result.subtasksSkipped ?? 0,
+            attachments: result.attachmentsImported ?? 0,
+            attachmentsSkipped: result.attachmentsSkipped ?? 0,
+            attachmentsMissing: result.attachmentsMissing ?? 0
           })
         )
       } else if (!result.canceled && result.error) {
@@ -228,6 +242,10 @@ export function DataSection() {
       .getInterval()
       .then((hours) => setBackupInterval(hours))
       .catch(() => {})
+    void window.polaris.backups
+      .getQuota()
+      .then((bytes) => setQuotaBytes(bytes))
+      .catch(() => {})
     setBackupDialogOpen(true)
   }
 
@@ -244,7 +262,10 @@ export function DataSection() {
             projects: result.projectsImported ?? 0,
             projectsSkipped: result.projectsSkipped ?? 0,
             subtasks: result.subtasksImported ?? 0,
-            subtasksSkipped: result.subtasksSkipped ?? 0
+            subtasksSkipped: result.subtasksSkipped ?? 0,
+            attachments: result.attachmentsImported ?? 0,
+            attachmentsSkipped: result.attachmentsSkipped ?? 0,
+            attachmentsMissing: result.attachmentsMissing ?? 0
           })
         )
       } else if (result.error) {
@@ -405,6 +426,43 @@ export function DataSection() {
           ? t('settings.autoBackupMeta', { interval: intervalLabel, time: latestBackupTime })
           : t('settings.autoBackupMetaEmpty', { interval: intervalLabel })
 
+  const autoBackupUsage =
+    autoBackups?.reduce((sum, item) => sum + item.sizeBytes, 0) ?? 0
+  const quotaGB = Math.min(
+    QUOTA_MAX_GB,
+    Math.max(QUOTA_MIN_GB, Math.round(quotaBytes / GIB))
+  )
+  const quotaRatio = quotaBytes > 0 ? autoBackupUsage / quotaBytes : 0
+  const quotaState =
+    quotaBytes === 0 ? 'unlimited' : quotaRatio >= 1 ? 'limit' : quotaRatio >= 0.8 ? 'warning' : 'ok'
+  const quotaPercent = Math.round(quotaRatio * 100)
+  const quotaFill = quotaBytes === 0 ? 0 : Math.min(100, quotaRatio * 100)
+
+  const persistQuota = async (bytes: number): Promise<void> => {
+    const seq = ++quotaPersistSeq.current
+    try {
+      const stored = await window.polaris.backups.setQuota(bytes)
+      if (seq === quotaPersistSeq.current) {
+        setQuotaBytes(stored)
+        setAutoBackupError(null)
+      }
+    } catch (error) {
+      setAutoBackupError(t('settings.backupQuotaFailed', { error: String(error) }))
+    }
+  }
+
+  const commitQuotaInput = (event: { currentTarget: HTMLInputElement }): void => {
+    const next = Number(event.currentTarget.value) * GIB
+    setQuotaBytes(next)
+    void persistQuota(next)
+  }
+
+  const toggleQuotaUnlimited = (): void => {
+    const next = quotaBytes === 0 ? QUOTA_DEFAULT_GB * GIB : 0
+    setQuotaBytes(next)
+    void persistQuota(next)
+  }
+
   // 页面反馈按动作归属；模态自己的状态走 dialogStatus/dialogError，页面这条
 // 留在原地不消失，开/关模态不会让页面高度跳一下。
   const feedbackFor = (action: BackupAction) => {
@@ -435,7 +493,7 @@ export function DataSection() {
 
   return (
     <>
-      {/* 备份与恢复（JSON） */}
+      {/* 完整备份（ZIP，含附件） */}
       <section className="settings-card" aria-labelledby="data-backup-title">
         <SettingsRow
           titleId="data-backup-title"
@@ -535,6 +593,84 @@ export function DataSection() {
                 {intervalLabelFor(hours)}
               </button>
             ))}
+          </div>
+        </div>
+        <div className={`backup-space is-${quotaState}`} data-backup-usage-state={quotaState}>
+          <div className="backup-space-head">
+            <span className="backup-space-title">
+              <HardDrive size={14} aria-hidden="true" />
+              {t('settings.backupSpace')}
+            </span>
+            <span className="backup-space-amount">
+              {quotaBytes === 0
+                ? t('settings.backupSpaceUnlimited', {
+                    used: formatBackupSize(autoBackupUsage)
+                  })
+                : t('settings.backupSpaceUsed', {
+                    used: formatBackupSize(autoBackupUsage),
+                    quota: formatBackupSize(quotaBytes)
+                  })}
+            </span>
+          </div>
+          <div
+            className="backup-space-track"
+            role={quotaBytes > 0 ? 'meter' : undefined}
+            aria-label={quotaBytes > 0 ? t('settings.backupSpace') : undefined}
+            aria-valuemin={quotaBytes > 0 ? 0 : undefined}
+            aria-valuemax={quotaBytes > 0 ? quotaBytes : undefined}
+            aria-valuenow={quotaBytes > 0 ? autoBackupUsage : undefined}
+          >
+            <span className="backup-space-used" style={{ width: `${quotaFill}%` }} />
+          </div>
+          <div className="backup-space-foot">
+            <span className="backup-space-status">
+              {quotaBytes === 0
+                ? t('settings.backupSpaceNoLimit')
+                : quotaState === 'limit'
+                  ? t('settings.backupSpaceOver', { percent: quotaPercent })
+                  : t('settings.backupSpacePercent', { percent: quotaPercent })}
+            </span>
+            {quotaState === 'warning' && (
+              <span className="backup-space-warning">{t('settings.backupSpaceWarning')}</span>
+            )}
+            {quotaState === 'limit' && (
+              <span className="backup-space-warning">{t('settings.backupSpacePaused')}</span>
+            )}
+          </div>
+          <div className="backup-quota-row">
+            <label className="backup-quota-label" htmlFor="backup-quota-slider">
+              {t('settings.backupQuota')}
+            </label>
+            <input
+              id="backup-quota-slider"
+              className="backup-quota-slider"
+              type="range"
+              min={QUOTA_MIN_GB}
+              max={QUOTA_MAX_GB}
+              step={1}
+              value={quotaGB}
+              disabled={quotaBytes === 0}
+              aria-label={t('settings.backupQuota')}
+              aria-valuetext={
+                quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`
+              }
+              title={t('settings.backupQuotaHint')}
+              onChange={(event) => setQuotaBytes(Number(event.target.value) * GIB)}
+              onPointerUp={commitQuotaInput}
+              onKeyUp={commitQuotaInput}
+              onBlur={commitQuotaInput}
+            />
+            <span className="backup-quota-value">
+              {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`}
+            </span>
+            <button
+              type="button"
+              className={`backup-quota-unlimited${quotaBytes === 0 ? ' is-active' : ''}`}
+              aria-pressed={quotaBytes === 0}
+              onClick={toggleQuotaUnlimited}
+            >
+              {t('settings.backupUnlimited')}
+            </button>
           </div>
         </div>
         {feedbackFor('autobackup')}

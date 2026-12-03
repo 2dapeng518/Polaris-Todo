@@ -29,6 +29,7 @@ const { buildCustomRecurrence, nextMonthlyClamped, nextOccurrence, parseCustomRe
 const { CSV_EXPORT_HEADERS, buildCsvExport, csvExportFromBackup, csvField, formatCsvDue } = await import('../src/shared/csvExport.ts')
 const { buildIcsExport, icsDate, icsEscape, icsExportFromBackup, icsFold, icsInstant } = await import('../src/shared/icsExport.ts')
 const { isAutoBackupFileName } = await import('../src/shared/backupNames.ts')
+const { isUnsafeArchivePath } = await import('../src/shared/backupPaths.ts')
 const { MCP_CLIENT_TEMPLATES, MCP_SERVER_KEY, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
 const {
   ATTACHMENT_MAX_BYTES,
@@ -724,10 +725,14 @@ console.log('=== 自定义重复：parse/build 往返真值表 ===')
   const table = [
     ['polaris-auto-2026-11-19T02-00-00-000Z.json', true],
     ['polaris-auto-2026-01-01T00-00-00-000Z.json', true],
+    ['polaris-auto-2026-11-19T02-00-00-000Z.zip', true],
+    ['polaris-auto-2026-01-01T00-00-00-000Z.zip', true],
     ['', false],
     ['polaris-auto-.json', false],
+    ['polaris-auto-.zip', false],
     ['polaris-auto-2026-11-19T02-00-00-000Z.json.tmp', false],
     ['polaris-auto-2026-11-19T02-00-00-000Z.JSON', false],
+    ['polaris-auto-2026-11-19T02-00-00-000Z.ZIP', false],
     ['polaris-backup-2026-11-19T02-00-00-000Z.json', false],
     ['../polaris-auto-2026-11-19T02-00-00-000Z.json', false],
     ['..\\polaris-auto-2026-11-19T02-00-00-000Z.json', false],
@@ -740,6 +745,28 @@ console.log('=== 自定义重复：parse/build 往返真值表 ===')
   for (const [name, want] of table) {
     const got = isAutoBackupFileName(name)
     assert(got === want, `备份文件名 ${JSON.stringify(name)} → ${want}` + (got === want ? '' : `（实得 ${got}）`))
+  }
+}
+
+// ---------- ZIP 条目路径门禁（备份导入安全边界） ----------
+{
+  const table = [
+    ['manifest.json', false],
+    ['attachments/abc/def.png', false],
+    ['../evil.txt', true],
+    ['attachments/../../evil.txt', true],
+    ['/abs/evil.txt', true],
+    ['C:/evil.txt', true],
+    ['C:\\evil.txt', true],
+    ['attachments\\abc\\def.png', true],
+    ['attachments//def.png', true],
+    ['attachments/./def.png', true],
+    ['attachments/a\u0000b', true],
+    ['', true]
+  ]
+  for (const [name, want] of table) {
+    const got = isUnsafeArchivePath(name)
+    assert(got === want, `ZIP 路径 ${JSON.stringify(name)} → unsafe=${want}` + (got === want ? '' : `（实得 ${got}）`))
   }
 }
 

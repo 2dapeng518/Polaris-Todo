@@ -22,6 +22,7 @@ import {
 } from '../../shared/quickAddParse'
 import { isPurgeable } from '../../shared/retention'
 import { isAutoBackupFileName } from '../../shared/backupNames'
+import { isUnsafeArchivePath } from '../../shared/backupPaths'
 import {
   buildCustomRecurrence,
   nextMonthlyClamped,
@@ -662,17 +663,22 @@ export function runRetentionAssertions(): boolean {
   return ok
 }
 
-// 自动备份文件名校验真值表：合法名只有一种形状（前缀 + 连字符化 ISO 时间戳 + .json）。
-// 路径穿越/分隔符/未替换的冒号点/首尾杂物一律拒绝——这是 backups:import/save-as
-// 的唯一入口门禁，期望全部字面量。与 scripts/verify-pure.mjs 逐字镜像。
+// 自动备份文件名校验真值表：合法名是前缀 + 连字符化 ISO 时间戳 + .zip（完整备份）
+// 或 .json（旧版任务数据备份）。路径穿越/分隔符/未替换的冒号点/首尾杂物一律拒绝——
+// 这是 backups:import/save-as 的唯一入口门禁，期望全部字面量。与
+// scripts/verify-pure.mjs 逐字镜像。
 export function runBackupNameAssertions(): boolean {
   const table: Array<[string, boolean]> = [
     ['polaris-auto-2026-11-19T02-00-00-000Z.json', true],
     ['polaris-auto-2026-01-01T00-00-00-000Z.json', true],
+    ['polaris-auto-2026-11-19T02-00-00-000Z.zip', true],
+    ['polaris-auto-2026-01-01T00-00-00-000Z.zip', true],
     ['', false],
     ['polaris-auto-.json', false],
+    ['polaris-auto-.zip', false],
     ['polaris-auto-2026-11-19T02-00-00-000Z.json.tmp', false],
     ['polaris-auto-2026-11-19T02-00-00-000Z.JSON', false],
+    ['polaris-auto-2026-11-19T02-00-00-000Z.ZIP', false],
     ['polaris-backup-2026-11-19T02-00-00-000Z.json', false],
     ['../polaris-auto-2026-11-19T02-00-00-000Z.json', false],
     ['..\polaris-auto-2026-11-19T02-00-00-000Z.json', false],
@@ -690,6 +696,29 @@ export function runBackupNameAssertions(): boolean {
     if (got !== want) {
       ok = false
       console.error('BACKUP_NAME_CASE_FAIL', JSON.stringify({ name, got, want }))
+    }
+  }
+
+  // ZIP 条目路径门禁：导入解压前必须挡住越界路径。
+  const archivePaths: Array<[string, boolean]> = [
+    ['manifest.json', false],
+    ['attachments/abc/def.png', false],
+    ['../evil.txt', true],
+    ['attachments/../../evil.txt', true],
+    ['/abs/evil.txt', true],
+    ['C:/evil.txt', true],
+    ['C:\\evil.txt', true],
+    ['attachments\\abc\\def.png', true],
+    ['attachments//def.png', true],
+    ['attachments/./def.png', true],
+    ['attachments/a\u0000b', true],
+    ['', true]
+  ]
+  for (const [name, want] of archivePaths) {
+    const got = isUnsafeArchivePath(name)
+    if (got !== want) {
+      ok = false
+      console.error('BACKUP_PATH_CASE_FAIL', JSON.stringify({ name, got, want }))
     }
   }
   return ok

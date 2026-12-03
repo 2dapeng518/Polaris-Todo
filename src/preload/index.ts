@@ -88,7 +88,9 @@ const api: PolarisApi = {
     openDataDir: (): Promise<OpenDataDirResult> => ipcRenderer.invoke('backups:open-data-dir'),
     delete: (name: string): Promise<AutoBackupDeleteResult> => ipcRenderer.invoke('backups:delete', name),
     getInterval: (): Promise<number> => ipcRenderer.invoke('backups:get-interval'),
-    setInterval: (hours: number): Promise<number> => ipcRenderer.invoke('backups:set-interval', hours)
+    setInterval: (hours: number): Promise<number> => ipcRenderer.invoke('backups:set-interval', hours),
+    getQuota: (): Promise<number> => ipcRenderer.invoke('backups:get-quota'),
+    setQuota: (bytes: number): Promise<number> => ipcRenderer.invoke('backups:set-quota', bytes)
   },
   dataLocation: {
     getState: (): Promise<DataLocationState> => ipcRenderer.invoke('data-location:get'),

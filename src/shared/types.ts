@@ -185,10 +185,23 @@ export type UpdateProjectInput = {
  *  backup has no such field at all. */
 export type BackupTask = Omit<Task, 'subtaskTotal' | 'subtaskDone' | 'attachmentCount' | 'tags'>
 
+/** Attachment metadata carried by schema 5 backups. Bytes live beside the
+ *  manifest (ZIP entry / automatic-backup bundle), never inline in JSON. */
+export type BackupAttachment = {
+  id: string
+  taskId: string
+  fileName: string
+  mimeType: string
+  size: number
+  storedName: string
+  createdAt: string
+}
+
 /** schemaVersion 4 added the task time window (startAt/endAt/allDay). Imports
- *  still accept versions 1–3, where those fields are absent and mean "unset". */
+ *  still accept versions 1–3, where those fields are absent and mean "unset".
+ *  schemaVersion 5 adds attachment metadata; the files travel beside it. */
 export type BackupData = {
-  schemaVersion: 4
+  schemaVersion: 5
   app: 'polaris'
   exportedAt: string
   projects: Project[]
@@ -196,6 +209,7 @@ export type BackupData = {
   tags: Tag[]
   taskTags: TaskTag[]
   subtasks: Subtask[]
+  attachments: BackupAttachment[]
 }
 
 /** One row of the task_tags join table. */
@@ -219,6 +233,9 @@ export type ImportResult = {
   tagsSkipped?: number
   taskTagsImported?: number
   taskTagsSkipped?: number
+  attachmentsImported?: number
+  attachmentsSkipped?: number
+  attachmentsMissing?: number
   error?: string
 }
 
@@ -424,6 +441,10 @@ export type PolarisApi = {
     getInterval: () => Promise<number>
     /** 设置自动备份周期（只接受预设档位），返回落库后的生效值。 */
     setInterval: (hours: number) => Promise<number>
+    /** 自动备份空间软配额（字节；0 = 不限）。 */
+    getQuota: () => Promise<number>
+    /** 设置自动备份空间软配额（字节；0 = 不限），返回落库后的生效值。 */
+    setQuota: (bytes: number) => Promise<number>
   }
   dataLocation: {
     /** 只读快照：当前数据目录 / 默认目录 / 待确认 offer / 启动回退错误。 */

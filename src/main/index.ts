@@ -1,16 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, protocol, screen, shell, type WebContents } from 'electron'
 import log from 'electron-log/main'
-import { join } from 'node:path'
-import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { join, extname } from 'node:path'
+import { copyFile, mkdir, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
+import { importFullBackup, readBackupJson, readBackupZip, writeBackupZip } from './backup'
+import { backupSchema } from './backupSchema'
 import { getAutoStartState, setAutoStartState } from './autostart'
 import {
   exportBackup,
   getMeta,
   getWriteRevision,
-  importBackup,
   loadSampleTasks,
 
   closeDatabase,
@@ -64,7 +64,7 @@ import {
 import { getCurrentTheme, initAppTheme, setCurrentTheme, themeBackgroundColor } from './theme'
 import { getCurrentLocale, initAppLocale, setCurrentLocale } from './locale'
 import { translate, type Locale } from '../shared/i18n'
-import type { BackupData } from '../shared/types'
+import type { ImportResult } from '../shared/types'
 import { AUTO_BACKUP_PREFIX, isAutoBackupFileName } from '../shared/backupNames'
 import { defaultKeysFor, isAppShortcutId, isValidAppKeys, normalizeKeys } from '../shared/shortcuts'
 import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
@@ -98,83 +98,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.polaris.todo')
 
 // 仅类型导出：harness 的 HarnessContext 要引用同一份 schema 类型（safeParse
 // 检查 v1/v2 缺省字段）。类型在编译期擦除，不产生任何运行时反向依赖。
-export type BackupSchema = typeof backupSchema
-
-// 日期字段必须可解析：备份可能被手改或由第三方工具生成，而渲染层直接
-// new Date(...) 后交给 date-fns format，非法值会抛 RangeError 并卸掉整棵
-// React 树；同 ID 重导又会被跳过，应用内再也修不好。这里与 ipc.ts 的
-// dateTimeSchema 同一把尺子：宁可整份拒绝，也不把坏行写进库。
-const backupDateTimeSchema = z
-  .string()
-  .refine((value) => !Number.isNaN(Date.parse(value)), '日期无效')
-
-// 备份文件整体校验：版本号/来源标识 + 项目/任务字段，重复任务必须带截止。
-// 校验通过才落库，非法文件整体拒绝，绝不部分写入。
-const backupTaskSchema = z
-  .object({
-    id: z.string().min(1),
-    title: z.string().min(1).max(500),
-    notes: z.string().max(20000),
-    completed: z.boolean(),
-    completedAt: backupDateTimeSchema.nullable(),
-    dueAt: backupDateTimeSchema.nullable(),
-    // v4 起带计划时间段；v1–v3 旧备份没有这三个字段，缺省即「未设置」。
-    startAt: backupDateTimeSchema.nullable().optional().default(null),
-    endAt: backupDateTimeSchema.nullable().optional().default(null),
-    allDay: z.boolean().optional().default(false),
-    remindAt: backupDateTimeSchema.nullable(),
-    remindedAt: backupDateTimeSchema.nullable(),
-    recurrenceRule: z.string().nullable(),
-    projectId: z.string().nullable(),
-    priority: z.number().int().min(0).max(3),
-    createdAt: backupDateTimeSchema,
-    updatedAt: backupDateTimeSchema,
-    deletedAt: backupDateTimeSchema.nullable()
-  })
-  .refine((task) => !task.recurrenceRule || task.dueAt, '重复任务需要截止时间')
-
-const backupSubtaskSchema = z.object({
-  id: z.string().min(1),
-  taskId: z.string().min(1),
-  title: z.string().min(1).max(500),
-  completed: z.boolean(),
-  sortOrder: z.number().int(),
-  createdAt: z.string()
-})
-
-const backupTagSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).max(40),
-  createdAt: z.string()
-})
-
-const backupTaskTagSchema = z.object({
-  taskId: z.string().min(1),
-  tagId: z.string().min(1)
-})
-
-const backupSchema = z.object({
-  // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段。
-  schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-  app: z.literal('polaris'),
-  exportedAt: z.string(),
-  projects: z.array(
-    z.object({
-      id: z.string().min(1),
-      name: z.string().min(1).max(80),
-      color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-      sortOrder: z.number().int(),
-      createdAt: z.string(),
-      updatedAt: z.string()
-    })
-  ),
-  tasks: z.array(backupTaskSchema),
-  // 旧备份没有这两个字段，缺省即「没有标签数据」。
-  tags: z.array(backupTagSchema).optional().default([]),
-  taskTags: z.array(backupTaskTagSchema).optional().default([]),
-  // 旧备份没有这个字段，缺省即「没有子任务数据」。
-  subtasks: z.array(backupSubtaskSchema).optional().default([])
-})
+export type { BackupSchema } from './backupSchema'
 
 // 原子写：先写同目录临时文件再 rename（同文件系统内 rename 是原子操作），
 // 避免导出写到一半崩溃留下半截备份。失败时清理临时文件，不留垃圾。
@@ -253,29 +177,38 @@ process.on('uncaughtException', (error) => {
   log.error('Polaris uncaught exception:', error)
 })
 
-// data:export 与启动自动备份共用的同一份序列化逻辑，不新造格式。
-function buildBackupPayload(): BackupData {
-  const { projects, tasks, tags, taskTags, subtasks } = exportBackup()
-  return {
-    schemaVersion: 4,
-    app: 'polaris',
-    exportedAt: new Date().toISOString(),
-    projects,
-    tasks,
-    tags,
-    taskTags,
-    subtasks
-  }
-}
-
 // 自动备份：启动时 + 运行期每小时兜底检查，最新一份超过设定周期（或不存在）
-// 才写一份，复用导出序列化 + 原子写，保留最近 21 份（固定份数上限）。
+// 才写一份完整 ZIP（含附件），保留最近 21 份（固定份数上限）。
 // 周期可配（meta auto_backup_interval_hours，0 = 关闭），存 meta 表不进迁移；
 // 运行期兜底修掉「托盘长驻几天不重启就不备份」的空窗。失败只留痕，不阻塞启动。
 const AUTO_BACKUP_KEEP = 21
 const AUTO_BACKUP_INTERVAL_META = 'auto_backup_interval_hours'
 const AUTO_BACKUP_INTERVAL_CHOICES = [0, 12, 24, 72, 168]
+const AUTO_BACKUP_QUOTA_META = 'auto_backup_quota_bytes'
+// 30 GB：单份 10 GB 时刚好保留 3 份。0 表示不限；用户可在设置页手动改。
+const AUTO_BACKUP_QUOTA_DEFAULT = 30 * 1024 * 1024 * 1024
+const AUTO_BACKUP_QUOTA_MAX = 1024 * 1024 * 1024 * 1024
 const AUTO_BACKUP_CHECK_MS = 60 * 60 * 1000
+
+function readAutoBackupQuotaBytes(): number {
+  const stored = getMeta(AUTO_BACKUP_QUOTA_META)
+  const raw = stored === null ? NaN : Number(stored)
+  if (Number.isInteger(raw) && raw >= 0 && raw <= AUTO_BACKUP_QUOTA_MAX) return raw
+  return AUTO_BACKUP_QUOTA_DEFAULT
+}
+
+async function autoBackupUsageBytes(dir: string): Promise<number> {
+  let total = 0
+  for (const name of await readdir(dir).catch(() => [] as string[])) {
+    if (!isAutoBackupFileName(name)) continue
+    try {
+      total += (await stat(join(dir, name))).size
+    } catch {
+      // 文件在扫描与 stat 之间被删：跳过。
+    }
+  }
+  return total
+}
 
 function readAutoBackupIntervalHours(): number {
   // 没设置过（键不存在）要落到默认档：getMeta 对缺失键返回 null，而 Number(null)
@@ -291,9 +224,10 @@ async function runAutoBackup(): Promise<void> {
     if (intervalHours <= 0) return
     const dir = join(getDataDirectory(), 'backups')
     await mkdir(dir, { recursive: true })
+    // 旧 JSON 备份继续参与「最近一份」判断与保留清理；新备份统一写 ZIP。
     const listBackups = async (): Promise<string[]> =>
       (await readdir(dir))
-        .filter((name) => name.startsWith(AUTO_BACKUP_PREFIX) && name.endsWith('.json'))
+        .filter((name) => name.startsWith(AUTO_BACKUP_PREFIX) && /\.(json|zip)$/.test(name))
         .sort()
     const existing = await listBackups()
     const latest = existing[existing.length - 1]
@@ -301,12 +235,29 @@ async function runAutoBackup(): Promise<void> {
       const info = await stat(join(dir, latest))
       if (Date.now() - info.mtimeMs < intervalHours * 60 * 60 * 1000) return
     }
+    // 软配额：达到上限只暂停新的自动备份，绝不偷偷删旧份；清理交给用户。
+    const quota = readAutoBackupQuotaBytes()
+    if (quota > 0) {
+      const usage = await autoBackupUsageBytes(dir)
+      if (usage >= quota) {
+        log.info(
+          'Polaris auto backup paused: quota reached',
+          `${usage}/${quota} bytes`
+        )
+        return
+      }
+    }
     // 文件名用 ISO 时间戳（冒号/点换成连字符，Windows 合法），字典序即时间序。
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const backupName = `${AUTO_BACKUP_PREFIX}${stamp}.json`
-    await writeFileAtomic(join(dir, backupName), JSON.stringify(buildBackupPayload(), null, 2))
+    const backupName = `${AUTO_BACKUP_PREFIX}${stamp}.zip`
+    const result = await writeBackupZip(join(dir, backupName))
     // 里程碑留痕：备份写成才记一条，跳过（周期内已有）不记，不刷屏。
-    log.info('Polaris auto backup written:', backupName)
+    log.info(
+      'Polaris auto backup written:',
+      backupName,
+      `attachments=${result.attachments}`,
+      result.missing > 0 ? `missing=${result.missing}` : ''
+    )
     const after = await listBackups()
     for (const name of after.slice(0, Math.max(0, after.length - AUTO_BACKUP_KEEP))) {
       await unlink(join(dir, name)).catch(() => {})
@@ -848,20 +799,51 @@ app.whenReady().then(() => {
   // 单行主键 SELECT。渲染层 focus 时先比对它，变了才全量重拉（迁移 7 触发器维护）。
   ipcMain.handle('data:revision', () => getWriteRevision())
 
+  // 完整备份统一走 ZIP（manifest + attachments/）；旧 JSON 仍可导入。
+  const importBackupFile = async (filePath: string): Promise<ImportResult> => {
+    const extension = extname(filePath).toLowerCase()
+    if (extension === '.zip') {
+      const archive = await readBackupZip(filePath)
+      try {
+        const counts = await importFullBackup(archive.manifest, (attachment) =>
+          archive.files.get(`attachments/${attachment.taskId}/${attachment.storedName}`) ?? null
+        )
+        rescheduleReminderScheduler()
+        return { ok: true, ...counts }
+      } finally {
+        await rm(archive.tempDir, { recursive: true, force: true }).catch(() => {})
+      }
+    }
+
+    // 旧 JSON / 手工清单：没有附件文件，附件缺失计数会如实返回。
+    const info = await stat(filePath)
+    if (info.size > IMPORT_JSON_MAX_BYTES) {
+      return {
+        ok: false,
+        error: translate(getCurrentLocale(), 'native.importTooLarge', {
+          limit: IMPORT_JSON_MAX_BYTES / (1024 * 1024)
+        })
+      }
+    }
+    const parsed = await readBackupJson(filePath)
+    const counts = await importFullBackup(parsed, () => null)
+    rescheduleReminderScheduler()
+    return { ok: true, ...counts }
+  }
+
   ipcMain.handle('data:export', async (event) => {
     try {
-      // 与启动自动备份共用同一份序列化（buildBackupPayload），不新造格式。
-      const backup = buildBackupPayload()
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       const target = await showSaveDialogSafe({
         title: translate(getCurrentLocale(), 'native.exportTitle'),
-        defaultPath: `polaris-backup-${stamp}.json`,
+        defaultPath: `polaris-backup-${stamp}.zip`,
         filters: [
-          { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
+          { name: translate(getCurrentLocale(), 'native.backupFilter'), extensions: ['zip'] }
         ]
       }, event.sender)
       if (target.canceled || !target.filePath) return { saved: false }
-      await writeFileAtomic(target.filePath, JSON.stringify(backup, null, 2))
+      const result = await writeBackupZip(target.filePath)
+      log.info('Polaris full backup written:', target.filePath, `attachments=${result.attachments}`)
       return { saved: true, path: target.filePath }
     } catch (error) {
       return { saved: false, error: String(error) }
@@ -874,25 +856,12 @@ app.whenReady().then(() => {
         title: translate(getCurrentLocale(), 'native.importTitle'),
         properties: ['openFile'],
         filters: [
+          { name: translate(getCurrentLocale(), 'native.backupFilter'), extensions: ['zip'] },
           { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
         ]
       }, event.sender)
       if (source.canceled || !source.filePaths[0]) return { ok: false, canceled: true }
-      // readFile 前先查大小：超过 50MB 明确拒绝，不整文件读进内存。
-      const info = await stat(source.filePaths[0])
-      if (info.size > IMPORT_JSON_MAX_BYTES) {
-        return {
-          ok: false,
-          error: translate(getCurrentLocale(), 'native.importTooLarge', {
-            limit: IMPORT_JSON_MAX_BYTES / (1024 * 1024)
-          })
-        }
-      }
-      const raw = await readFile(source.filePaths[0], 'utf8')
-      const parsed = backupSchema.parse(JSON.parse(raw))
-      const counts = importBackup(parsed)
-      rescheduleReminderScheduler()
-      return { ok: true, ...counts }
+      return await importBackupFile(source.filePaths[0])
     } catch (error) {
       return { ok: false, error: String(error) }
     }
@@ -930,22 +899,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('backups:import', async (_event, name: unknown) => {
     try {
-      const filePath = join(backupsDir(), assertAutoBackupName(name))
-      // 与 data:import 同一套大小门禁与校验链，不另造导入语义。
-      const info = await stat(filePath)
-      if (info.size > IMPORT_JSON_MAX_BYTES) {
-        return {
-          ok: false,
-          error: translate(getCurrentLocale(), 'native.importTooLarge', {
-            limit: IMPORT_JSON_MAX_BYTES / (1024 * 1024)
-          })
-        }
-      }
-      const raw = await readFile(filePath, 'utf8')
-      const parsed = backupSchema.parse(JSON.parse(raw))
-      const counts = importBackup(parsed)
-      rescheduleReminderScheduler()
-      return { ok: true, ...counts }
+      return await importBackupFile(join(backupsDir(), assertAutoBackupName(name)))
     } catch (error) {
       return { ok: false, error: String(error) }
     }
@@ -955,24 +909,18 @@ app.whenReady().then(() => {
     try {
       const fileName = assertAutoBackupName(name)
       const filePath = join(backupsDir(), fileName)
-      const info = await stat(filePath)
-      if (info.size > IMPORT_JSON_MAX_BYTES) {
-        return {
-          saved: false,
-          error: translate(getCurrentLocale(), 'native.importTooLarge', {
-            limit: IMPORT_JSON_MAX_BYTES / (1024 * 1024)
-          })
-        }
-      }
+      const extension = extname(fileName).toLowerCase()
       const target = await showSaveDialogSafe({
         title: translate(getCurrentLocale(), 'native.exportTitle'),
         defaultPath: fileName,
         filters: [
-          { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
+          extension === '.zip'
+            ? { name: translate(getCurrentLocale(), 'native.backupFilter'), extensions: ['zip'] }
+            : { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
         ]
       }, event.sender)
       if (target.canceled || !target.filePath) return { saved: false }
-      await writeFileAtomic(target.filePath, await readFile(filePath, 'utf8'))
+      await copyFile(filePath, target.filePath)
       return { saved: true, path: target.filePath }
     } catch (error) {
       return { saved: false, error: String(error) }
@@ -1017,6 +965,22 @@ app.whenReady().then(() => {
       log.info('Polaris auto backup interval set:', hours)
     }
     return readAutoBackupIntervalHours()
+  })
+
+  // 空间配额：0 = 不限；只接受整数字节，非法值原样返回当前生效值。
+  ipcMain.handle('backups:get-quota', () => readAutoBackupQuotaBytes())
+
+  ipcMain.handle('backups:set-quota', (_event, bytes: unknown) => {
+    if (
+      typeof bytes === 'number' &&
+      Number.isInteger(bytes) &&
+      bytes >= 0 &&
+      bytes <= AUTO_BACKUP_QUOTA_MAX
+    ) {
+      setMeta(AUTO_BACKUP_QUOTA_META, String(bytes))
+      log.info('Polaris auto backup quota set:', bytes)
+    }
+    return readAutoBackupQuotaBytes()
   })
 
   ipcMain.handle('app:open-notices-dir', async () => {
