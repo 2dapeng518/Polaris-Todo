@@ -452,6 +452,20 @@ function migrate(): void {
     })()
     version = 9
   }
+
+  if (version < 10) {
+    // 重复推进锚点（0.45.0）：'due' 按到期日（既有默认），'completion' 按完成日
+    // ——完成时以完成时刻为序列锚点重新起算。旧行与旧备份一律回落到 due；
+    // 没有重复规则时该字段无意义。照 v4/v8 的加列写法（探测 + ALTER，同事务盖章）。
+    db.transaction(() => {
+      const columns = db.prepare('PRAGMA table_info(tasks)').all() as Array<{ name: string }>
+      if (!columns.some((column) => column.name === 'recurrence_anchor')) {
+        db.exec("ALTER TABLE tasks ADD COLUMN recurrence_anchor TEXT NOT NULL DEFAULT 'due'")
+      }
+      db.pragma('user_version = 10')
+    })()
+    version = 10
+  }
 }
 
 // 当前写修订号：单行主键 SELECT，focus 门控的廉价探针。键缺失（理论上只有
@@ -694,6 +708,7 @@ type TaskRow = {
   remind_at: string | null
   reminded_at: string | null
   recurrence_rule: string | null
+  recurrence_anchor: string | null
   project_id: string | null
   priority: number
   created_at: string
@@ -764,6 +779,8 @@ function mapTask(row: TaskRow): Task {
     remindAt: row.remind_at,
     remindedAt: row.reminded_at,
     recurrenceRule: row.recurrence_rule,
+    // 迁移 10 之前的行与任何未知值都按到期日处理，宁可回到既有语义也不抛错。
+    recurrenceAnchor: row.recurrence_anchor === 'completion' ? 'completion' : 'due',
     projectId: row.project_id,
     priority: row.priority,
     createdAt: row.created_at,
@@ -1144,8 +1161,8 @@ export function importBackup(data: {
     'INSERT INTO projects (id, name, color, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
   )
   const insertTask = db.prepare(`
-    INSERT INTO tasks (id, title, notes, completed, completed_at, due_at, start_at, end_at, all_day, remind_at, reminded_at, recurrence_rule, project_id, priority, created_at, updated_at, deleted_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO tasks (id, title, notes, completed, completed_at, due_at, start_at, end_at, all_day, remind_at, reminded_at, recurrence_rule, recurrence_anchor, project_id, priority, created_at, updated_at, deleted_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const insertTag = db.prepare('INSERT INTO tags (id, name, created_at) VALUES (?, ?, ?)')
   const insertTaskTag = db.prepare('INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)')
@@ -1182,6 +1199,7 @@ export function importBackup(data: {
         task.remindAt,
         task.remindedAt,
         task.recurrenceRule,
+        task.recurrenceAnchor === 'completion' ? 'completion' : 'due',
         projectId,
         task.priority,
         task.createdAt,
@@ -1257,8 +1275,8 @@ export function createTask(input: CreateTaskInput): Task {
   const now = new Date().toISOString()
 
   db.prepare(`
-    INSERT INTO tasks (id, title, notes, completed, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, project_id, priority, created_at, updated_at, deleted_at)
-    VALUES (?, ?, '', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    INSERT INTO tasks (id, title, notes, completed, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, recurrence_anchor, project_id, priority, created_at, updated_at, deleted_at)
+    VALUES (?, ?, '', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
   `).run(
     id,
     title,
@@ -1268,6 +1286,7 @@ export function createTask(input: CreateTaskInput): Task {
     input.allDay ? 1 : 0,
     input.remindAt ?? null,
     input.recurrenceRule ?? null,
+    input.recurrenceAnchor ?? 'due',
     input.projectId ?? null,
     input.priority ?? 0,
     now,
@@ -1300,6 +1319,8 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
     remindedAt: reminderChanged ? null : existing.remindedAt,
     recurrenceRule:
       input.recurrenceRule !== undefined ? input.recurrenceRule : existing.recurrenceRule,
+    recurrenceAnchor:
+      input.recurrenceAnchor !== undefined ? input.recurrenceAnchor : existing.recurrenceAnchor,
     projectId: input.projectId !== undefined ? input.projectId : existing.projectId,
     priority: input.priority !== undefined ? input.priority : existing.priority
   }
@@ -1311,7 +1332,7 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
     input.completed === true && !existing.completed && next.recurrenceRule && next.dueAt
   )
   const nextDate = completingRecurrence
-    ? nextOccurrence(next.dueAt, next.recurrenceRule)
+    ? nextOccurrence(next.dueAt, next.recurrenceRule, new Date(), next.recurrenceAnchor)
     : null
   const reminderOffset =
     next.dueAt && next.remindAt
@@ -1378,7 +1399,7 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
   const write = db.transaction(() => {
     db.prepare(`
       UPDATE tasks
-      SET title = ?, notes = ?, completed = ?, completed_at = ?, due_at = ?, start_at = ?, end_at = ?, all_day = ?, remind_at = ?, reminded_at = ?, recurrence_rule = ?, project_id = ?, priority = ?, updated_at = ?
+      SET title = ?, notes = ?, completed = ?, completed_at = ?, due_at = ?, start_at = ?, end_at = ?, all_day = ?, remind_at = ?, reminded_at = ?, recurrence_rule = ?, recurrence_anchor = ?, project_id = ?, priority = ?, updated_at = ?
       WHERE id = ?
     `).run(
       next.title,
@@ -1392,6 +1413,7 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
       next.remindAt,
       next.remindedAt,
       storedRule,
+      next.recurrenceAnchor,
       next.projectId,
       next.priority,
       now,
@@ -1408,8 +1430,8 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
     if (nextDate) {
       spawnedId = randomUUID()
       db.prepare(`
-        INSERT INTO tasks (id, title, notes, completed, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, project_id, priority, created_at, updated_at, deleted_at)
-        VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        INSERT INTO tasks (id, title, notes, completed, due_at, start_at, end_at, all_day, remind_at, recurrence_rule, recurrence_anchor, project_id, priority, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
       `).run(
         spawnedId,
         next.title,
@@ -1420,6 +1442,7 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
         next.allDay ? 1 : 0,
         spawnedRemindAt,
         next.recurrenceRule,
+        next.recurrenceAnchor,
         next.projectId,
         next.priority,
         now,

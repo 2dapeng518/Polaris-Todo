@@ -7406,6 +7406,18 @@ button.calendar-daynum:hover {
   white-space: nowrap;
 }
 
+/* 非标题命中的来源标记（项目 / 备注）：小号描边 chip，和标题同一行。 */
+.command-match {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: 500;
+  vertical-align: 1px;
+}
+
 .command-subtitle {
   overflow: hidden;
   color: var(--text-tertiary);

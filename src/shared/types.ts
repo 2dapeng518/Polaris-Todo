@@ -1,4 +1,5 @@
 import type { SettingsSection } from './settings'
+import type { RecurrenceAnchor } from './recurrence'
 
 export type { SettingsSection }
 
@@ -24,6 +25,9 @@ export type Task = {
   remindAt: string | null
   remindedAt: string | null
   recurrenceRule: string | null
+  /** 重复推进的锚点：'due'（默认，按到期日）或 'completion'（按完成日，
+   *  完成时以完成时刻为序列锚点重新起算）。无重复规则时字段无意义。 */
+  recurrenceAnchor: RecurrenceAnchor
   projectId: string | null
   priority: number
   createdAt: string
@@ -138,6 +142,7 @@ export type CreateTaskInput = {
   allDay?: boolean
   remindAt?: string | null
   recurrenceRule?: string | null
+  recurrenceAnchor?: RecurrenceAnchor
   projectId?: string | null
   priority?: number
 }
@@ -153,6 +158,7 @@ export type UpdateTaskInput = {
   allDay?: boolean
   remindAt?: string | null
   recurrenceRule?: string | null
+  recurrenceAnchor?: RecurrenceAnchor
   projectId?: string | null
   priority?: number
   /** Replacement semantics: the full desired tag set. Omitted leaves the
@@ -199,9 +205,10 @@ export type BackupAttachment = {
 
 /** schemaVersion 4 added the task time window (startAt/endAt/allDay). Imports
  *  still accept versions 1–3, where those fields are absent and mean "unset".
- *  schemaVersion 5 adds attachment metadata; the files travel beside it. */
+ *  schemaVersion 5 adds attachment metadata; the files travel beside it.
+ *  schemaVersion 6 adds the recurrence anchor (due | completion). */
 export type BackupData = {
-  schemaVersion: 5
+  schemaVersion: 6
   app: 'polaris'
   exportedAt: string
   projects: Project[]

@@ -826,6 +826,43 @@ export function runRecurrenceAssertions(): boolean {
       console.error('RECURRENCE_OCCURRENCE_FAIL', JSON.stringify({ due: key(due), rule, now: key(now), got, want }))
     }
   }
+  // 完成日锚点：以完成时刻（取到分钟）为序列锚点，提前/逾期完成都从完成那天
+  // 重新起算；月频仍走短月钳制。固定完成时钟 2026-11-12 10:30:45.500（周四）。
+  const completionNow = at(2026, 10, 12, 10, 30, 45, 500)
+  const completionTable: Array<[Date, string, Date, string]> = [
+    // 到期日在未来（提前完成）与已逾期，结果都从完成时刻起算：明天 10:30
+    [at(2026, 10, 20, 9), 'FREQ=DAILY', completionNow, '2026-11-13 10:30:0.0'],
+    [at(2026, 10, 1, 9), 'FREQ=DAILY', completionNow, '2026-11-13 10:30:0.0'],
+    // 间隔 3 天：完成日 +3 天
+    [at(2026, 10, 1, 9), 'FREQ=DAILY;INTERVAL=3', completionNow, '2026-11-15 10:30:0.0'],
+    // 每周：完成日 +7 天（同一星期几）
+    [at(2026, 10, 20, 9), 'FREQ=WEEKLY', completionNow, '2026-11-19 10:30:0.0'],
+    // 工作日：周四完成后 → 周五
+    [at(2026, 10, 9, 9), 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', completionNow, '2026-11-13 10:30:0.0'],
+    // 工作日：周五完成后 → 下周一（跳过周末）
+    [
+      at(2026, 10, 9, 9),
+      'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+      at(2026, 10, 13, 10, 30, 45, 500),
+      '2026-11-16 10:30:0.0'
+    ],
+    // 每月：从完成日的日号起算 → 12 月 12 日
+    [at(2026, 10, 1, 9), 'FREQ=MONTHLY', completionNow, '2026-12-12 10:30:0.0'],
+    // 每月：1 月 31 日完成 → 2 月钳到 28，不整月跳过
+    [at(2026, 0, 1, 9), 'FREQ=MONTHLY', at(2026, 0, 31, 10, 30, 45, 500), '2026-2-28 10:30:0.0'],
+    // 每年：完成日同月同日
+    [at(2026, 10, 1, 9), 'FREQ=YEARLY', completionNow, '2027-11-12 10:30:0.0']
+  ]
+  for (const [due, rule, completionTime, want] of completionTable) {
+    const got = key(nextOccurrence(due.toISOString(), rule, completionTime, 'completion'))
+    if (got !== want) {
+      ok = false
+      console.error(
+        'RECURRENCE_COMPLETION_FAIL',
+        JSON.stringify({ due: key(due), rule, now: key(completionTime), got, want })
+      )
+    }
+  }
   // 空入参 → null，不抛错。
   if (nextOccurrence(null, 'FREQ=DAILY', at(2026, 0, 1)) !== null) ok = false
   if (nextOccurrence(at(2026, 0, 1).toISOString(), null, at(2026, 0, 1)) !== null) ok = false

@@ -113,7 +113,7 @@ export function collectFullBackup(): FullBackup {
 
   return {
     manifest: {
-      schemaVersion: 5,
+      schemaVersion: 6,
       app: 'polaris',
       exportedAt: new Date().toISOString(),
       projects,

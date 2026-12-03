@@ -34,6 +34,8 @@ const backupTaskSchema = z
     remindAt: backupDateTimeSchema.nullable(),
     remindedAt: backupDateTimeSchema.nullable(),
     recurrenceRule: z.string().nullable(),
+    // v6 起带重复推进锚点；旧备份没有该字段，缺省即「按到期日」。
+    recurrenceAnchor: z.enum(['due', 'completion']).optional().default('due'),
     projectId: z.string().nullable(),
     priority: z.number().int().min(0).max(3),
     createdAt: backupDateTimeSchema,
@@ -75,13 +77,15 @@ const backupAttachmentSchema = z.object({
 })
 
 export const backupSchema = z.object({
-  // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段。
+  // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段，
+  // v5 起带附件元数据，v6 起带重复推进锚点。
   schemaVersion: z.union([
     z.literal(1),
     z.literal(2),
     z.literal(3),
     z.literal(4),
-    z.literal(5)
+    z.literal(5),
+    z.literal(6)
   ]),
   app: z.literal('polaris'),
   exportedAt: z.string(),

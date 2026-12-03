@@ -39,5 +39,7 @@ export const dialogs = {
   'palette.current': '当前',
   'palette.select': '选择',
   'palette.open': '打开',
-  'palette.close': '关闭'
+  'palette.close': '关闭',
+  'palette.matchProject': '项目',
+  'palette.matchNotes': '备注'
 }

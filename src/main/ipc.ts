@@ -44,6 +44,9 @@ const recurrenceRuleSchema = z
   .max(500)
   .refine((value) => isValidRecurrenceRule(value), '重复规则无效')
 
+// 重复推进锚点：due 按到期日（默认），completion 按完成日。
+const recurrenceAnchorSchema = z.enum(['due', 'completion'])
+
 const createTaskSchema = z.object({
   title: z.string().min(1).max(500),
   dueAt: dateTimeSchema.nullable().optional(),
@@ -52,6 +55,7 @@ const createTaskSchema = z.object({
   allDay: z.boolean().optional(),
   remindAt: dateTimeSchema.nullable().optional(),
   recurrenceRule: recurrenceRuleSchema.nullable().optional(),
+  recurrenceAnchor: recurrenceAnchorSchema.optional(),
   projectId: z.string().nullable().optional(),
   priority: z.number().int().min(0).max(3).optional()
 })
@@ -67,6 +71,7 @@ const updateTaskSchema = z.object({
   allDay: z.boolean().optional(),
   remindAt: dateTimeSchema.nullable().optional(),
   recurrenceRule: recurrenceRuleSchema.nullable().optional(),
+  recurrenceAnchor: recurrenceAnchorSchema.optional(),
   projectId: z.string().nullable().optional(),
   priority: z.number().int().min(0).max(3).optional(),
   tagIds: z.array(z.string().min(1)).max(50).optional()

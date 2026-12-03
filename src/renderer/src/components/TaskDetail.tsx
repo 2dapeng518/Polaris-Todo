@@ -255,7 +255,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
     ? projects.find((candidate) => candidate.id === task.projectId)
     : undefined
   const nextRecurrence = task.recurrenceRule
-    ? nextOccurrence(task.dueAt, task.recurrenceRule)
+    ? nextOccurrence(task.dueAt, task.recurrenceRule, new Date(), task.recurrenceAnchor)
     : null
 
   const markSaved = useCallback(() => {

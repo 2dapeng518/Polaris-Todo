@@ -13,10 +13,9 @@ import { formatDue } from '../../lib/dates'
 import { useLocale, useT } from '../../stores/useLocaleStore'
 import type { TaskPatch } from './types'
 
-// 首帧预估高度：标题行 + 预设 chips（不展开自定义编辑器时）的实测经验值，
-// 源自旧 TaskDetail.openPopover 的魔法数 220。展开编辑器后由 ResizeObserver
-// 按真实高度校正。
-export const REPEAT_ESTIMATED_HEIGHT = 220
+// 首帧预估高度：标题行 + 预设 chips + 推进方式行（不展开自定义编辑器时）的
+// 实测经验值。展开编辑器后由 ResizeObserver 按真实高度校正。
+export const REPEAT_ESTIMATED_HEIGHT = 266
 
 const FREQ_OPTIONS: Array<{ freq: CustomRecurrence['freq']; key: MessageKey }> = [
   { freq: 'DAILY', key: 'detail.unit.day' },
@@ -108,6 +107,26 @@ export function RepeatPopover({ task, nextRecurrence, onPatch }: RepeatPopoverPr
           {t('detail.custom')}
         </button>
       </div>
+
+      {/* 推进方式：按到期日从 due 起算；按完成日以完成时刻为序列锚点，
+          提前/逾期完成都从完成那天重新起算。只在有重复规则时可操作。 */}
+      {task.recurrenceRule && (
+        <div className="repeat-field">
+          <span className="repeat-field-label">{t('detail.anchor')}</span>
+          <div className="detail-chips" role="group" aria-label={t('detail.anchorAria')}>
+            {(['due', 'completion'] as const).map((value) => (
+              <button
+                key={value}
+                className={`detail-chip ${task.recurrenceAnchor === value ? 'active' : ''}`}
+                aria-pressed={task.recurrenceAnchor === value}
+                onClick={() => onPatch({ recurrenceAnchor: value })}
+              >
+                {t(value === 'due' ? 'detail.anchorDue' : 'detail.anchorCompletion')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {showEditor && task.dueAt && (
         <div className="repeat-custom">

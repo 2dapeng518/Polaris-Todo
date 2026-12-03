@@ -22,6 +22,7 @@ import {
   Trash2
 } from './Icon'
 import type { AppView } from '@shared/types'
+import { notesToPlainText } from '@shared/notesFormat'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useShortcutKeys } from '../stores/useShortcutsStore'
 import { displayKeys, eventMatchesKeys } from '../lib/shortcuts'
@@ -48,6 +49,8 @@ type TaskItem = {
   subtitle: string
   completed: boolean
   color?: string
+  /** 标题没命中、靠项目名或备注命中的结果：行内标出来源，用户才知道为什么它在这。 */
+  match?: 'project' | 'notes'
   run: () => void
 }
 
@@ -191,31 +194,57 @@ export function CommandPalette() {
       ? commands.filter((command) => command.label.toLowerCase().includes(normalized))
       : commands
 
-    const matchedTasks: TaskItem[] = normalized
-      ? tasks
-          .filter((task) => task.title.toLowerCase().includes(normalized))
-          .slice(0, 8)
-          .map((task) => {
-            const project = task.projectId
-              ? projects.find((candidate) => candidate.id === task.projectId)
-              : undefined
-            return {
-              kind: 'task',
-              id: task.id,
-              label: task.title,
-              subtitle: `${formatDue(task.dueAt, locale, {
-                timeExplicit: !task.allDay,
-                markOverdue: !task.completed && !task.allDay
-              })}${project ? ` · ${project.name}` : ''}`,
-              completed: task.completed,
-              color: project?.color,
-              run: () => {
-                selectTask(task.id)
-                close()
-              }
-            }
-          })
-      : []
+    // 任务搜索扩到项目名与备注：标题命中排最前，其次项目名，最后备注；
+    // 同权重保持 store 原顺序（Array.prototype.sort 稳定）。备注先剥成纯文本，
+    // 否则 HTML 标签（<p>、href 里的词）会造成假命中。
+    const scoredTasks: Array<{
+      task: (typeof tasks)[number]
+      project: (typeof projects)[number] | undefined
+      weight: number
+      index: number
+      match?: 'project' | 'notes'
+    }> = []
+    if (normalized) {
+      tasks.forEach((task, index) => {
+        const project = task.projectId
+          ? projects.find((candidate) => candidate.id === task.projectId)
+          : undefined
+        const titleHit = task.title.toLowerCase().includes(normalized)
+        const projectHit = !titleHit && Boolean(project?.name.toLowerCase().includes(normalized))
+        const notesHit =
+          !titleHit &&
+          !projectHit &&
+          task.notes.length > 0 &&
+          notesToPlainText(task.notes).toLowerCase().includes(normalized)
+        if (!titleHit && !projectHit && !notesHit) return
+        scoredTasks.push({
+          task,
+          project,
+          weight: titleHit ? 0 : projectHit ? 1 : 2,
+          index,
+          match: titleHit ? undefined : projectHit ? 'project' : 'notes'
+        })
+      })
+    }
+    const matchedTasks: TaskItem[] = scoredTasks
+      .sort((a, b) => a.weight - b.weight || a.index - b.index)
+      .slice(0, 8)
+      .map(({ task, project, match }) => ({
+        kind: 'task',
+        id: task.id,
+        label: task.title,
+        subtitle: `${formatDue(task.dueAt, locale, {
+          timeExplicit: !task.allDay,
+          markOverdue: !task.completed && !task.allDay
+        })}${project ? ` · ${project.name}` : ''}`,
+        completed: task.completed,
+        color: project?.color,
+        match,
+        run: () => {
+          selectTask(task.id)
+          close()
+        }
+      }))
 
     return [...matchedCommands, ...matchedTasks]
   }, [query, commands, tasks, projects, selectTask, setOpen, locale])
@@ -353,7 +382,14 @@ export function CommandPalette() {
                         <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
                       </span>
                       <span className="command-main">
-                        <span className="command-title">{item.label}</span>
+                        <span className="command-title">
+                          {item.label}
+                          {item.kind === 'task' && item.match && (
+                            <span className="command-match">
+                              {t(item.match === 'project' ? 'palette.matchProject' : 'palette.matchNotes')}
+                            </span>
+                          )}
+                        </span>
                         {item.kind === 'task' && (
                           <span className="command-subtitle">{item.subtitle}</span>
                         )}

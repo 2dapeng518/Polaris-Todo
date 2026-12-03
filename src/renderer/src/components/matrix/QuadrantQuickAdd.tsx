@@ -203,6 +203,7 @@ export function QuadrantQuickAdd({ quadrantId }: QuadrantQuickAddProps) {
     remindAt: null,
     remindedAt: null,
     recurrenceRule: null,
+    recurrenceAnchor: 'due',
     projectId,
     priority: defaults.priority,
     createdAt: '',

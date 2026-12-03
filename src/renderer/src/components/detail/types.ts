@@ -17,6 +17,7 @@ export type TaskPatch = Partial<
     | 'allDay'
     | 'remindAt'
     | 'recurrenceRule'
+    | 'recurrenceAnchor'
     | 'projectId'
     | 'priority'
   >

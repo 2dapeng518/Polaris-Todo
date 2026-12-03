@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.44.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.45.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -76,7 +76,7 @@ If you once installed the "all users" build under `C:\Program Files`, uninstall 
 - **Attachments**: drop files into the detail pane, paste a screenshot, or click "Add attachment" to pick several. Images show as thumbnails and open in a lightbox with name and size; other files show name and size and open in their default app. The limits are 20 MB per file and 20 files per task. Files live under `attachments/` in the data folder, move with the data folder, and are cleaned up when a task is deleted for good (or expires from the trash). Recurring instances don't inherit attachments; full ZIP backups and automatic backups include attachments, while CSV / ICS exports and legacy JSON backups don't carry attachment bytes.
 - **Subtasks**: a lightweight step list at the bottom of the detail pane. Enter keeps adding, each row checks off, renames inline, and deletes immediately. Task rows show "2/5"-style progress. A subtask is just a title and a done state; parent completion and subtask completion don't drive each other.
 - **Reminders** pop a self-drawn window in the bottom-right corner at the due time; the scheduler targets the next reminder time precisely instead of polling every 30 seconds, and you can complete the task or snooze 10 minutes. Reminders missed while the app was closed fire on the next launch.
-- **Recurring tasks**: daily, weekdays, weekly, monthly, yearly. Completing an instance keeps it and generates the next one. Reminders keep their offset from the due date, subtasks copy over reset to undone, and tags carry across.
+- **Recurring tasks**: daily, weekdays, weekly, monthly, yearly. Completing an instance keeps it and generates the next one. A task can advance from its due date or from its completion date — the latter re-anchors the series at the moment you complete it, so early and late completions both count forward from that day. Reminders keep their offset from the due date, subtasks copy over reset to undone, and tags carry across.
 - **Deletion is undoable.** For six seconds a bottom "Undo" toast waits (hovering or focusing pauses the timer), and `Ctrl Z` works too. Soft-deleted tasks sit in the trash for 30 days with per-item restore. "Delete forever" and "Empty trash" both ask for confirmation, and expired items are purged automatically.
 - **Failed writes never vanish silently.** When a save, check-off, delete, undo, or read fails, an error appears at the bottom and any un-persisted change rolls back. It clears after the next successful read or write, or you can dismiss it.
 
@@ -155,7 +155,7 @@ One pair per column, dark on top:
 |---|---|
 | `N` | Focus quick add (routes back to "Today" from Stats / Matrix / Calendar / Trash) |
 | `Ctrl Alt P` | Global hotkey: summon Polaris from any app, land on "Today", focus quick add (customizable and toggleable in Settings) |
-| `Ctrl K` | Open the command palette: search tasks, switch views, create tasks or projects, quick-switch themes |
+| `Ctrl K` | Open the command palette: search tasks (title, project, notes), switch views, create tasks or projects, quick-switch themes |
 | `Enter` | Save quick add / open the selected item |
 | `Tab` | Move from quick add to the recognition chips |
 | `Backspace` | On a recognition chip, cancel that recognition |

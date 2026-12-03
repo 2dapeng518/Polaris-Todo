@@ -1,7 +1,7 @@
 // 纯函数快速校验层：quick-add 解析 / 回收站保留期 / 重复规则 / CSV 导出 /
 // 附件限制与文件名清洗真值表。
 // 与 verify-datetime 同一套路 —— Node type-stripping 直接 import shared 纯函数、
-// 注入固定时钟，不启动 Electron，秒级反馈；CI（.github/workflows/ci.yml）已挂。
+// 注入固定时钟，不启动 Electron，秒级反馈；与 README「测试」一节的本地关口一致。
 // 用法：node scripts/verify-pure.mjs
 //
 // ⚠️ 同步维护：本脚本的表逐字移植自 src/main/harness/assertions.ts 的
@@ -674,6 +674,31 @@ console.log('=== 重复规则：月度钳制真值表（本地墙钟，期望字
     const got = key(nextOccurrence(due.toISOString(), rule, occNow))
     assert(got === want, `nextOccurrence(${key(due)}, ${rule}, ${key(occNow)}) = ${want}` + (got === want ? '' : `（实得 ${got}）`))
   }
+
+  console.log('=== 重复规则：完成日锚点真值表（提前/逾期都从完成时刻起算） ===')
+  // 逐字移植 runRecurrenceAssertions() 的完成日表：锚点取完成时刻（秒/毫秒归零），
+  // 月频仍走短月钳制。固定完成时钟 2026-11-12 10:30:45.500（周四）。
+  const completionNow = at(2026, 10, 12, 10, 30, 45, 500)
+  const completionTable = [
+    [at(2026, 10, 20, 9), 'FREQ=DAILY', completionNow, '2026-11-13 10:30:0.0'],
+    [at(2026, 10, 1, 9), 'FREQ=DAILY', completionNow, '2026-11-13 10:30:0.0'],
+    [at(2026, 10, 1, 9), 'FREQ=DAILY;INTERVAL=3', completionNow, '2026-11-15 10:30:0.0'],
+    [at(2026, 10, 20, 9), 'FREQ=WEEKLY', completionNow, '2026-11-19 10:30:0.0'],
+    [at(2026, 10, 9, 9), 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', completionNow, '2026-11-13 10:30:0.0'],
+    [at(2026, 10, 9, 9), 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', at(2026, 10, 13, 10, 30, 45, 500), '2026-11-16 10:30:0.0'],
+    [at(2026, 10, 1, 9), 'FREQ=MONTHLY', completionNow, '2026-12-12 10:30:0.0'],
+    [at(2026, 0, 1, 9), 'FREQ=MONTHLY', at(2026, 0, 31, 10, 30, 45, 500), '2026-2-28 10:30:0.0'],
+    [at(2026, 10, 1, 9), 'FREQ=YEARLY', completionNow, '2027-11-12 10:30:0.0']
+  ]
+  for (const [due, rule, completionTime, want] of completionTable) {
+    const got = key(nextOccurrence(due.toISOString(), rule, completionTime, 'completion'))
+    assert(
+      got === want,
+      `nextOccurrence(${key(due)}, ${rule}, ${key(completionTime)}, completion) = ${want}` +
+        (got === want ? '' : `（实得 ${got}）`)
+    )
+  }
+
   // 空入参 → null，不抛错。
   assert(nextOccurrence(null, 'FREQ=DAILY', at(2026, 0, 1)) === null, 'nextOccurrence(null due) = null')
   assert(nextOccurrence(at(2026, 0, 1).toISOString(), null, at(2026, 0, 1)) === null, 'nextOccurrence(null rule) = null')

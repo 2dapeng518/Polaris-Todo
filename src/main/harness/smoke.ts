@@ -2776,6 +2776,7 @@ export async function runSmokeTest(): Promise<void> {
           remindAt: null,
           remindedAt: null,
           recurrenceRule: null,
+          recurrenceAnchor: 'due',
           projectId: null,
           priority: 0,
           createdAt: statsLegacyAt,
@@ -4425,6 +4426,102 @@ export async function runSmokeTest(): Promise<void> {
     })()`)
     const customRepeatUiWorks = customRepeatResult?.ok === true
     if (!customRepeatUiWorks) console.error('CUSTOM_REPEAT_UI_FAIL', JSON.stringify(customRepeatResult))
+
+    // 命令面板深搜：标题命中排最前；备注/项目名命中也要出现并标出来源。
+    // 备注先剥 HTML，避免标签或链接里的词造成假命中。
+    const paletteDeepSearchResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      const project = await window.polaris.projects.create({ name: '冒烟深搜项目 ZQX', color: '#5EEAD4' });
+      const task = await window.polaris.tasks.create({ title: '冒烟深搜任务', dueAt: new Date().toISOString(), projectId: project.id });
+      try {
+        await window.polaris.tasks.update({ id: task.id, notes: '<p>独特备注词 QWX 只在这里</p>' });
+        window.dispatchEvent(new Event('focus'));
+        await sleep(500);
+        document.querySelector('.search-trigger').click();
+        const input = await waitFor(() => document.querySelector('.command-input'));
+        if (!input) throw new Error('palette input missing');
+        const setInput = (value) => {
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          setter.call(input, value);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        const chipOf = (query) => {
+          const row = [...document.querySelectorAll('.command-item')].find((el) => el.textContent.includes('冒烟深搜任务'));
+          return { found: Boolean(row), chip: row?.querySelector('.command-match')?.textContent ?? null };
+        };
+        setInput('QWX');
+        await sleep(400);
+        const notesHit = chipOf('QWX');
+        setInput('ZQX');
+        await sleep(400);
+        const projectHit = chipOf('ZQX');
+        setInput('冒烟深搜任务');
+        await sleep(400);
+        const titleHit = chipOf('冒烟深搜任务');
+        const ok = notesHit.found && notesHit.chip === '备注' &&
+          projectHit.found && projectHit.chip === '项目' &&
+          titleHit.found && titleHit.chip === null;
+        return { ok, notesHit, projectHit, titleHit };
+      } finally {
+        document.querySelector('.command-input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await window.polaris.tasks.remove(task.id).catch(() => {});
+        await window.polaris.tasks.deleteForever(task.id).catch(() => {});
+        await window.polaris.projects.remove(project.id).catch(() => {});
+      }
+    })()`)
+    const paletteDeepSearchWorks = paletteDeepSearchResult?.ok === true
+    if (!paletteDeepSearchWorks) console.error('PALETTE_DEEP_SEARCH_FAIL', JSON.stringify(paletteDeepSearchResult))
+
+    // 完成日锚定：弹层切「按完成日」落库，默认任务回落 due；完成时以完成时刻
+    // 为锚生成下一次（每天重复 → 现在 + 24 小时，分钟取整），spawned 继承锚点。
+    const recurrenceAnchorResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      const due = new Date(); due.setHours(23, 59, 0, 0);
+      const task = await window.polaris.tasks.create({ title: '冒烟完成日重复', dueAt: due.toISOString(), recurrenceRule: 'FREQ=DAILY' });
+      const plain = await window.polaris.tasks.create({ title: '冒烟默认锚点' });
+      try {
+        [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('全部任务')).click();
+        window.dispatchEvent(new Event('focus'));
+        if (!(await waitFor(() => findRow('冒烟完成日重复')))) throw new Error('row not found');
+        findRow('冒烟完成日重复').querySelector('.task-title').click();
+        await waitFor(() => document.querySelector('.detail-title'));
+        await sleep(300);
+        const repeatRow = [...document.querySelectorAll('.detail-row')].find((r) => r.textContent.includes('重复'));
+        if (!repeatRow) throw new Error('repeat row missing');
+        repeatRow.click();
+        const completionChip = await waitFor(() => [...document.querySelectorAll('.detail-chip')].find((c) => c.textContent === '按完成日'));
+        if (!completionChip) throw new Error('anchor chip missing');
+        completionChip.click();
+        await sleep(400);
+        const storedAnchor = (await window.polaris.tasks.list()).find((t) => t.id === task.id)?.recurrenceAnchor;
+        const plainAnchor = (await window.polaris.tasks.list()).find((t) => t.id === plain.id)?.recurrenceAnchor;
+        document.querySelector('.detail-close')?.click();
+        await sleep(300);
+        const completedAt = Date.now();
+        const result = await window.polaris.tasks.update({ id: task.id, completed: true });
+        const spawned = result?.spawned ?? null;
+        const diff = spawned?.dueAt ? new Date(spawned.dueAt).getTime() - completedAt : null;
+        const spawnOk = Boolean(spawned) && spawned.recurrenceAnchor === 'completion' &&
+          Boolean(spawned.dueAt) && typeof diff === 'number' && Math.abs(diff - 24 * 60 * 60 * 1000) <= 5 * 60 * 1000;
+        return { ok: storedAnchor === 'completion' && plainAnchor === 'due' && spawnOk,
+          storedAnchor, plainAnchor, spawnAnchor: spawned?.recurrenceAnchor ?? null, spawnedDue: spawned?.dueAt ?? null, diff };
+      } finally {
+        for (const id of [task.id, plain.id]) {
+          await window.polaris.tasks.remove(id).catch(() => {});
+          await window.polaris.tasks.deleteForever(id).catch(() => {});
+        }
+        // spawned 的 id 只有成功路径知道，按标题兜底清场（含未完成的下一实例）。
+        const rows = await window.polaris.tasks.list().catch(() => []);
+        for (const t of rows) {
+          if (t.title === '冒烟完成日重复') {
+            await window.polaris.tasks.remove(t.id).catch(() => {});
+            await window.polaris.tasks.deleteForever(t.id).catch(() => {});
+          }
+        }
+      }
+    })()`)
+    const recurrenceAnchorWorks = recurrenceAnchorResult?.ok === true
+    if (!recurrenceAnchorWorks) console.error('RECURRENCE_ANCHOR_FAIL', JSON.stringify(recurrenceAnchorResult))
 
     // 备份往返（主进程直调 db）：原样导入全跳过（幂等）；新 ID 插入；孤儿 projectId 归「无项目」。
     let backupRoundTripWorks = false
@@ -7547,6 +7644,8 @@ export async function runSmokeTest(): Promise<void> {
       customRecurrenceTable: customRecurrenceOk === true,
       backupNameTable: backupNameOk === true,
       customRepeatUiWorks: customRepeatUiWorks === true,
+      paletteDeepSearchWorks: paletteDeepSearchWorks === true,
+      recurrenceAnchorWorks: recurrenceAnchorWorks === true,
       backupRoundTripWorks: backupRoundTripWorks === true,
       backupZipWorks: backupZipWorks === true,
       autoBackupListWorks: autoBackupListWorks === true,
@@ -7681,6 +7780,8 @@ export async function runSmokeTest(): Promise<void> {
           customRecurrenceTable: customRecurrenceOk,
           backupNameTable: backupNameOk,
           customRepeatUiWorks,
+          paletteDeepSearchWorks,
+          recurrenceAnchorWorks,
           backupRoundTripWorks,
           backupZipWorks,
           autoBackupListWorks,
