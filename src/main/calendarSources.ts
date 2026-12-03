@@ -7,7 +7,9 @@ import log from 'electron-log/main'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { ICS_MAX_BYTES, parseIcs, type IcsParseResult } from '../shared/icsImport'
+import { translate } from '../shared/i18n'
 import type { CalendarImportResult, CalendarSource } from '../shared/types'
+import { getCurrentLocale } from './locale'
 import {
   createCalendarSource,
   getCalendarSource,
@@ -69,6 +71,16 @@ function fetchSource(source: CalendarSource): Promise<FetchedIcs> {
     : fetchUrlIcs(source)
 }
 
+/** 内容闸门：正文必须以 BEGIN:VCALENDAR 开头（允许 BOM 与前导空白）。
+ *  Cloudflare 挑战页 / 登录页 / 错误页都是 HTML，这一步必须拦下，
+ *  否则会解析出 0 个事件却显示「同步成功」——静默吞错。 */
+function assertIcsText(text: string): void {
+  const trimmed = text.replace(/^\uFEFF/, '').trimStart()
+  if (!/^BEGIN:VCALENDAR/i.test(trimmed)) {
+    throw new Error(translate(getCurrentLocale(), 'settings.calendarErrorNotIcs'))
+  }
+}
+
 /** 刷新一个源：成功整源替换事件并清错误；失败保留旧事件、写错误状态。 */
 export async function refreshCalendarSource(id: string): Promise<CalendarSource> {
   const source = getCalendarSource(id)
@@ -77,6 +89,7 @@ export async function refreshCalendarSource(id: string): Promise<CalendarSource>
 
   try {
     const fetched = await fetchSource(source)
+    assertIcsText(fetched.text)
     const parsed = parseIcs(fetched.text)
     replaceCalendarEvents(id, parsed.events, {
       checkedAt,
@@ -127,6 +140,7 @@ export async function importCalendarFile(): Promise<CalendarImportResult> {
 
   const checkedAt = new Date().toISOString()
   const fetched = await readLocalIcs(filePath)
+  assertIcsText(fetched.text)
   const parsed: IcsParseResult = parseIcs(fetched.text)
   replaceCalendarEvents(source.id, parsed.events, {
     checkedAt,

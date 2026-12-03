@@ -24,6 +24,7 @@ export function CalendarSection() {
   const t = useT()
   const locale = useLocale()
   const [sources, setSources] = useState<CalendarSource[]>([])
+  const [eventCounts, setEventCounts] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +36,16 @@ export function CalendarSection() {
 
   const load = async (): Promise<void> => {
     try {
-      setSources(await window.polaris.calendar.listSources())
+      const [nextSources, events] = await Promise.all([
+        window.polaris.calendar.listSources(),
+        window.polaris.calendar.listEvents()
+      ])
+      const counts: Record<string, number> = {}
+      for (const event of events) {
+        counts[event.sourceId] = (counts[event.sourceId] ?? 0) + 1
+      }
+      setSources(nextSources)
+      setEventCounts(counts)
     } catch (loadError) {
       setError(String(loadError))
     } finally {
@@ -281,9 +291,15 @@ export function CalendarSection() {
                 <div className={`settings-row-desc ${source.lastError ? 'is-error' : ''}`}>
                   {source.lastError
                     ? t('settings.calendarFailed', { error: source.lastError })
-                    : t('settings.calendarChecked', {
-                        time: formatChecked(source.lastCheckedAt)
-                      })}
+                    : !source.lastCheckedAt
+                      ? t('settings.calendarNever')
+                      : (eventCounts[source.id] ?? 0) === 0
+                        ? t('settings.calendarNoEvents')
+                        : `${t('settings.calendarChecked', {
+                            time: formatChecked(source.lastCheckedAt)
+                          })} · ${t('settings.calendarEventCount', {
+                            count: eventCounts[source.id] ?? 0
+                          })}`}
                 </div>
               </div>
               <div className="calendar-source-actions">

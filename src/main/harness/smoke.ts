@@ -4396,6 +4396,19 @@ export async function runSmokeTest(): Promise<void> {
       ].join('\r\n')
       const fixturePath = join(calendarFixtureDir, 'smoke.ics')
       await writeFile(fixturePath, icsText, 'utf8')
+      // 错误内容闸门：HTML 挑战页/登录页必须报错，不能假装「同步成功、0 事件」。
+      const htmlPath = join(calendarFixtureDir, 'challenge.html')
+      await writeFile(htmlPath, '<!DOCTYPE html><title>Just a moment...</title>', 'utf8')
+      const htmlSource = createCalendarSource({
+        name: '冒烟HTML源',
+        kind: 'file',
+        filePath: htmlPath,
+        color: '#5EEAD4',
+        refreshHours: 0
+      })
+      const htmlRefreshed = await refreshCalendarSource(htmlSource.id)
+      const htmlRejected = Boolean(htmlRefreshed.lastError)
+      deleteCalendarSource(htmlSource.id)
       const source = createCalendarSource({
         name: '冒烟日历订阅',
         kind: 'file',
@@ -4423,6 +4436,7 @@ export async function runSmokeTest(): Promise<void> {
         return { gone: Boolean(gone) };
       })()`)
       calendarSubscriptionWorks =
+        htmlRejected &&
         refreshed.lastError === null &&
         eventCount === 1 &&
         ui?.found === true &&
@@ -4430,7 +4444,10 @@ export async function runSmokeTest(): Promise<void> {
         ui?.tag !== 'BUTTON' &&
         after?.gone === true
       if (!calendarSubscriptionWorks) {
-        console.error('CALENDAR_SUBSCRIPTION_FAIL', JSON.stringify({ refreshed, eventCount, ui, after }))
+        console.error(
+          'CALENDAR_SUBSCRIPTION_FAIL',
+          JSON.stringify({ htmlRejected, refreshed, eventCount, ui, after })
+        )
       }
     } catch (error) {
       console.error('CALENDAR_SUBSCRIPTION_ERROR', error)
