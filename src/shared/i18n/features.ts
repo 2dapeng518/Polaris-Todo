@@ -83,6 +83,7 @@ export const features = {
   'calendar.tomorrow': '明天',
   'calendar.gridAria': '{month}任务日历',
   'calendar.cellAria': '{month}月{day}日，{count}项任务',
+  'calendar.moreTasks': '还有 {count} 项，点击日期查看',
   'calendar.completedAria': '{title}（已完成）',
   'calendar.modeAria': '日历视图',
   'calendar.mode.year': '年',

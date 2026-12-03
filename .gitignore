@@ -18,3 +18,4 @@ docs/*证据明细*.json
 build/Polaris.iconset/
 build/icon-canva-preview-*.png
 .alma-snapshots
+.impeccable/critique/

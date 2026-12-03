@@ -18,7 +18,7 @@ import { clampToMonth, dayKey, dayLabel, monthLabel, monthMatrix, weekdayLabelsS
 import { hexToRgba } from '../../lib/colors'
 import { isOverdue } from '../../lib/dates'
 
-const MAX_CHIPS = 3
+const MAX_VISIBLE_CHIPS = 3
 
 // 月网格（日历套件 P1 重构 / P3 信息层）：42 格月矩阵（周一起始）、roving
 // 键盘导航的原有实现原样保留（类名/属性是冒烟断言的面）。月份改为受控：
@@ -62,6 +62,10 @@ export function MonthGrid({
   // 键盘焦点格用 :focus-visible 命中时的日期键：is-today 格聚焦时让位边框，
   // 避免 accent 边框 + accent 焦点环叠成双重点色边（同 .dp-day 的让位规则）。
   const [ringKey, setRingKey] = useState<string | null>(null)
+  // 月格高度随窗口/行数变化：固定 3 行在矮窗口会把第三行裁掉。这里按实际
+  // 可用高度量出能完整放下的 chip 行数（3 行封顶），剩余数量进日期行右侧
+  // 的 +N，保证永远没有半截 chip。
+  const [visibleChips, setVisibleChips] = useState(MAX_VISIBLE_CHIPS)
   const focusRequest = useRef(false)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
@@ -102,6 +106,34 @@ export function MonthGrid({
     focusRequest.current = false
     gridRef.current?.querySelector<HTMLElement>(`[data-date="${dayKey(rovingDay)}"]`)?.focus()
   }, [rovingDay, month])
+
+  // chip 行数自适应：所有月格等高，量首格的 chips 容器与 chip 实际高度即可。
+  // 先量再 paint（useLayoutEffect），换月/窗口缩放都会重算；+N 住日期行，
+  // 不再占 chip 行，所以「3 行 chip」和「2 行 + N」都能完整显示。
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    if (!grid) return
+    const measure = () => {
+      const chips = grid.querySelector<HTMLElement>('.calendar-chips')
+      const chip = grid.querySelector<HTMLElement>('.calendar-chip')
+      if (!chips || !chip) return
+      const chipHeight = chip.getBoundingClientRect().height
+      if (chipHeight <= 0) return
+      const gap = Number.parseFloat(getComputedStyle(chips).rowGap) || 0
+      // -0.5 是亚像素安全边：宁可少一行，也不要露出半截 chip；0.5 而非 1，
+      // 是因为实测最后一行只差 0.8px 就能完整放下，留 1px 会误判少一行。
+      const fit = Math.max(0, Math.floor((chips.clientHeight + gap - 0.5) / (chipHeight + gap)))
+      setVisibleChips(Math.min(MAX_VISIBLE_CHIPS, fit))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(grid)
+    // 字体晚于首帧落地时 chip 行高会变，但网格外框不一定变；盯住首个 chip，
+    // 避免用 fallback 字体的高度把上限永久锁小。
+    const firstChip = grid.querySelector<HTMLElement>('.calendar-chip')
+    if (firstChip) observer.observe(firstChip)
+    return () => observer.disconnect()
+  }, [month])
 
   const onGridKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return
@@ -206,7 +238,7 @@ export function MonthGrid({
     const isToday = key === todayKey
     const isRoving = isSameDay(day, rovingDay)
     const dayTasks = byDay.get(key) ?? []
-    const shown = dayTasks.slice(0, MAX_CHIPS)
+    const shown = dayTasks.slice(0, visibleChips)
     const rest = dayTasks.length - shown.length
     const lunar = showLunar && inMonth ? lunarLabel(day) : null
     const holiday = showHolidays ? holidayOf(day) : null
@@ -243,12 +275,25 @@ export function MonthGrid({
             {day.getDate()}
           </button>
           {lunar && <span className="calendar-lunar">{lunar}</span>}
-          {holiday && (
-            <span
-              className={`calendar-holiday-badge ${holiday.kind === 'workday' ? 'is-workday' : 'is-holiday'}`}
-              title={`${holiday.name}${holiday.kind === 'workday' ? ' · ' + t('calendar.badge.workday') : ' · ' + t('calendar.badge.holiday')}`}
-            >
-              {holiday.kind === 'workday' ? t('calendar.badge.workday') : t('calendar.badge.holiday')}
+          {(holiday || rest > 0) && (
+            <span className="calendar-cell-tail">
+              {holiday && (
+                <span
+                  className={`calendar-holiday-badge ${holiday.kind === 'workday' ? 'is-workday' : 'is-holiday'}`}
+                  title={`${holiday.name}${holiday.kind === 'workday' ? ' · ' + t('calendar.badge.workday') : ' · ' + t('calendar.badge.holiday')}`}
+                >
+                  {holiday.kind === 'workday' ? t('calendar.badge.workday') : t('calendar.badge.holiday')}
+                </span>
+              )}
+              {rest > 0 && (
+                <span
+                  className="calendar-more"
+                  title={t('calendar.moreTasks', { count: rest })}
+                  aria-hidden="true"
+                >
+                  +{rest}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -280,7 +325,6 @@ export function MonthGrid({
               <span className="calendar-chip-title">{task.title}</span>
             </button>
           ))}
-          {rest > 0 && <span className="calendar-more">+{rest}</span>}
         </div>
       </div>
     )

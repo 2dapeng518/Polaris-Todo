@@ -623,6 +623,9 @@ function seedIfNeeded(): void {
     insertSampleTasks(en, now, projectIds, seedIds)
 
     db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run('demo_seeded', '1')
+    // 首启欢迎页的资格标记：只有真正播种过的新库才写；老库没有这个键，
+    // 升级后不会补弹欢迎页。onboarding_done 由主窗口在开始时写入。
+    db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run('fresh_install', '1')
     db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(
       'demo_seed_ids',
       JSON.stringify(seedIds)
@@ -698,6 +701,7 @@ type TaskRow = {
   deleted_at: string | null
   subtask_total: number
   subtask_done: number
+  attachment_count: number
 }
 
 type SubtaskRow = {
@@ -726,7 +730,8 @@ export type AttachmentRow = {
 const TASK_SELECT = `
   SELECT t.*,
     (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id) AS subtask_total,
-    (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id AND s.completed = 1) AS subtask_done
+    (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id AND s.completed = 1) AS subtask_done,
+    (SELECT COUNT(*) FROM attachments a WHERE a.task_id = t.id) AS attachment_count
   FROM tasks t
 `
 
@@ -766,6 +771,7 @@ function mapTask(row: TaskRow): Task {
     deletedAt: row.deleted_at,
     subtaskTotal: row.subtask_total ?? 0,
     subtaskDone: row.subtask_done ?? 0,
+    attachmentCount: row.attachment_count ?? 0,
     tags: []
   }
 }

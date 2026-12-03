@@ -804,6 +804,24 @@ app.whenReady().then(() => {
   // reaches the settings panel without a code edit.
   ipcMain.handle('app:get-version', () => app.getVersion())
 
+  // 首次运行欢迎页：只有真正播种过的新库才有 fresh_install；老库没有这个键，
+  // 升级后不会补弹。冒烟要真正走一遍欢迎页（runSmokeTest 首段点开始），
+  // 截图除 welcome 模式外一律跳过，避免污染既有截图。
+  ipcMain.handle('app:get-onboarding', () => {
+    // 未打包开发态强制预览：老开发库没有 fresh_install，正常不会弹欢迎页；
+    // POLARIS_WELCOME=1 让 npm run dev 每次都能看这一屏。打包后 isPackaged
+    // 为 true，这个开关不存在。
+    if (!app.isPackaged && process.env['POLARIS_WELCOME'] === '1') return false
+    if (process.env['POLARIS_SMOKE']) return false
+    if (process.env['POLARIS_SHOT'] && process.env['POLARIS_SHOT'] !== 'welcome') return true
+    if (process.env['POLARIS_SCREENSHOT']) return true
+    return getMeta('fresh_install') !== '1' || getMeta('onboarding_done') === '1'
+  })
+
+  ipcMain.handle('app:complete-onboarding', () => {
+    setMeta('onboarding_done', '1')
+  })
+
   // 数据备份：导出全量 JSON；导入按 ID 非破坏性合并。文件对话框与读写都在主进程，
   // 渲染层只发起 invoke；文件内容经 zod 整体校验后才落库。
   ipcMain.handle('app:get-mcp', () => getMcpState())

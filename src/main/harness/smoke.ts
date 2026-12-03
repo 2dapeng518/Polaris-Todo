@@ -138,6 +138,50 @@ export async function runSmokeTest(): Promise<void> {
     )
   }, 15000)
 
+  // 首启欢迎页（全新 profile）：先断言六主题与开始/跳过都在，点开始关掉，
+  // 再跑主链路；POLARIS_SMOKE 下 app:get-onboarding 固定返回未完成。
+  let welcomeWorks = false
+  try {
+    const welcome = await mainWindow.webContents.executeJavaScript(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const waitFor = async (fn, timeout = 6000) => {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+          const value = fn();
+          if (value) return value;
+          await sleep(50);
+        }
+        return null;
+      };
+      const panel = await waitFor(() => document.querySelector('.welcome-panel'));
+      if (!panel) return { shown: false };
+      const themes = panel.querySelectorAll('.theme-option').length;
+      const start = panel.querySelector('.welcome-start');
+      const skip = panel.querySelector('.welcome-skip');
+      const lede = panel.querySelector('.welcome-lede')?.textContent ?? '';
+      start?.click();
+      const closed = await waitFor(() => !document.querySelector('.welcome-panel'));
+      return {
+        shown: true,
+        themes,
+        hasStart: Boolean(start),
+        hasSkip: Boolean(skip),
+        hasLede: lede.length > 0,
+        closed: Boolean(closed)
+      };
+    })()`)
+    welcomeWorks =
+      welcome?.shown === true &&
+      welcome.themes === 6 &&
+      welcome.hasStart === true &&
+      welcome.hasSkip === true &&
+      welcome.hasLede === true &&
+      welcome.closed === true
+    if (!welcomeWorks) console.error('WELCOME_FAIL', JSON.stringify(welcome))
+  } catch (error) {
+    console.error('WELCOME_ERROR', error)
+  }
+
   try {
     const result = await mainWindow.webContents.executeJavaScript(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -3954,6 +3998,21 @@ export async function runSmokeTest(): Promise<void> {
         const now = new Date();
         if (!(await waitFor(() => document.querySelector('[data-calendar-month]')?.textContent?.trim() === label(now)))) throw new Error('month label wrong');
         const cells = document.querySelectorAll('.calendar-cell').length;
+        // 月格 chip 不得被 overflow 裁半：每颗完整落在 .calendar-chips 盒内。
+        // 矮窗口由自适应行数 + 日期行 +N 兜底，这条断言防止回退成第三行半截。
+        const chipsFit = [...document.querySelectorAll('.calendar-cell')].every((cell) => {
+          const box = cell.querySelector('.calendar-chips')?.getBoundingClientRect();
+          if (!box) return true;
+          return [...cell.querySelectorAll('.calendar-chip')].every(
+            (chip) => chip.getBoundingClientRect().bottom <= box.bottom + 1
+          );
+        });
+        // 月格最后一行不得压到 sticky 页脚下面：grid 必须按 flex 剩余高度均分，
+        // 而不是按 6 行内容撑高后钻进页脚（用户报障的「最底下一行不完整」）。
+        const footerTop = document.querySelector('.view-footer')?.getBoundingClientRect().top;
+        const lastCell = [...document.querySelectorAll('.calendar-cell')].at(-1)?.getBoundingClientRect();
+        const lastRowVisible =
+          typeof footerTop === 'number' && Boolean(lastCell) && lastCell.bottom <= footerTop + 1;
         const chipIn = (k, title) => [...document.querySelectorAll('[data-date="' + k + '"] .calendar-chip-title')].some((el) => el.textContent.trim() === title);
         if (!(await waitFor(() => chipIn(key(base), '冒烟日历今')))) throw new Error('today chip missing');
         const placement = chipIn(key(mid), '冒烟日历中');
@@ -3969,8 +4028,8 @@ export async function runSmokeTest(): Promise<void> {
         document.querySelector('[data-date="' + key(base) + '"] .calendar-chip').click();
         const detailOpened = await waitFor(() => document.querySelector('.detail-title'));
         return {
-          ok: cells === 42 && cellsAfter === 42 && placement && noDueAbsent && Boolean(detailOpened),
-          step, cells, cellsAfter, placement, noDueAbsent
+          ok: cells === 42 && cellsAfter === 42 && placement && noDueAbsent && chipsFit && lastRowVisible && Boolean(detailOpened),
+          step, cells, cellsAfter, placement, noDueAbsent, chipsFit, lastRowVisible
         };
       } catch (error) {
         return { step, error: String(error) };
@@ -4230,9 +4289,10 @@ export async function runSmokeTest(): Promise<void> {
       if (backupProjectId) deleteProject(backupProjectId)
     }
 
-    // 自动备份列表（设置页 E2E，模态版）：fixture 备份落盘 → 点固定行 [管理…]
+    // 自动备份列表（设置页 E2E，模态版）：fixture 备份落盘 → 点固定行 [查看备份…]
     // 开对话框 → 断言列表行（newest first）→ 行内「导入」合并回库（反馈落
-    // 对话框常驻槽）；全新 profile 周期默认 24（主进程读值 + 界面选中档）；路径穿越入参拒绝；openDataDir 在 harness 恒不真开资源
+    // 对话框常驻槽）；周期 chips 在卡面内联，全新 profile 默认 24（主进程读值 +
+    // 界面选中档）；路径穿越入参拒绝；openDataDir 在 harness 恒不真开资源
     // 管理器；「另存为」只断言存在——原生保存对话框无自动化，不点；
     // Esc 只关对话框、面板存活；开/关模态前后面板几何逐像素不变（零抖动）。
     let autoBackupListWorks = false
@@ -4267,6 +4327,20 @@ export async function runSmokeTest(): Promise<void> {
           ${pageHelpers}
           const manage = await waitFor(() => document.querySelector('.auto-backup-manage'));
           if (!manage) return { opened: false };
+          // 周期 chips 已内联到自动备份卡：5 档即点即存——页面状态行 + meta 回读双确认。
+          const chips = [...document.querySelectorAll('.backup-interval-chip')];
+          const chipsOk = chips.length === 5;
+          // 全新 profile 没设置过周期：必须读回默认 24，界面选中的也是「每 24 小时」
+          // （回归：缺失键曾被读成 0 = 关闭，自动备份静默停摆）。
+          const intervalDefault = (await window.polaris.backups.getInterval()) === 24;
+          const intervalDefaultChip = chips[2]?.getAttribute('aria-pressed') === 'true';
+          chips[1]?.click();
+          const intervalSaved = await waitFor(() => {
+            const el = document.querySelector('[data-backup-feedback="autobackup"]');
+            const text = el ? el.textContent : '';
+            return text && text.includes('备份周期已更新') ? true : null;
+          });
+          const intervalStored = (await window.polaris.backups.getInterval()) === 12;
           // 零抖动快照：数据页外框 / 内容高度，开模态前后必须全等。
           const snap = () => ({
             ph: document.querySelector('.settings-page').getBoundingClientRect().height,
@@ -4296,20 +4370,6 @@ export async function runSmokeTest(): Promise<void> {
             const text = el ? el.textContent : '';
             return text && text.includes('导入完成') ? text : null;
           });
-          // 周期 chips：5 档即点即存——slot 反馈 + meta 回读双确认。
-          const chips = [...dialog.querySelectorAll('.backup-interval-chip')];
-          const chipsOk = chips.length === 5;
-          // 全新 profile 没设置过周期：必须读回默认 24，界面选中的也是「24 小时」
-          // （回归：缺失键曾被读成 0 = 关闭，自动备份静默停摆）。
-          const intervalDefault = (await window.polaris.backups.getInterval()) === 24;
-          const intervalDefaultChip = chips[2]?.getAttribute('aria-pressed') === 'true';
-          chips[1]?.click();
-          const intervalSaved = await waitFor(() => {
-            const el = dialog.querySelector('.backup-dialog-slot');
-            const text = el ? el.textContent : '';
-            return text && text.includes('备份周期已更新') ? true : null;
-          });
-          const intervalStored = (await window.polaris.backups.getInterval()) === 12;
           // 逐份删除：点删除 → 嵌套确认框 → 危险钮 → 行消失 + slot 反馈 + 文件真被删。
           const row2 = dialog.querySelector('.auto-backup-row[data-backup-name="${autoBackupFixture2Name}"]');
           const deleteBtn = row2 ? [...row2.querySelectorAll('button')].find((b) => b.textContent === '删除') : null;
@@ -4322,14 +4382,22 @@ export async function runSmokeTest(): Promise<void> {
             const text = el ? el.textContent : '';
             return text && text.includes('已删除备份') ? true : null;
           });
-          // 周期还原默认档，不留测试痕迹。
-          chips[2]?.click();
-          const intervalRestored = (await window.polaris.backups.getInterval()) === 24;
           const traversal = await window.polaris.backups.import('../../evil.json');
           const openDir = await window.polaris.backups.openDataDir();
           // Esc 只关对话框：React 在根停传播，设置窗口的 window Esc 兜底不抢关整扇窗口。
           dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           const escClosed = await waitFor(() => !document.querySelector('.backup-dialog-panel'));
+          // 周期还原默认档，不留测试痕迹。对话框关闭后页面 chips 才可点。
+          const chipsAfter = [...document.querySelectorAll('.backup-interval-chip')];
+          chipsAfter[2]?.click();
+          let intervalRestored = false;
+          for (let attempt = 0; attempt < 20; attempt += 1) {
+            if ((await window.polaris.backups.getInterval()) === 24) {
+              intervalRestored = true;
+              break;
+            }
+            await sleep(50);
+          }
           await sleep(300);
           const after = snap();
           const windowAlive = Boolean(document.querySelector('.settings-window'));
@@ -4479,7 +4547,7 @@ export async function runSmokeTest(): Promise<void> {
             opened: true,
             row: true,
             statusText: status ? status.textContent : '',
-            hasChange: buttons.some((b) => b.textContent === '更改'),
+            hasChange: buttons.some((b) => b.textContent === '更改位置…'),
             hasReset: buttons.some((b) => b.textContent === '恢复默认')
           };
         })()`)
@@ -5275,6 +5343,7 @@ export async function runSmokeTest(): Promise<void> {
     // （与 in-flow 落点同位）；40 条夹具量顶/中/底三态，滚到底回流仍同位
     // 零跳变；条件渐隐带顶/中亮（fade>0.9）、滚到底灭（fade<0.1）。量完即清。
     let mainFooterPinned = false
+    let compactHeaderWorks = false
     const footerSeedIds: string[] = []
     try {
       const footerDue = new Date()
@@ -5306,20 +5375,40 @@ export async function runSmokeTest(): Promise<void> {
           // 溢出到页脚底下，展开分组只是碰巧滚到位，这一条锁住布局回归。
           const rows = [...document.querySelectorAll('.task-item')];
           const lastRow = rows[rows.length - 1];
+          const compact = document.querySelector('.view-compact-head');
+          const headerActions = document.querySelector('.view-header .header-actions');
           return {
             delta: Math.abs(fr.bottom - (mr.bottom - padB)),
             inside: fr.top >= mr.top && fr.bottom <= mr.bottom + 1,
             fade,
             topFade,
-            lastRowClear: !lastRow || lastRow.getBoundingClientRect().bottom <= fr.top + 1
+            lastRowClear: !lastRow || lastRow.getBoundingClientRect().bottom <= fr.top + 1,
+            compactVisible: Boolean(compact?.classList.contains('is-visible')),
+            compactTitle: compact?.querySelector('.view-compact-title')?.textContent ?? '',
+            compactEyebrow: compact?.querySelector('.view-compact-eyebrow')?.textContent ?? '',
+            compactActions: Boolean(compact?.querySelector('.view-compact-actions')),
+            compactButtons: compact ? compact.querySelectorAll('.view-compact-actions > button').length : 0,
+            compactPlus: Boolean(compact?.querySelector('[data-compact-quick-add]')),
+            headerActionsHidden: headerActions ? getComputedStyle(headerActions).display === 'none' : false,
+            viewTitle: document.querySelector('.view-title')?.textContent ?? ''
           };
         };
         const head = await at(0);
         const mid = await at(Math.floor(main.scrollHeight / 2));
         const end = await at(main.scrollHeight);
+        // 加号必须真的把用户送回顶部的完整添加框：滚动态点一下，输入框
+        // 获得焦点、紧凑栏收起、完整头部控件复原。
+        document.querySelector('[data-compact-quick-add]')?.click();
+        await sleep(400);
+        const afterPlus = {
+          focusedQuickAdd: document.activeElement?.closest('.quick-add') != null,
+          compactVisible: Boolean(document.querySelector('.view-compact-head')?.classList.contains('is-visible')),
+          headerActionsVisible:
+            getComputedStyle(document.querySelector('.view-header .header-actions')).display !== 'none'
+        };
         main.scrollTop = 0;
         await sleep(150);
-        return { head, mid, end, sh: main.scrollHeight, ch: main.clientHeight };
+        return { head, mid, end, afterPlus, sh: main.scrollHeight, ch: main.clientHeight };
       })()`)
       console.log('MAIN_FOOTER_PIN_METRICS', JSON.stringify(pin))
       mainFooterPinned =
@@ -5330,6 +5419,27 @@ export async function runSmokeTest(): Promise<void> {
         pin?.head?.topFade < 0.1 && pin?.mid?.topFade > 0.9 &&
         pin?.end?.lastRowClear === true
       if (!mainFooterPinned) console.error('MAIN_FOOTER_PIN_FAIL', JSON.stringify(pin))
+      compactHeaderWorks =
+        pin?.head?.compactVisible === false &&
+        pin?.mid?.compactVisible === true &&
+        pin?.end?.compactVisible === true &&
+        pin?.mid?.compactTitle === pin?.mid?.viewTitle &&
+        pin?.end?.compactTitle === pin?.end?.viewTitle &&
+        typeof pin?.mid?.compactEyebrow === 'string' &&
+        pin.mid.compactEyebrow.length > 0 &&
+        pin?.head?.compactActions === false &&
+        pin?.mid?.compactActions === true &&
+        pin?.end?.compactActions === true &&
+        pin?.mid?.compactButtons === 4 &&
+        pin?.end?.compactButtons === 4 &&
+        pin?.mid?.compactPlus === true &&
+        pin?.head?.headerActionsHidden === false &&
+        pin?.mid?.headerActionsHidden === true &&
+        pin?.end?.headerActionsHidden === true &&
+        pin?.afterPlus?.focusedQuickAdd === true &&
+        pin?.afterPlus?.compactVisible === false &&
+        pin?.afterPlus?.headerActionsVisible === true
+      if (!compactHeaderWorks) console.error('COMPACT_HEADER_FAIL', JSON.stringify(pin))
     } catch (error) {
       console.error('MAIN_FOOTER_PIN_ERROR', error)
     } finally {
@@ -5359,10 +5469,10 @@ export async function runSmokeTest(): Promise<void> {
       )) === true
 
     // 设置窗口适配（独立子窗口）：MCP 启用最坏态 + 最小窗档（720×520），中英
-    // 两轮五页横向零溢出（纵向滚动是窗口的设计行为，不算失败）；令牌固定
-    // 「前四后四」短掩码（sk- + 4 + 5 星 + 4），令牌盒与客户端配置块必须是
-    // 同一串，中段永不上屏；盒按 16ch 收窄，反馈槽吃中间余宽、复制/重置
-    // 右对齐同一行。旧浮层的一屏守卫/居中/两列布局契约随面板一起退役。
+    // 两轮六页横向零溢出（纵向滚动是窗口的设计行为，不算失败）；服务/接入
+    // 两张卡按任务分层，令牌行并入服务卡；令牌固定「前四后四」短掩码
+    // （sk- + 4 + 5 星 + 4），掩码只出现在令牌盒；屏幕上的配置片段用
+    // <token> 占位，手动复制不会得到一份 401 的假配置；复制按钮常驻工具条。
     let settingsWindowFits = false
     {
       setMcpEnabled(true)
@@ -5379,7 +5489,10 @@ export async function runSmokeTest(): Promise<void> {
             const full = await window.polaris.app.getMcpToken();
             const boxText = box.textContent ?? '';
             const m = boxText.match(/^sk-([0-9a-f]{4})[*]{5}([0-9a-f]{4})$/);
-            const configText = document.querySelector('.mcp-config-code')?.textContent ?? '';
+            const summary = document.querySelector('.mcp-config-summary')?.textContent ?? '';
+            const expand = document.querySelector('.mcp-config-expand');
+            const copy = document.querySelector('.mcp-config-toolbar .mcp-config-copy');
+            const cards = document.querySelectorAll('.settings-card');
             const row = box.closest('.mcp-token-row');
             const slot = row ? row.querySelector('.mcp-token-slot') : null;
             const actions = row ? row.querySelector('.mcp-token-actions') : null;
@@ -5388,18 +5501,24 @@ export async function runSmokeTest(): Promise<void> {
             const actRect = actions ? actions.getBoundingClientRect() : null;
             const slotRect = slot ? slot.getBoundingClientRect() : null;
             const buttons = actions ? [...actions.querySelectorAll('.backup-btn')].map((b) => b.textContent) : [];
+            const expandedBefore = expand?.getAttribute('aria-expanded');
+            expand?.click();
+            await sleep(150);
+            const expandedAfter = expand?.getAttribute('aria-expanded');
+            const configText = document.querySelector('.mcp-config-code')?.textContent ?? '';
             const content = document.querySelector('.settings-content');
             return {
               found: true,
-              // 服务 / 令牌 / 接入配置拆成三张卡；令牌卡带明文安全警示。
-              splitCards: Boolean(document.querySelector('.mcp-token-card')) &&
-                Boolean(document.querySelector('.mcp-config-card')),
-              securityWarning: Boolean(document.querySelector('.mcp-security-warning')),
+              // 服务卡（含令牌行）+ 接入卡两张；旧令牌独立卡已并入服务卡。
+              twoCards: cards.length === 2 && !document.querySelector('.mcp-token-card'),
               maskShape: Boolean(m) && m[1] === full.slice(3, 7) && m[2] === full.slice(-4),
               middleHidden: Boolean(m) && !boxText.includes(full.slice(7, full.length - 4)),
               maskNotFull: boxText !== full,
-              // 令牌盒与客户端配置块显示同一串：用户不会以为两处令牌不同。
-              configConsistent: Boolean(boxText) && configText.includes(boxText),
+              // 屏幕配置永远不含掩码/完整令牌：占位符让「手动复制」失败得明明白白。
+              configPlaceholder: configText.includes('Bearer <token>') && !configText.includes(boxText) && !configText.includes(full),
+              summaryPlaceholder: summary.includes('polaris-todo') && summary.includes('127.0.0.1:3737') && summary.includes('Bearer <token>'),
+              copyInToolbar: Boolean(copy),
+              expandWorks: expandedBefore === 'false' && expandedAfter === 'true' && configText.length > 0,
               singleLine: box.scrollHeight <= box.clientHeight + 1,
               boxTextVisible: box.scrollWidth <= box.clientWidth + 1,
               boxContentWidth: boxRect.width > 0 && boxRect.width < 160,
@@ -5415,7 +5534,7 @@ export async function runSmokeTest(): Promise<void> {
                 (slotRect.top >= boxRect.bottom - 1 ||
                   (slotRect.right <= actRect.left + 1 && Math.abs(actRect.top - boxRect.top) <= 2)),
               slotOneLine: Boolean(slot) && slot.scrollHeight <= slot.clientHeight + 1,
-              buttonsExact: buttons.length === 2 && buttons[0] === '复制' && buttons[1] === '重置',
+              buttonsExact: buttons.length === 2 && buttons[0] === '复制令牌' && buttons[1] === '重置令牌',
               noHOverflow: Boolean(content) && content.scrollWidth <= content.clientWidth + 1
             };
           })()`)
@@ -5455,9 +5574,11 @@ export async function runSmokeTest(): Promise<void> {
           await settledFrames(settings.webContents)
           await closeSettingsAndSettle()
           settingsWindowFits =
-            mcpPage?.found === true && mcpPage?.splitCards === true && mcpPage?.securityWarning === true &&
+            mcpPage?.found === true && mcpPage?.twoCards === true &&
             mcpPage?.maskShape === true && mcpPage?.middleHidden === true &&
-            mcpPage?.maskNotFull === true && mcpPage?.configConsistent === true &&
+            mcpPage?.maskNotFull === true && mcpPage?.configPlaceholder === true &&
+            mcpPage?.summaryPlaceholder === true && mcpPage?.copyInToolbar === true &&
+            mcpPage?.expandWorks === true &&
             mcpPage?.singleLine === true && mcpPage?.boxTextVisible === true && mcpPage?.boxContentWidth === true &&
             mcpPage?.tokenLayout === true && mcpPage?.stacked === true &&
             mcpPage?.actionsFlush === true &&
@@ -5618,22 +5739,34 @@ export async function runSmokeTest(): Promise<void> {
         const noAboutItem = !document.querySelector('.about-item');
         const dot = document.querySelector('.project-dot');
         const dotBigger = dot ? dot.getBoundingClientRect().width >= 9 : false;
+        // 收窄态同一条中心线：图标、项目圆点、标签首字、加号、设置图标。
+        const centerOf = (el) => {
+          const r = el.getBoundingClientRect();
+          return (r.left + r.right) / 2;
+        };
+        const settingsIcon = document.querySelector('.settings-item .nav-icon');
+        const navCx = settingsIcon ? centerOf(settingsIcon) : null;
+        const aligned =
+          navCx !== null &&
+          [document.querySelector('.project-item .project-dot'), document.querySelector('.tag-initial'), document.querySelector('.project-add')].every(
+            (el) => !el || Math.abs(centerOf(el) - navCx) <= 1.5
+          );
         btn.click();
         const restored = await waitFor(() => !document.querySelector('.app-body').classList.contains('sidebar-collapsed'));
         await sleep(320);
         const widthBack = Math.abs(sidebar.getBoundingClientRect().width - before) <= 1;
-        return { found: true, expandedOk, collapsed: Boolean(collapsed), narrow: Math.abs(after - 60) <= 1, textHidden, titleSet, noAboutItem, dotBigger, restored: Boolean(restored), widthBack };
+        return { found: true, expandedOk, collapsed: Boolean(collapsed), narrow: Math.abs(after - 60) <= 1, textHidden, titleSet, noAboutItem, dotBigger, aligned, restored: Boolean(restored), widthBack };
       })()`)
       sidebarCollapseWorks =
         collapse?.found === true && collapse?.expandedOk === true && collapse?.collapsed === true &&
         collapse?.narrow === true && collapse?.textHidden === true && collapse?.titleSet === true && collapse?.noAboutItem === true &&
-        collapse?.dotBigger === true && collapse?.restored === true &&
+        collapse?.dotBigger === true && collapse?.aligned === true && collapse?.restored === true &&
         collapse?.widthBack === true
       if (!sidebarCollapseWorks) console.error('SIDEBAR_COLLAPSE_FAIL', JSON.stringify(collapse))
     }
 
-    // CSV 导出守卫：导入功能已移除，导出 CSV 独立成钮占原网格 cell。
-    // UI 侧钉四钮 2×2、无分体箭头、无格式浮层残留；主进程侧用夹具任务
+    // CSV 导出守卫：导入功能已移除，导出 CSV 独立成钮。
+    // UI 侧钉导出 CS/ICS 独立成钮、无分体箭头、无格式浮层残留；主进程侧用夹具任务
     // （子任务/标签/项目/完成态/引号逗号）走 csvExportFromBackup，逐行字面量
     // 比对导出文本（escaping/INDENT/优先级/墙钟/完成态），期望不经过被测代码回算。
     let csvExportWorks = false
@@ -5643,7 +5776,7 @@ export async function runSmokeTest(): Promise<void> {
     try {
       const ui = await withSettings('data', null, (settings) =>
         settings.webContents.executeJavaScript(`(() => {
-          const buttons = [...document.querySelectorAll('.backup-actions > .backup-btn')].map((b) => b.textContent);
+          const buttons = [...document.querySelectorAll('.backup-btn')].map((b) => b.textContent).filter(Boolean);
           const noSplit = !document.querySelector('.backup-btn-split');
           const noPop = !document.querySelector('.csv-help');
           return { found: true, buttons, noSplit, noPop };
@@ -5678,10 +5811,14 @@ export async function runSmokeTest(): Promise<void> {
         text.startsWith('\uFEFF' + CSV_EXPORT_HEADERS.join(',') + '\r\n') &&
         text.includes(wantParent + '\r\n' + wantSub1 + '\r\n' + wantSub2 + '\r\n') &&
         text.includes(wantDone + '\r\n')
+      const uiButtons = Array.isArray(ui?.buttons) ? ui.buttons : []
+      const csvButtonsOk =
+        uiButtons.includes('导出备份') &&
+        uiButtons.includes('导入备份') &&
+        uiButtons.includes('导出 CSV') &&
+        uiButtons.includes('导出 ICS')
       csvExportWorks =
-        ui?.found === true && ui?.noSplit === true && ui?.noPop === true &&
-        JSON.stringify(ui?.buttons) === JSON.stringify(['导出备份', '导入备份', '导出 CSV', '导出 ICS', '载入示例', '打开数据目录']) &&
-        linesOk
+        ui?.found === true && ui?.noSplit === true && ui?.noPop === true && csvButtonsOk && linesOk
       if (!csvExportWorks) console.error('CSV_EXPORT_FAIL', JSON.stringify({ ui, linesOk }))
     } catch (error) {
       console.error('CSV_EXPORT_ERROR', error)
@@ -5695,8 +5832,8 @@ export async function runSmokeTest(): Promise<void> {
     }
 
     // ICS 导出（P4.2）：主进程 fixture 与字面量逐行对比（同 csvExportWorks 的
-    // 模式）；同一段 UI 探针顺带确认第五钮在网格里（上面 csvExportWorks 已断言
-    // 按钮清单含「导出 ICS」，这里断言 ICS 文本本身）。
+    // 模式）；上面 csvExportWorks 已断言按钮清单含「导出 ICS」，这里断言 ICS
+    // 文本本身。
     let icsExportWorks = false
     const icsFixtureIds: string[] = []
     try {
@@ -5798,7 +5935,7 @@ export async function runSmokeTest(): Promise<void> {
       console.error('SAMPLE_LOAD_ERROR', error)
     }
 
-    // 设置页备份零抖动（独立窗口版）：列表住对话框，开/关 [管理…] 模态前后
+    // 设置页备份零抖动（独立窗口版）：列表住对话框，开/关 [查看备份…] 模态前后
     // 数据页外框/内容高度逐像素相等；行真渲染在对话框列表内（非恒真）、首行
     // 免滚可见、页面里没有内联展开体。3 份 fixture 触发列表分支，量完即清。
     let settingsBackupNoShift = false
@@ -6872,6 +7009,10 @@ export async function runSmokeTest(): Promise<void> {
         const thumbLoaded = thumbUsable
           ? await waitFor(() => thumb.complete && thumb.naturalWidth > 0, 4000)
           : false;
+        const badgeOne = await waitFor(() => {
+          const badge = document.querySelector('[data-task-id="' + created.id + '"] [data-attachment-badge]');
+          return badge && badge.textContent.trim() === '1' ? true : false;
+        });
         document.querySelector('.attachment-thumb-open')?.click();
         const lightbox = await waitFor(() => document.querySelector('.attachment-lightbox'));
         const lightboxImg = document.querySelector('.attachment-lightbox img');
@@ -6885,12 +7026,19 @@ export async function runSmokeTest(): Promise<void> {
         const fileRow = await waitFor(() => document.querySelector('.attachment-file .attachment-file-name'));
         const fileLabel = fileRow?.textContent ?? '';
         const sizeLabel = document.querySelector('.attachment-file-size')?.textContent ?? '';
+        const badgeTwo = await waitFor(() => {
+          const badge = document.querySelector('[data-task-id="' + created.id + '"] [data-attachment-badge]');
+          return badge && badge.textContent.trim() === '2' ? true : false;
+        });
 
         document.querySelector('.attachment-thumb .attachment-remove')?.click();
         const imageGone = await waitFor(() => !document.querySelector('.attachment-thumb'));
         document.querySelector('.attachment-file .attachment-remove')?.click();
         const allGone = await waitFor(() => !document.querySelector('.attachment-file'));
         const countGone = !document.querySelector('[data-attachment-count]');
+        const badgeGone = !document.querySelector(
+          '[data-task-id="' + created.id + '"] [data-attachment-badge]'
+        );
 
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(300);
@@ -6909,6 +7057,9 @@ export async function runSmokeTest(): Promise<void> {
           textAdded: Boolean(fileRow),
           fileLabel: fileLabel.includes('notes.txt'),
           sizeLabel: sizeLabel.length > 0,
+          badgeOne: badgeOne === true,
+          badgeTwo: badgeTwo === true,
+          badgeGone,
           imageGone: imageGone === true,
           allGone: allGone === true,
           countGone,
@@ -6934,6 +7085,9 @@ export async function runSmokeTest(): Promise<void> {
         ui['textAdded'] === true &&
         ui['fileLabel'] === true &&
         ui['sizeLabel'] === true &&
+        ui['badgeOne'] === true &&
+        ui['badgeTwo'] === true &&
+        ui['badgeGone'] === true &&
         ui['imageGone'] === true &&
         ui['allGone'] === true &&
         ui['countGone'] === true &&
@@ -6952,6 +7106,7 @@ export async function runSmokeTest(): Promise<void> {
     }
     const checks: Record<string, boolean> = {
       brand: result.brand === 'Polaris',
+      welcomeWorks: welcomeWorks === true,
       viewTitle: result.viewTitle === '今天',
       afterAdd: result.afterAdd === result.initial + 1,
       detailOpened: result.detailOpened === true,
@@ -7085,6 +7240,7 @@ export async function runSmokeTest(): Promise<void> {
       largeListExitSettles: largeListExitSettles === true,
       largeListCompactTier: largeListCompactTier === true,
       mainFooterPinned: mainFooterPinned === true,
+      compactHeaderWorks: compactHeaderWorks === true,
       aboutCreditsShown: aboutCreditsShown === true,
       settingsWindowFits: settingsWindowFits === true,
       settingsWindowLayout: settingsWindowLayout === true,

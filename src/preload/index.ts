@@ -127,7 +127,9 @@ const api: PolarisApi = {
     setMcp: (enabled: boolean): Promise<McpState> => ipcRenderer.invoke('app:set-mcp', enabled),
     getMcpToken: (): Promise<string> => ipcRenderer.invoke('app:mcp-token-get'),
     regenerateMcpToken: (): Promise<string> => ipcRenderer.invoke('app:mcp-token-regenerate'),
-    openNoticesDir: (): Promise<OpenDataDirResult> => ipcRenderer.invoke('app:open-notices-dir')
+    openNoticesDir: (): Promise<OpenDataDirResult> => ipcRenderer.invoke('app:open-notices-dir'),
+    getOnboarding: (): Promise<boolean> => ipcRenderer.invoke('app:get-onboarding'),
+    completeOnboarding: (): Promise<void> => ipcRenderer.invoke('app:complete-onboarding')
   },
   update: {
     getState: (): Promise<UpdateState> => ipcRenderer.invoke('update:get-state'),

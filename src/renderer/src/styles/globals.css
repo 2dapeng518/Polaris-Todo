@@ -465,7 +465,10 @@ textarea {
 .task-check.done:focus-visible,
 .switch.on:focus-visible,
 .checklist-check.is-done:focus-visible,
-.quick-add-submit:focus-visible {
+.quick-add-submit:focus-visible,
+.view-compact-btn.is-primary:focus-visible,
+.backup-btn--primary:not(.is-error):focus-visible,
+.welcome-start:focus-visible {
   outline-color: var(--on-accent);
   outline-offset: -3px;
 }
@@ -1149,6 +1152,14 @@ textarea {
   padding: 0;
 }
 
+/* 项目/标签行的选择按钮占满整行，外层 nav-item 的居中管不到按钮内部：
+   圆点/标签首字会被钉在左缘。收窄态把按钮内容也居中，和图标的中心线
+   对齐（项目圆点、标签首字、加号、底部设置图标同一条竖线）。 */
+.sidebar-collapsed .project-select {
+  justify-content: center;
+  gap: 0;
+}
+
 .sidebar-collapsed .nav-icon {
   opacity: 1;
 }
@@ -1287,6 +1298,176 @@ textarea {
   letter-spacing: -0.025em;
   line-height: 1.15;
   text-wrap: balance;
+}
+
+/* 头部 + 快速添加整体：作为 IntersectionObserver 的观测块，滚动离开主区后
+   换成紧凑头部。flex 列保留子项原有 margin 节奏，不触发块级 margin 折叠。 */
+.view-top {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 紧凑头部：零高度 sticky 容器，bar 绝对定位覆盖内容，不参与布局、不推列表。
+   只在「标题 + 添加框」整体滚出可视区后淡入上移 6px；回来即收。 */
+.view-compact-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 0;
+  pointer-events: none;
+}
+
+.view-compact-head-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  /* 标题/日期贴栏顶；右侧控件与标题同一行，下部留给渐隐带。 */
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 6px 2px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.16s var(--ease-out),
+    transform 0.16s var(--ease-out);
+  pointer-events: none;
+}
+
+.view-compact-head.is-visible {
+  pointer-events: auto;
+}
+
+.view-compact-head.is-visible .view-compact-head-inner {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* 顶部补盖：sticky 条从内容顶边开始吸，主区 padding-top 那条缝里滚过的
+   分组标题会从条上方露出来。用同色伪元素向上补满 padding 高度，内容不再
+   从标题栏上沿探出。 */
+.view-compact-head-inner::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--space-5);
+  background: var(--bg);
+  pointer-events: none;
+}
+
+/* 底部柔化：吸顶后首行只露出下半截，硬切会像内容穿透标题栏；给 40px 同色
+   渐隐，行在栏下自然溶进背景。渐隐是透明的，不占成一块空白。 */
+.view-compact-head-inner::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 40px;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+  pointer-events: none;
+}
+
+.view-compact-meta {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.view-compact-title {
+  flex: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.view-compact-eyebrow {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 紧凑控件组：与完整头部同一套动作，尺寸压到 28 便于一行排下。
+   完整头部控件在滚动态 display:none，不产生第二套 tab 顺序。 */
+.view-compact-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-compact-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: default;
+  transition:
+    border-color 0.16s,
+    background 0.16s,
+    color 0.16s,
+    filter 0.16s;
+}
+
+.view-compact-btn:hover {
+  border-color: rgba(var(--accent-rgb), 0.3);
+  color: var(--accent);
+}
+
+.view-compact-btn.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.view-compact-btn.is-primary:hover {
+  color: var(--on-accent);
+  filter: brightness(1.06);
+}
+
+/* 进度环在紧凑栏里只留数字，标签隐藏；图形缩到 28 与按钮同高。 */
+.view-compact-actions .progress-ring {
+  gap: 5px;
+}
+
+.view-compact-actions .progress-ring svg {
+  width: 28px;
+  height: 28px;
+}
+
+.view-compact-actions .progress-label strong {
+  font-size: 11px;
+}
+
+.view-compact-actions .progress-label span {
+  display: none;
+}
+
+/* 滚动态完整头部控件让位给紧凑副本：display:none 同时移出 tab 顺序。 */
+.header-actions.is-compact-hidden {
+  display: none;
 }
 
 .header-actions {
@@ -1911,10 +2092,11 @@ textarea {
   margin-top: var(--space-6);
 }
 
-/* 只有紧跟 composer 的列表要让出状态层：30px 解析条/回执 + 14px 呼吸。
-   状态层绝对定位在卡片底边外侧，列表顶边必须始终固定。已完成视图没有
-   composer，沿用普通间距。 */
-.quick-add-shell + .task-sections {
+/* 只有带 composer 的列表要让出状态层：30px 解析条/回执 + 14px 呼吸。
+   状态层绝对定位在卡片底边外侧，列表顶边必须始终固定。已完成/回收站等
+   没有 composer 的视图沿用普通间距。用显式类而不是相邻选择器：composer
+   现在住在 .view-top 观测块里，`+` 已不再相邻。 */
+.task-sections.has-quick-add {
   margin-top: 44px;
 }
 
@@ -2216,6 +2398,15 @@ textarea {
 }
 
 .meta-subtasks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 附件标志：只在任务真有附件时出现，纸夹 + 数量走同一档 tertiary 元数据。 */
+.meta-attachments {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4969,9 +5160,13 @@ body.matrix-card-dragging * {
 .calendar-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  /* 2px：把日期行与 chip 之间的余量也让给 chip，三行任务在均分高度里
+     仍能完整落位（+N 住日期行，不占 chip 行）。 */
+  gap: 2px;
   min-width: 0;
-  padding: 6px;
+  /* 4px 而不是 6px：月格高度被视口均分，矮窗口下把省下的 4px 让给 chip 行，
+     三行任务仍能完整显示（+N 住日期行，不占 chip 行）。 */
+  padding: 4px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-1);
@@ -5022,7 +5217,7 @@ button.calendar-daynum:hover {
 .calendar-chips {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -5043,6 +5238,8 @@ button.calendar-daynum:hover {
   background: var(--chip-tint);
   color: var(--text);
   font-size: 11px;
+  /* 1.4 而不是默认 1.5：月格高度按视口均分，三行 chip 需要这 1.6px/行。 */
+  line-height: 1.4;
   text-align: left;
   cursor: default;
 }
@@ -5871,6 +6068,25 @@ button.calendar-daynum:hover {
   min-width: 0;
 }
 
+/* 日期行右侧：休/班角标与 +N 同组右对齐；+N 不再占 chip 行，矮格也不会
+   被 cell 的 overflow 裁掉。 */
+.calendar-cell-tail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.calendar-cell-tail .calendar-holiday-badge {
+  margin-left: 0;
+}
+
+.calendar-cell-tail .calendar-more {
+  padding-left: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .calendar-lunar {
   overflow: hidden;
   color: var(--text-tertiary);
@@ -6013,12 +6229,17 @@ button.calendar-daynum:hover {
 
 .calendar-view[data-calendar-view='month'] .calendar-content,
 .calendar-view[data-calendar-view='multiweek'] .calendar-content {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
 }
 
+/* 月格吃满 content 的 flex 高度：百分比 height 在 flex 子项里解析不到
+   确定高度，grid 会按内容（6 行）撑高，最后一行钻进 sticky 页脚下面。
+   flex:1 + min-height:0 让行真正按剩余高度均分。 */
 .calendar-view[data-calendar-view='month'] .calendar-grid,
 .calendar-view[data-calendar-view='multiweek'] .multiweek-grid {
-  height: 100%;
+  flex: 1;
   min-height: 0;
   grid-auto-rows: minmax(0, 1fr);
 }
@@ -6036,11 +6257,12 @@ button.calendar-daynum:hover {
   overflow: hidden;
 }
 
-/* 多周比月格多一层 .multiweek 包装（表头行 + 网格），高度链经它传递。 */
+/* 多周比月格多一层 .multiweek 包装（表头行 + 网格），高度链经它传递：
+   同样用 flex:1 而不是 height:100%，让网格拿到确定高度。 */
 .calendar-view[data-calendar-view='multiweek'] .multiweek {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
   min-height: 0;
 }
 
@@ -8623,15 +8845,6 @@ button.calendar-daynum:hover {
   font-size: 11px;
 }
 
-/* 2×2 网格 + nowrap：四连排在最窄窗口（内容区约 376px）里会把「打开数据
-   目录 / Open data folder」挤成钮内折行；网格每钮宽度充裕，中英都单行。 */
-.backup-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-
 .backup-btn {
   flex: 1;
   height: 32px;
@@ -8659,6 +8872,11 @@ button.calendar-daynum:hover {
   opacity: 0.4;
 }
 
+/* 正在执行的那一颗保持可读：其余按钮灰掉，主动作仍显示「正在导出…」。 */
+.backup-btn.is-busy:disabled {
+  opacity: 1;
+}
+
 /* 按钮分级：导出实心（安全高频）、导入/另存为描边、不可恢复的操作
    （重新生成令牌、删除自动备份）危险色红字。 */
 .backup-btn--primary {
@@ -8679,10 +8897,6 @@ button.calendar-daynum:hover {
 
 /* 自动备份管理入口：「自动备份 · 共 N 份」行的右侧一枚小按钮，点击开模态
    对话框——列表不再内联展开。 */
-/* 「管理…」常驻强调色：这一行里一眼可辨的可点部分。 */
-.auto-backup-manage-cta {
-  color: var(--accent);
-}
 
 .auto-backup-list {
   list-style: none;
@@ -8739,37 +8953,20 @@ button.calendar-daynum:hover {
   color: var(--danger);
 }
 
-/* 令牌块：独立卡内，掩码盒 / 反馈槽 / 操作三段同行。 */
+/* 令牌行：并入服务卡底部，与开关行之间一道分隔线。掩码盒 / 反馈槽 / 操作
+   三段同行；窄窗把说明换到下一行。 */
 .mcp-token {
   margin-top: 0;
-  padding: 8px 0 10px;
+  padding: 10px 0 8px;
   border-top: 1px solid var(--line);
 }
 
-.mcp-token-card .mcp-token {
-  padding: 6px 0 8px;
-  border-top: 0;
-}
-
-/* 明文令牌的警示块：比普通说明更显眼，但不抢主按钮。 */
-.mcp-security-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin: 4px 0 8px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--warning) 9%, transparent);
-  color: var(--text-secondary);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.mcp-security-warning .phosphor-icon {
+/* 开关行右侧：失败重试与开关同排，重试只在这条错误路径出现。 */
+.mcp-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   flex: none;
-  margin-top: 1px;
-  color: var(--warning);
 }
 
 .mcp-token-row {
@@ -8799,15 +8996,16 @@ button.calendar-daynum:hover {
 .mcp-token-box {
   flex: none;
   width: calc(16ch + 20px);
+  height: 32px;
   display: block;
-  padding: 6px 8px;
+  padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 30px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8859,7 +9057,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--hover);
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
 }
@@ -8876,16 +9074,18 @@ button.calendar-daynum:hover {
   color: var(--danger);
 }
 
+/* 页级 lede：先讲能力与边界，再让用户决定是否启用；12px 次级色，
+   比卡内 11px 说明高一档，不再埋在第一段灰字里。 */
 .mcp-intro {
-  margin: 12px 0 2px;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
   line-height: 1.6;
   text-wrap: pretty;
 }
 
-/* 客户端配置卡：标题+说明在左、复制按钮在右；下面依次是客户端页签、
-   配置文件位置、配置块、掩码/反馈槽。 */
+/* 客户端配置卡：标题 + 说明在上；下面依次是客户端页签、配置文件位置、
+   配置摘要/展开与复制工具条。 */
 .mcp-config-head {
   display: flex;
   align-items: flex-start;
@@ -8900,23 +9100,36 @@ button.calendar-daynum:hover {
 
 .mcp-config-copy {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 120px;
 }
 
-/* 页签沿用日历视图的分段控件语言，不另造一套；窄窗允许换行。 */
+/* 复制失败时把主按钮退回描边危险色：不保留青绿实底，避免红字压青底。 */
+.mcp-config-copy.is-error,
+.mcp-config-copy.is-error:hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* 页签沿用日历视图的分段控件语言，不另造一套；圆角回到 8 / 6 阶梯。 */
 .mcp-client-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--surface-1);
 }
 
 .mcp-client-tab {
   padding: 3px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
@@ -8936,7 +9149,7 @@ button.calendar-daynum:hover {
   font-weight: 600;
 }
 
-/* 配置文件位置：紧贴配置块上方的一行小字，与令牌说明同层级。 */
+/* 配置文件位置：紧贴配置盒上方的一行小字，与令牌说明同层级。 */
 .mcp-config-path {
   margin-top: 9px;
   color: var(--text-tertiary);
@@ -8945,21 +9158,77 @@ button.calendar-daynum:hover {
   text-wrap: pretty;
 }
 
-/* 配置块：等宽、可横向滚动；自身是滚动容器，不会把设置页撑出横向滚动条。
-   input-bg 在深浅两套主题里都与卡片底色有一档差，边界不靠重描边。 */
-.mcp-config-code {
-  margin: 6px 0 0;
-  padding: 10px 12px;
+/* 配置盒：工具条常驻，摘要与复制按钮不随展开/折叠移动；完整片段住在
+   盒内下缘，限高内滚，不把设置页撑出横向滚动条。 */
+.mcp-config-box {
+  margin-top: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--input-bg);
+  overflow: hidden;
+}
+
+.mcp-config-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.mcp-config-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcp-config-expand {
+  flex: none;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: default;
+}
+
+.mcp-config-expand:hover {
+  color: var(--text);
+}
+
+/* 完整片段：等宽、可滚动；屏幕上用 <token> 占位，复制时才落完整令牌。 */
+.mcp-config-code {
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.6;
   white-space: pre;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+  max-height: 240px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* 复制契约：一行小字贴着动作，说明剪贴板里是完整令牌、粘贴后要重启。 */
+.mcp-config-foot {
+  margin: 8px 0 10px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .about-credits {
@@ -9055,15 +9324,12 @@ button.calendar-daynum:hover {
   padding: 2px 0 12px;
 }
 
-/* 数据存放位置：独立卡片里的一行（标题 + 路径同排，路径占余宽 ellipsis）。
-   行高不随状态文案变化，pendingRestart/错误只替换文案。 */
-.settings-dataloc .settings-row {
-  padding: 6px 0;
-}
-
+/* 数据存放位置：独立卡片里的一行（标题 + 路径 + 常驻用途说明）。
+   pendingRestart/错误只替换路径行文案，卡高只随隐私说明自然增长。 */
 .settings-dataloc .settings-row {
   gap: 10px;
-  align-items: center;
+  align-items: flex-start;
+  padding: 6px 0;
 }
 
 .settings-dataloc-main {
@@ -9094,14 +9360,14 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--hover-strong);
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .settings-dataloc-path {
   min-width: 0;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9109,6 +9375,14 @@ button.calendar-daynum:hover {
 
 .settings-dataloc-path.is-error {
   color: var(--danger);
+}
+
+/* 数据位置卡正文：本地优先的承诺不再只活在 title 里。 */
+.settings-dataloc-privacy {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* 行内右侧动作组 + 24px 小按钮：备份卡内单行（数据存放位置）的布局与
@@ -9393,6 +9667,138 @@ button.calendar-daynum:hover {
   color: var(--danger);
 }
 
+/* ---------- 首次运行欢迎页 ---------- */
+
+/* 主窗口内一次性浮层：品牌 + 本地优先 + 六主题。启动页不参与交互；
+   这层在首启时盖住主窗口，开始/跳过都写 onboarding_done。 */
+.welcome-boot {
+  position: fixed;
+  z-index: 79;
+  inset: 0;
+  background: var(--bg);
+}
+
+.welcome-overlay {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--command-overlay);
+  backdrop-filter: blur(7px);
+}
+
+.welcome-panel {
+  width: min(600px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 28px 32px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--command-bg);
+  box-shadow:
+    0 36px 90px rgba(var(--shadow-rgb), 0.65),
+    inset 0 1px 0 var(--inner-highlight);
+}
+
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.welcome-title {
+  margin: 18px 0 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.welcome-lede {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.welcome-samples-note {
+  margin: 4px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.welcome-theme-label {
+  margin: 22px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* 欢迎页用 3×2；设置页仍是 6 列（.theme-picker 默认）。 */
+.welcome-panel .theme-picker {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 8px 0 0;
+}
+
+.welcome-theme-hint {
+  margin: 8px 0 0;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.welcome-skip,
+.welcome-start {
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: default;
+}
+
+.welcome-skip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.welcome-skip:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.welcome-start {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.welcome-start:hover {
+  filter: brightness(1.06);
+}
+
 /* ---------- 自动备份管理对话框 ---------- */
 
 /* 复用 confirm-overlay/panel 浮层语言，加宽放
@@ -9413,11 +9819,14 @@ button.calendar-daynum:hover {
 }
 
 /* 周期 chips：与主题色样同族的选择语言，即点即存（meta），无弹层。
-   选中态走 accent 淡底 + accent 文字，不是色块填充——安静分层。 */
+   选中态走 accent 淡底 + accent 文字，不是色块填充——安静分层。
+   住在自动备份卡内，与状态行之间一道分隔线。 */
 .backup-interval-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 10px 0 8px;
+  border-top: 1px solid var(--line);
 }
 
 .backup-interval-label {
@@ -9466,11 +9875,12 @@ button.calendar-daynum:hover {
 }
 
 /* 反馈槽常驻占位（默认合并语义说明，导入/另存为结果替换进槽）：
-   单行 ellipsis + title 全文，反馈落字不撑对话框高度。 */
+   允许换行，导入计数与错误详情不再被 ellipsis 截断；全文仍进 title。 */
 .backup-dialog-slot {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: pretty;
 }
 
 .backup-dialog-panel .confirm-actions {
@@ -9751,11 +10161,6 @@ button.calendar-daynum:hover {
 
 .settings-update-status.is-error {
   color: var(--danger);
-}
-
-/* 卡内的状态/错误行与按钮组：上下各留一口气，不贴卡边。 */
-.settings-card .backup-actions {
-  margin: 10px 0 12px;
 }
 
 .settings-card > .settings-hint,

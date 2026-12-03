@@ -36,6 +36,9 @@ export type Task = {
    *  of CreateTaskInput/UpdateTaskInput and never stored on the task row. */
   subtaskTotal: number
   subtaskDone: number
+  /** Number of attachments, derived by the DB on every read (the attachment
+   *  rows live in their own table). Never written through task APIs. */
+  attachmentCount: number
   /** Associated tags, derived by the DB on every read (ordered by name).
    *  UpdateTaskInput.tagIds is the only write path; never stored on the task
    *  row itself. */
@@ -178,9 +181,9 @@ export type UpdateProjectInput = {
 }
 
 /** Backup rows carry no derived counts or tags: both are recomputed from the
- *  subtasks and task_tags tables after an import, and an old backup has no
- *  such field at all. */
-export type BackupTask = Omit<Task, 'subtaskTotal' | 'subtaskDone' | 'tags'>
+ *  subtasks, attachments and task_tags tables after an import, and an old
+ *  backup has no such field at all. */
+export type BackupTask = Omit<Task, 'subtaskTotal' | 'subtaskDone' | 'attachmentCount' | 'tags'>
 
 /** schemaVersion 4 added the task time window (startAt/endAt/allDay). Imports
  *  still accept versions 1–3, where those fields are absent and mean "unset". */
@@ -472,6 +475,10 @@ export type PolarisApi = {
     regenerateMcpToken: () => Promise<string>
     /** 用系统文件管理器打开安装目录的 resources/licenses/（第三方许可原文）。 */
     openNoticesDir: () => Promise<OpenDataDirResult>
+    /** 首次运行欢迎页是否已完成（老库/已完成 = true；新装未看 = false）。 */
+    getOnboarding: () => Promise<boolean>
+    /** 标记欢迎页完成；开始使用与跳过都写，之后不再弹。 */
+    completeOnboarding: () => Promise<void>
   }
   update: {
     getState: () => Promise<UpdateState>

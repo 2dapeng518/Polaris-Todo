@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { ChevronRight, Search, Trash2 } from './Icon'
+import { ChevronRight, Plus, Search, Trash2 } from './Icon'
 import type { AppView, Task } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
 import { TRASH_RETENTION_DAYS } from '@shared/retention'
@@ -72,6 +72,10 @@ export function TaskView() {
   // 归档不被染灰。scroll + ResizeObserver 双源（内容长高/视口变化都重算），
   // setState 同值自动 bail，零额外渲染。
   const mainRef = useRef<HTMLElement>(null)
+  // 头部 + 快速添加作为一个整体离开视口后，顶部只留「今天 + 日期」的紧凑条；
+  // 用 IntersectionObserver 而不是滚动位置阈值，列表长短/窗口缩放都自动成立。
+  const viewTopRef = useRef<HTMLDivElement>(null)
+  const [compactHead, setCompactHead] = useState(false)
   const [fadeBottom, setFadeBottom] = useState(false)
   // 顶部对称渐隐：滚动离开原位后才亮，标题/列表行不会从硬边直切出来。
   const [fadeTop, setFadeTop] = useState(false)
@@ -91,6 +95,19 @@ export function TaskView() {
       el.removeEventListener('scroll', update)
       ro.disconnect()
     }
+  }, [view])
+  // 紧凑头部：整块「标题 + 添加任务框」离开主区可视范围后出现；回来即收。
+  // root 用 .main 而不是视口，页脚/侧栏/独立窗口都不干扰判定。
+  useEffect(() => {
+    const root = mainRef.current
+    const top = viewTopRef.current
+    if (!root || !top) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setCompactHead(!entry.isIntersecting),
+      { root, threshold: 0 }
+    )
+    observer.observe(top)
+    return () => observer.disconnect()
   }, [view])
   // 页脚常驻，挂载即取；与设置面板共用同一份版本号。
   const version = useAppVersion()
@@ -298,6 +315,13 @@ export function TaskView() {
     })
   }
 
+  const hasQuickAdd =
+    view !== 'completed' && view !== 'trash' && view !== 'stats' && view !== 'matrix' && view !== 'calendar'
+  // 紧凑栏承接的是完整头部那一组控件（搜索/排序/显示/进度），回收站、
+  // 统计、矩阵、日历各自有专用头部，滚动态不重复给一套。
+  const compactActions =
+    view !== 'trash' && view !== 'stats' && view !== 'matrix' && view !== 'calendar'
+
   return (
     <main
       ref={mainRef}
@@ -309,50 +333,96 @@ export function TaskView() {
     >
       <div className="scroll-fade-top" aria-hidden="true" />
       <div className="main-inner">
-        <header className="view-header">
-          <div>
-            <div className="view-eyebrow">{subtitle}</div>
-            <h1 className="view-title">{title}</h1>
-          </div>
-          <div className="header-actions">
-            {view === 'trash' ? (
-              <button
-                className="trash-empty-trigger"
-                disabled={trashedTasks.length === 0}
-                onClick={() => setTrashConfirm({ kind: 'empty' })}
-              >
-                <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
-                <span>{t('views.emptyTrash')}</span>
-              </button>
-            ) : view === 'stats' || view === 'matrix' || view === 'calendar' ? (
-              <>
-                <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
-                  <Search size={16} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{t('common.search')}</span>
-                  <kbd>{displayKeys(paletteKeys)}</kbd>
+        <div ref={viewTopRef} className="view-top">
+          <header className="view-header">
+            <div>
+              <div className="view-eyebrow">{subtitle}</div>
+              <h1 className="view-title">{title}</h1>
+            </div>
+            <div className={`header-actions${compactHead && compactActions ? ' is-compact-hidden' : ''}`}>
+              {view === 'trash' ? (
+                <button
+                  className="trash-empty-trigger"
+                  disabled={trashedTasks.length === 0}
+                  onClick={() => setTrashConfirm({ kind: 'empty' })}
+                >
+                  <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{t('views.emptyTrash')}</span>
                 </button>
-                {view === 'matrix' && <MatrixViewMenu />}
-              </>
-            ) : (
-              <>
-                <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
-                  <Search size={16} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{t('common.search')}</span>
-                  <kbd>{displayKeys(paletteKeys)}</kbd>
+              ) : view === 'stats' || view === 'matrix' || view === 'calendar' ? (
+                <>
+                  <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
+                    <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{t('common.search')}</span>
+                    <kbd>{displayKeys(paletteKeys)}</kbd>
+                  </button>
+                  {view === 'matrix' && <MatrixViewMenu />}
+                </>
+              ) : (
+                <>
+                  <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
+                    <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{t('common.search')}</span>
+                    <kbd>{displayKeys(paletteKeys)}</kbd>
+                  </button>
+                  {view !== 'completed' && <TaskSortMenu />}
+                  {view !== 'completed' && (
+                    <TaskViewSettingsMenu showNoDueOption={view !== 'today' && view !== 'upcoming'} />
+                  )}
+                  <ProgressRing value={progress} label={`${doneToday}/${totalToday}`} />
+                </>
+              )}
+            </div>
+          </header>
+
+          {hasQuickAdd && (
+            <QuickAdd inputRef={quickAddRef} />
+          )}
+        </div>
+
+        {/* 滚动态标题栏：标题/日期只做视觉定位（读屏读完整头部），右侧
+            控件是完整头部那一组的紧凑副本，滚回顶部即卸载、完整头部复原。 */}
+        <div
+          className={`view-compact-head${compactHead ? ' is-visible' : ''}`}
+          aria-hidden={compactHead && compactActions ? undefined : true}
+        >
+          <div className="view-compact-head-inner">
+            <div className="view-compact-meta" aria-hidden="true">
+              <span className="view-compact-title">{title}</span>
+              <span className="view-compact-eyebrow">{subtitle}</span>
+            </div>
+            {compactHead && compactActions && (
+              <div className="view-compact-actions" role="group" aria-label={title}>
+                {hasQuickAdd && (
+                  <button
+                    type="button"
+                    className="view-compact-btn is-primary"
+                    data-compact-quick-add
+                    aria-label={t('views.footer.newTask')}
+                    title={`${t('views.footer.newTask')} (${displayKeys(quickAddKeys)})`}
+                    onClick={() => window.dispatchEvent(new CustomEvent('polaris:quick-add'))}
+                  >
+                    <Plus size={15} aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="view-compact-btn"
+                  aria-label={t('common.search')}
+                  title={`${t('common.search')} (${displayKeys(paletteKeys)})`}
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  <Search size={15} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 {view !== 'completed' && <TaskSortMenu />}
                 {view !== 'completed' && (
                   <TaskViewSettingsMenu showNoDueOption={view !== 'today' && view !== 'upcoming'} />
                 )}
                 <ProgressRing value={progress} label={`${doneToday}/${totalToday}`} />
-              </>
+              </div>
             )}
           </div>
-        </header>
-
-        {view !== 'completed' && view !== 'trash' && view !== 'stats' && view !== 'matrix' && view !== 'calendar' && (
-          <QuickAdd inputRef={quickAddRef} />
-        )}
+        </div>
 
         {view === 'stats' ? (
           <StatsView />
@@ -363,7 +433,7 @@ export function TaskView() {
         ) : visible.length === 0 && (completed.length === 0 || !showCompletedSection) ? (
           <EmptyState view={view} />
         ) : (
-          <div className="task-sections">
+          <div className={`task-sections${hasQuickAdd ? ' has-quick-add' : ''}`}>
             {scheduled.length > 0 && (
               <section className="task-section">
                 <button

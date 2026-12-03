@@ -39,6 +39,7 @@ export const views = {
   'views.item.reminderTitle': '已设置提醒',
   'views.item.tags': '标签：{tags}',
   'views.item.checklist': '子任务 {done}/{total}',
+  'views.item.attachments': '附件 {count} 个',
   'views.item.high': '高优先级',
   'views.item.medium': '中优先级',
   'views.item.recurrence': '重复：{label}',

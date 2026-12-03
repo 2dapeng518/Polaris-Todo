@@ -11,6 +11,7 @@ import {
   isPreviewableImage
 } from '@shared/attachments'
 import { useT } from '../../stores/useLocaleStore'
+import { useTaskStore } from '../../stores/useTaskStore'
 import type { Translate } from '@shared/i18n'
 
 export type AttachmentSectionHandle = {
@@ -55,20 +56,28 @@ function describeRejections(rejected: AttachmentRejection[], t: Translate): stri
 
 export function AttachmentSection({ taskId, handleRef }: Props) {
   const t = useT()
+  const setAttachmentCount = useTaskStore((state) => state.setAttachmentCount)
   const [items, setItems] = useState<Attachment[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<Attachment | null>(null)
+  // 只有「本 taskId 的列表确实读到/变更过」才回写任务行计数；切任务时旧列表
+  // 不能把上一笔数量写到新任务上。
+  const [loadedTaskId, setLoadedTaskId] = useState<string | null>(null)
   const previewTrigger = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     let cancelled = false
     setItems([])
     setError(null)
+    setLoadedTaskId(null)
     void window.polaris.attachments
       .list(taskId)
       .then((list) => {
-        if (!cancelled) setItems(list)
+        if (!cancelled) {
+          setItems(list)
+          setLoadedTaskId(taskId)
+        }
       })
       .catch(() => {
         if (!cancelled) setError(t('detail.attachmentLoadFailed'))
@@ -77,6 +86,11 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
       cancelled = true
     }
   }, [taskId, t])
+
+  // 附件增删后同步任务行的派生计数；下一次全量 load 会以 DB 为准覆盖。
+  useEffect(() => {
+    if (loadedTaskId === taskId) setAttachmentCount(taskId, items.length)
+  }, [items.length, loadedTaskId, taskId, setAttachmentCount])
 
   const applyResult = useCallback(
     (result: AttachmentAddResult) => {

@@ -9,6 +9,7 @@ import { LocaleSync } from './components/LocaleSync'
 import { TitleBar } from './components/TitleBar'
 import { UndoToast } from './components/UndoToast'
 import { UpdateDialog } from './components/UpdateDialog'
+import { WelcomeOverlay } from './components/WelcomeOverlay'
 import { useTaskStore } from './stores/useTaskStore'
 import { useShortcutsStore } from './stores/useShortcutsStore'
 import { APP_SHORTCUTS } from '@shared/shortcuts'
@@ -111,6 +112,7 @@ export default function App() {
         <CommandPalette />
         <UndoToast />
         <UpdateDialog />
+        <WelcomeOverlay />
       </div>
     </MotionConfig>
   )

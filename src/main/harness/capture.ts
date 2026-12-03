@@ -339,11 +339,12 @@ async function captureCalendarScreenshot(filename: string): Promise<void> {
   const wc = mainWindow?.webContents
   await captureTo(filename)
   if (!wc) return
-  // 黑帧诊断（主进程侧打印——渲染层 console 不回传 stdout）：截图那一刻
-  // 渲染器里的日历是否真实存在、窗口可见性状态、有无渲染层未捕获错误。
+  // 黑帧 / chip 裁切诊断（主进程侧打印——渲染层 console 不回传 stdout）：截图
+  // 那一刻渲染器里的日历是否真实存在、窗口可见性状态、cell/chip 实际高度与
+  // 自适应行数、有无渲染层未捕获错误。
   const dbg = await wc
     .executeJavaScript(
-      `({ cells: document.querySelectorAll('.calendar-cell').length, body: document.body.innerHTML.length, vis: document.visibilityState, title: document.querySelector('.view-title')?.textContent ?? null, errors: window.__shotErrors ?? [] })`
+      `({ cells: document.querySelectorAll('.calendar-cell').length, body: document.body.innerHTML.length, vis: document.visibilityState, title: document.querySelector('.view-title')?.textContent ?? null, cellH: document.querySelector('.calendar-cell')?.getBoundingClientRect().height ?? null, chipsH: document.querySelector('.calendar-chips')?.clientHeight ?? null, chipH: document.querySelector('.calendar-chip')?.getBoundingClientRect().height ?? null, gap: (() => { const el = document.querySelector('.calendar-chips'); return el ? getComputedStyle(el).rowGap : null })(), maxChips: Math.max(0, ...[...document.querySelectorAll('.calendar-cell')].map((c) => c.querySelectorAll('.calendar-chip').length)), main: (() => { const el = document.querySelector('.main'); return el ? { h: el.clientHeight, sh: el.scrollHeight, st: el.scrollTop, pb: getComputedStyle(el).paddingBottom } : null })(), viewH: document.querySelector('.calendar-view')?.getBoundingClientRect().height ?? null, gridH: document.querySelector('.calendar-grid')?.getBoundingClientRect().height ?? null, footer: (() => { const el = document.querySelector('.view-footer'); if (!el) return null; const r = el.getBoundingClientRect(); return { h: r.height, top: r.top, bottom: r.bottom } })(), lastCellBottom: [...document.querySelectorAll('.calendar-cell')].at(-1)?.getBoundingClientRect().bottom ?? null, errors: window.__shotErrors ?? [] })`
     )
     .catch((error) => String(error))
   console.log('POLARIS_SHOT_CAL_DEBUG', JSON.stringify(dbg))
@@ -473,6 +474,54 @@ export async function captureDemo(mode: string): Promise<void> {
   console.log('POLARIS_SHOT_NAV', navText)
 
   try {
+    if (mode === 'welcome') {
+      // 首启欢迎页截图：主进程在 POLARIS_SHOT=welcome 下返回未完成，
+      // 主窗口会挂出欢迎浮层；等它出现再拍，不碰主题。
+      await mainWindow.webContents.executeJavaScript(`(async () => {
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        for (let i = 0; i < 100 && !document.querySelector('.welcome-panel'); i++) await sleep(50);
+      })()`)
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      await captureTo('screenshot-welcome.png')
+      app.quit()
+      return
+    }
+
+    if (mode === 'scrolled') {
+      // 滚动到列表底部，验证紧凑头部（标题 + 日期）在添加框离场后接住顶部。
+      // 先自种一批今日任务保证列表可滚；拍完硬删清场。
+      const ids = (await mainWindow.webContents.executeJavaScript(`(async () => {
+        const due = new Date(); due.setHours(23, 59, 0, 0);
+        const created = [];
+        for (let i = 0; i < 24; i++) {
+          const task = await window.polaris.tasks.create({
+            title: ${JSON.stringify(shotEn() ? 'Scroll preview ' : '滚动预览任务 ')} + String(i + 1).padStart(2, '0'),
+            dueAt: due.toISOString()
+          });
+          created.push(task.id);
+        }
+        window.dispatchEvent(new Event('focus'));
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        for (let i = 0; i < 80 && document.querySelectorAll('.task-item').length < 20; i++) await sleep(50);
+        const main = document.querySelector('.main');
+        if (main) {
+          main.scrollTop = main.scrollHeight;
+          main.dispatchEvent(new Event('scroll'));
+        }
+        await sleep(500);
+        return created;
+      })()`)) as string[]
+      await captureTo('screenshot-scrolled.png')
+      await mainWindow.webContents.executeJavaScript(`(async () => {
+        for (const id of ${JSON.stringify(ids)}) {
+          try { await window.polaris.tasks.remove(id); } catch {}
+          try { await window.polaris.tasks.deleteForever(id); } catch {}
+        }
+      })()`).catch(() => {})
+      app.quit()
+      return
+    }
+
     if (mode === 'splash') {
       // 启动页逐主题截图：与生产共用 createSplashWindow，截完即销毁，
       // 不触碰主窗口主题，也不走 openSplashWindow 的过渡生命周期。

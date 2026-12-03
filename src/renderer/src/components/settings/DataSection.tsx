@@ -8,24 +8,41 @@ import { useLocale, useT } from '../../stores/useLocaleStore'
 import { formatCompletedAt } from '../../lib/dates'
 import { SettingsRow } from './SettingsRow'
 
-// 「数据与备份」：手动备份四钮 + 自动备份（管理入口开模态对话框）+ 数据存放位置。
-// 设置还是主窗口里的浮层面板时，这一组为了塞进一屏有大量「零增高」契约
-// （contain:size、单行状态槽）；独立窗口一页只放这一个分类，状态行按需出现即可。
-// 导入是合并语义，数据落库后主窗口在下次获得焦点时经修订号门自动拉取——
-// 设置窗口是另一个渲染进程，不在这里替它刷新 store。
+// 反馈按动作归到对应的卡：状态行贴着触发它的按钮，而不是整页共用一条。
+type BackupAction = 'backup' | 'csv' | 'ics' | 'autobackup' | 'samples' | 'dataloc'
+type BusyAction =
+  | 'export'
+  | 'import'
+  | 'csv'
+  | 'ics'
+  | 'samples'
+  | 'dialog-import'
+  | 'dialog-save'
+  | 'dialog-delete'
+
+const INTERVAL_CHOICES = [0, 12, 24, 72, 168] as const
+
+// 「数据与备份」：备份/恢复（JSON）、导出（CSV/ICS）、自动备份、数据存放位置，
+// 四个任务模块各一张卡；示例数据降为底部低强调行，载入前必须确认。
 export function DataSection() {
   const t = useT()
   const locale = useLocale()
   const [backupBusy, setBackupBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<BusyAction | null>(null)
+  const [backupAction, setBackupAction] = useState<BackupAction | null>(null)
   const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [backupError, setBackupError] = useState<string | null>(null)
-  // 自动备份管理对话框：备份页只留固定一行「自动备份 · 共 N 份 [管理…]」，
-  // 列表住对话框。每次打开重读列表（目录可能被外部改动），缓存只供计数展示。
+  // 模态自己的反馈槽：页面卡里的周期/动作状态不再被对话框借走，关模态后也不会
+  // 把「导入完成」挂到错误的卡片下面。
+  const [dialogStatus, setDialogStatus] = useState<string | null>(null)
+  const [dialogError, setDialogError] = useState<string | null>(null)
+  // 自动备份管理对话框：列表住对话框；周期 chips 在卡面，即点即存。
   const [backupDialogOpen, setBackupDialogOpen] = useState(false)
   const [autoBackups, setAutoBackups] = useState<AutoBackupItem[] | null>(null)
   const [autoBackupError, setAutoBackupError] = useState<string | null>(null)
-  // 自动备份周期（小时；0 = 关闭）：打开对话框时从 meta 拉取，chips 即点即存。
   const [backupInterval, setBackupInterval] = useState(24)
+  const [intervalBusy, setIntervalBusy] = useState(false)
+  const [samplesConfirm, setSamplesConfirm] = useState(false)
   // 数据存放位置：offered 待确认（复制/采用二选一弹框）；pendingRestart 只存在到重启。
   const [dataLoc, setDataLoc] = useState<DataLocationState>({
     path: '',
@@ -40,6 +57,33 @@ export function DataSection() {
   const dataLocConfirmRef = useRef(dataLocConfirm)
   dataLocConfirmRef.current = dataLocConfirm
 
+  const resetFeedback = () => {
+    setBackupStatus(null)
+    setBackupError(null)
+  }
+
+  // 页面动作统一入口：设置动作归属、busy 粒度与「正在做哪件」的按钮文案。
+  const beginAction = (action: BackupAction, busy: BusyAction | null) => {
+    setBackupAction(action)
+    setBusyAction(busy)
+    setBackupBusy(busy !== null)
+    resetFeedback()
+  }
+
+  const finishAction = () => {
+    setBackupBusy(false)
+    setBusyAction(null)
+  }
+
+  // 模态动作：busy 门与动作归属照旧，但状态只落对话框自己的槽，不动页面卡。
+  const beginDialogAction = (busy: BusyAction) => {
+    setBackupAction('autobackup')
+    setBusyAction(busy)
+    setBackupBusy(true)
+    setDialogStatus(null)
+    setDialogError(null)
+  }
+
   const loadAutoBackups = async () => {
     setAutoBackupError(null)
     try {
@@ -53,7 +97,7 @@ export function DataSection() {
 
   useEffect(() => {
     // 固定行计数：进页面即取一次列表（廉价元数据 IPC），「共 N 份」第一时间上屏；
-    // 失败静默（计数缺席不占行），打开对话框时会重读并报错误。
+    // 失败在卡面报出来，不再静默退化成通用描述。
     void loadAutoBackups()
     void window.polaris.backups
       .getInterval()
@@ -71,23 +115,18 @@ export function DataSection() {
     }
   }, [])
 
-  // 数据存放位置状态行：pendingRestart > 错误 > 路径（默认位置带前缀说明）。
+  // 数据存放位置状态行：pendingRestart > 错误 > 路径（默认位置由标签说明）。
   const dataLocDesc = dataLoc.pendingRestart
     ? t('settings.dataLocationPending')
     : dataLoc.error
       ? dataLoc.error
-      : dataLoc.isCustom
-        ? dataLoc.path
-        : t('settings.dataLocationDefault', { path: dataLoc.path })
-
-  const resetFeedback = () => {
-    setBackupError(null)
-    setBackupStatus(null)
-  }
+      : dataLoc.path
+  const dataLocTag = dataLoc.isCustom
+    ? t('settings.dataLocationCustom')
+    : t('settings.dataLocationDefaultTag')
 
   const handleExport = async () => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginAction('backup', 'export')
     try {
       const result = await window.polaris.data.export()
       if (result.saved) setBackupStatus(t('settings.exported'))
@@ -95,13 +134,12 @@ export function DataSection() {
     } catch (error) {
       setBackupError(t('settings.exportFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
   const handleImport = async () => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginAction('backup', 'import')
     try {
       const result = await window.polaris.data.import()
       if (result.ok) {
@@ -121,57 +159,60 @@ export function DataSection() {
     } catch (error) {
       setBackupError(t('settings.importFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
-  // CSV 导出：独立成钮（导入 CSV 功能已移除）；反馈落同一条状态行。
+  // CSV 导出：独立成钮（导入 CSV 功能已移除）；反馈落本卡状态行。
   const handleExportCsv = async () => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginAction('csv', 'csv')
     try {
       const result = await window.polaris.data.exportCsv()
-      if (result.saved) {
-        setBackupStatus(t('settings.csvExported'))
-      } else if (result.error) {
-        setBackupError(t('settings.csvExportFailed', { error: result.error }))
-      }
+      if (result.saved) setBackupStatus(t('settings.csvExported'))
+      else if (result.error) setBackupError(t('settings.csvExportFailed', { error: result.error }))
     } catch (error) {
       setBackupError(t('settings.csvExportFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
-  // ICS 导出（P4.2）：RFC 5545 日历单向出口；反馈同一条状态行。
+  // ICS 导出（P4.2）：RFC 5545 日历单向出口；反馈同本卡状态行。
   const handleExportIcs = async () => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginAction('ics', 'ics')
     try {
       const result = await window.polaris.data.exportIcs()
-      if (result.saved) {
-        setBackupStatus(t('settings.icsExported'))
-      } else if (result.error) {
-        setBackupError(t('settings.icsExportFailed', { error: result.error }))
-      }
+      if (result.saved) setBackupStatus(t('settings.icsExported'))
+      else if (result.error) setBackupError(t('settings.icsExportFailed', { error: result.error }))
     } catch (error) {
       setBackupError(t('settings.icsExportFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
-  // 载入示例任务：幂等合并（固定 ID 跳过已存在），反馈落到同一条状态行。
-  const handleLoadSamples = async () => {
-    setBackupBusy(true)
+  // 载入示例会往真实数据里写任务/项目，还可能带一条明日提醒：先确认再落库。
+  const requestLoadSamples = () => {
+    setBackupAction('samples')
     resetFeedback()
+    setSamplesConfirm(true)
+  }
+
+  const handleLoadSamples = async () => {
+    beginAction('samples', 'samples')
     try {
       const result = await window.polaris.data.loadSamples()
-      setBackupStatus(t('settings.samplesLoaded', { count: result.tasksAdded, skipped: result.tasksSkipped }))
+      setBackupStatus(
+        t('settings.samplesLoaded', {
+          count: result.tasksAdded,
+          projects: result.projectsCreated,
+          skipped: result.tasksSkipped
+        })
+      )
     } catch (error) {
       setBackupError(t('settings.samplesLoadFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
@@ -180,7 +221,8 @@ export function DataSection() {
   // （数据目录里删文件、新一轮自动备份），拿旧缓存会渲染幽灵行；缓存只供
   // 固定行计数展示。顺手清掉本页旧反馈，对话框反馈槽从干净态开始。
   const openBackupDialog = async () => {
-    resetFeedback()
+    setDialogStatus(null)
+    setDialogError(null)
     await loadAutoBackups()
     void window.polaris.backups
       .getInterval()
@@ -189,14 +231,13 @@ export function DataSection() {
     setBackupDialogOpen(true)
   }
 
-  // 与 handleImport 完全同语义：合并非破坏，计数进同一条状态行。
+  // 与 handleImport 完全同语义：合并非破坏，计数进对话框状态槽。
   const handleAutoBackupImport = async (name: string) => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginDialogAction('dialog-import')
     try {
       const result = await window.polaris.backups.import(name)
       if (result.ok) {
-        setBackupStatus(
+        setDialogStatus(
           t('settings.importDone', {
             tasks: result.tasksImported ?? 0,
             tasksSkipped: result.tasksSkipped ?? 0,
@@ -207,64 +248,68 @@ export function DataSection() {
           })
         )
       } else if (result.error) {
-        setBackupError(t('settings.importFailed', { error: result.error }))
+        setDialogError(t('settings.importFailed', { error: result.error }))
       }
     } catch (error) {
-      setBackupError(t('settings.importFailed', { error: String(error) }))
+      setDialogError(t('settings.importFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
   const handleAutoBackupSaveAs = async (name: string) => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginDialogAction('dialog-save')
     try {
       const result = await window.polaris.backups.saveAs(name)
-      if (result.saved) setBackupStatus(t('settings.autoBackupSavedAs'))
-      else if (result.error) setBackupError(t('settings.exportFailed', { error: result.error }))
+      if (result.saved) setDialogStatus(t('settings.autoBackupSavedAs'))
+      else if (result.error) setDialogError(t('settings.exportFailed', { error: result.error }))
     } catch (error) {
-      setBackupError(t('settings.exportFailed', { error: String(error) }))
+      setDialogError(t('settings.exportFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
-  // 周期即点即存：meta 落库后回读生效值；运行期兜底定时器每次运行都重读
-  // meta，无需额外通知主进程。
-  const handleBackupIntervalChange = (hours: number) => {
+  // 周期即点即存：meta 落库后回读生效值；保存期间锁住 chips，避免连点竞态。
+  const handleBackupIntervalChange = async (hours: number) => {
+    if (intervalBusy) return
+    setBackupAction('autobackup')
+    resetFeedback()
     setBackupInterval(hours)
-    void window.polaris.backups
-      .setInterval(hours)
-      .then((stored) => {
-        setBackupInterval(stored)
-        setBackupStatus(t('settings.autoBackupIntervalSaved'))
-      })
-      .catch((error) => setBackupError(t('settings.autoBackupIntervalFailed', { error: String(error) })))
+    setIntervalBusy(true)
+    try {
+      const stored = await window.polaris.backups.setInterval(hours)
+      setBackupInterval(stored)
+      setBackupStatus(t('settings.autoBackupIntervalSaved'))
+    } catch (error) {
+      setBackupError(t('settings.autoBackupIntervalFailed', { error: String(error) }))
+    } finally {
+      setIntervalBusy(false)
+    }
   }
 
   // 删除是破坏性动作：确认框在对话框内二次把关，这里只做落盘与反馈；
   // 成功后重读列表（行数与固定行计数同步刷新）。
   const handleAutoBackupDelete = async (name: string) => {
-    setBackupBusy(true)
-    resetFeedback()
+    beginDialogAction('dialog-delete')
     try {
       const result = await window.polaris.backups.delete(name)
       if (result.deleted) {
-        setBackupStatus(t('settings.autoBackupDeleted'))
+        setDialogStatus(t('settings.autoBackupDeleted'))
         await loadAutoBackups()
       } else if (result.error) {
-        setBackupError(t('settings.autoBackupDeleteFailed', { error: result.error }))
+        setDialogError(t('settings.autoBackupDeleteFailed', { error: result.error }))
       }
     } catch (error) {
-      setBackupError(t('settings.autoBackupDeleteFailed', { error: String(error) }))
+      setDialogError(t('settings.autoBackupDeleteFailed', { error: String(error) }))
     } finally {
-      setBackupBusy(false)
+      finishAction()
     }
   }
 
   const handleOpenDataDir = async () => {
-    setBackupError(null)
+    setBackupAction('dataloc')
+    resetFeedback()
     try {
       const result = await window.polaris.backups.openDataDir()
       // harness 门控返回 opened:false 且无 error——不是失败，不弹文案。
@@ -332,117 +377,179 @@ export function DataSection() {
     }
   }
 
-  const autoBackupTitle = `${t('settings.autoBackup')}${
-    autoBackups !== null ? ` · ${t('settings.autoBackupCount', { count: autoBackups.length })}` : ''
-  }`
-  const intervalLabel =
-    backupInterval === 0
+  const intervalLabelFor = (hours: number): string =>
+    hours === 0
       ? t('settings.autoBackupIntervalOff')
-      : backupInterval === 12
+      : hours === 12
         ? t('settings.autoBackupInterval12')
-        : backupInterval === 72
-          ? t('settings.autoBackupInterval72')
-          : backupInterval === 168
-            ? t('settings.autoBackupInterval168')
-            : t('settings.autoBackupInterval24')
+        : hours === 24
+          ? t('settings.autoBackupInterval24')
+          : hours === 72
+            ? t('settings.autoBackupInterval72')
+            : t('settings.autoBackupInterval168')
+  const intervalLabel = intervalLabelFor(backupInterval)
+  const autoBackupTitle =
+    autoBackups !== null && autoBackups.length > 0
+      ? `${t('settings.autoBackup')} · ${t('settings.autoBackupCount', { count: autoBackups.length })}`
+      : t('settings.autoBackup')
   const latestBackup = autoBackups?.[0]
+  const latestBackupTime = latestBackup
+    ? formatCompletedAt(new Date(latestBackup.mtimeMs).toISOString(), locale)
+    : null
   const autoBackupMeta =
     autoBackups === null
-      ? t('settings.autoBackupDesc')
-      : t('settings.autoBackupMeta', {
-          time: latestBackup
-            ? formatCompletedAt(new Date(latestBackup.mtimeMs).toISOString(), locale)
-            : t('settings.autoBackupNone'),
-          interval: intervalLabel
-        })
+      ? t('settings.autoBackupLoading')
+      : backupInterval === 0
+        ? t('settings.autoBackupOffMeta')
+        : latestBackupTime
+          ? t('settings.autoBackupMeta', { interval: intervalLabel, time: latestBackupTime })
+          : t('settings.autoBackupMetaEmpty', { interval: intervalLabel })
+
+  // 页面反馈按动作归属；模态自己的状态走 dialogStatus/dialogError，页面这条
+// 留在原地不消失，开/关模态不会让页面高度跳一下。
+  const feedbackFor = (action: BackupAction) => {
+    if (backupAction !== action) return null
+    return (
+      <>
+        {backupStatus && (
+          <div
+            className="settings-hint backup-feedback"
+            data-backup-feedback={action}
+            role="status"
+          >
+            {backupStatus}
+          </div>
+        )}
+        {backupError && (
+          <div
+            className="settings-error backup-feedback"
+            data-backup-feedback={action}
+            role="alert"
+          >
+            {backupError}
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
-      <section className="settings-card">
-        <div className="settings-card-label">{t('settings.dataBackupGroup')}</div>
-        <div className="settings-row-desc" title={t('settings.backupDesc')}>
-          {t('settings.backupDesc')}
-        </div>
-        <div className="backup-actions">
-          <button className="backup-btn backup-btn--primary" onClick={() => void handleExport()} disabled={backupBusy}>
-            {t('settings.export')}
-          </button>
-          <button className="backup-btn" onClick={() => void handleImport()} disabled={backupBusy}>
-            {t('settings.import')}
-          </button>
-        </div>
-
-        <div className="settings-card-label">{t('settings.dataExportGroup')}</div>
-        <div className="backup-actions">
-          <button
-            className="backup-btn"
-            onClick={() => void handleExportCsv()}
-            disabled={backupBusy}
-            title={t('settings.csvExportTitle')}
-          >
-            {t('settings.csvExport')}
-          </button>
-          <button
-            className="backup-btn"
-            onClick={() => void handleExportIcs()}
-            disabled={backupBusy}
-            title={t('settings.icsExportTitle')}
-          >
-            {t('settings.icsExport')}
-          </button>
-        </div>
-
-        <div className="settings-card-label">{t('settings.dataToolsGroup')}</div>
-        <div className="backup-actions">
-          <button
-            className="backup-btn"
-            onClick={() => void handleLoadSamples()}
-            disabled={backupBusy}
-            title={t('settings.samplesLoadTitle')}
-          >
-            {t('settings.samplesLoad')}
-          </button>
-          <button className="backup-btn" onClick={() => void handleOpenDataDir()} disabled={backupBusy}>
-            {t('settings.openDataDir')}
-          </button>
-        </div>
-        {backupStatus && (
-          <div className="settings-hint" role="status">{backupStatus}</div>
-        )}
-        {backupError && (
-          <div className="settings-error" role="alert">{backupError}</div>
-        )}
+      {/* 备份与恢复（JSON） */}
+      <section className="settings-card" aria-labelledby="data-backup-title">
+        <SettingsRow
+          titleId="data-backup-title"
+          title={t('settings.dataBackupGroup')}
+          desc={t('settings.backupDesc')}
+        >
+          <div className="settings-row-actions">
+            <button
+              className={`backup-btn backup-btn--small backup-btn--primary ${
+                busyAction === 'export' ? 'is-busy' : ''
+              }`}
+              onClick={() => void handleExport()}
+              disabled={backupBusy}
+              aria-busy={busyAction === 'export'}
+            >
+              {busyAction === 'export' ? t('settings.dataBusyExporting') : t('settings.export')}
+            </button>
+            <button
+              className={`backup-btn backup-btn--small ${busyAction === 'import' ? 'is-busy' : ''}`}
+              onClick={() => void handleImport()}
+              disabled={backupBusy}
+              aria-busy={busyAction === 'import'}
+            >
+              {busyAction === 'import' ? t('settings.dataBusyImporting') : t('settings.import')}
+            </button>
+          </div>
+        </SettingsRow>
+        {feedbackFor('backup')}
       </section>
 
-      {/* 自动备份：固定一行（标题带份数 + 右侧「管理…」），列表住模态对话框。 */}
-      <section className="settings-card">
-        <SettingsRow title={autoBackupTitle} desc={autoBackupMeta}>
+      {/* 导出为其他格式：CSV / ICS 各一行，说明常驻可见。 */}
+      <section className="settings-card" aria-labelledby="data-export-title">
+        <div className="settings-card-head">
+          <div className="settings-row-title" id="data-export-title">
+            {t('settings.dataExportGroup')}
+          </div>
+        </div>
+        <SettingsRow title={t('settings.csvExportFormat')} desc={t('settings.csvExportDesc')}>
+          <button
+            className={`backup-btn backup-btn--small ${busyAction === 'csv' ? 'is-busy' : ''}`}
+            onClick={() => void handleExportCsv()}
+            disabled={backupBusy}
+            aria-busy={busyAction === 'csv'}
+            title={t('settings.csvExportTitle')}
+          >
+            {busyAction === 'csv' ? t('settings.dataBusyCsv') : t('settings.csvExport')}
+          </button>
+        </SettingsRow>
+        <SettingsRow title={t('settings.icsExportFormat')} desc={t('settings.icsExportDesc')}>
+          <button
+            className={`backup-btn backup-btn--small ${busyAction === 'ics' ? 'is-busy' : ''}`}
+            onClick={() => void handleExportIcs()}
+            disabled={backupBusy}
+            aria-busy={busyAction === 'ics'}
+            title={t('settings.icsExportTitle')}
+          >
+            {busyAction === 'ics' ? t('settings.dataBusyIcs') : t('settings.icsExport')}
+          </button>
+        </SettingsRow>
+        {feedbackFor('csv')}
+        {feedbackFor('ics')}
+      </section>
+
+      {/* 自动备份：状态 + 列表入口 + 内联周期 chips；保留上限只在模态里说。 */}
+      <section className="settings-card" aria-labelledby="data-auto-backup-title">
+        <SettingsRow
+          titleId="data-auto-backup-title"
+          title={autoBackupTitle}
+          desc={autoBackupError ?? autoBackupMeta}
+          alert={Boolean(autoBackupError)}
+        >
           <button
             className="backup-btn backup-btn--small auto-backup-manage"
             aria-haspopup="dialog"
             title={t('settings.autoBackupDesc')}
             onClick={() => void openBackupDialog()}
           >
-            <span className="auto-backup-manage-cta">{t('settings.autoBackupManage')}</span>
+            {t('settings.autoBackupManage')}
           </button>
         </SettingsRow>
+        <div className="backup-interval-row">
+          <span className="backup-interval-label">{t('settings.autoBackupInterval')}</span>
+          <div
+            className="backup-interval-chips"
+            role="group"
+            aria-label={t('settings.autoBackupInterval')}
+          >
+            {INTERVAL_CHOICES.map((hours) => (
+              <button
+                key={hours}
+                type="button"
+                className={`backup-interval-chip ${backupInterval === hours ? 'is-active' : ''}`}
+                aria-pressed={backupInterval === hours}
+                disabled={intervalBusy}
+                onClick={() => void handleBackupIntervalChange(hours)}
+              >
+                {intervalLabelFor(hours)}
+              </button>
+            ))}
+          </div>
+        </div>
+        {feedbackFor('autobackup')}
       </section>
 
-      {/* 数据存放位置：标题 + 路径同排（路径占余宽 ellipsis），右侧小按钮。
-          自定义位置时追加「恢复默认」，宽度变化不增行。 */}
-      <section className="settings-card">
+      {/* 数据存放位置：正文常驻隐私/用途说明；打开目录、复制、更改同排。 */}
+      <section className="settings-card" aria-labelledby="data-location-title">
         <div className="settings-dataloc">
           <div className="settings-row">
             <div className="settings-dataloc-main">
               <span className="settings-dataloc-head">
-                <span className="settings-dataloc-title" title={t('settings.dataLocationPrivacy')}>
+                <span className="settings-dataloc-title" id="data-location-title">
                   {t('settings.dataLocation')}
                 </span>
-                <span className="settings-dataloc-tag">
-                  {dataLoc.isCustom
-                    ? t('settings.dataLocationCustom')
-                    : t('settings.dataLocationDefaultTag')}
-                </span>
+                <span className="settings-dataloc-tag">{dataLocTag}</span>
               </span>
               <span
                 className={`settings-dataloc-path ${dataLoc.error && !dataLoc.pendingRestart ? 'is-error' : ''}`}
@@ -451,8 +558,16 @@ export function DataSection() {
               >
                 {dataLocDesc}
               </span>
+              <span className="settings-dataloc-privacy">{t('settings.dataLocationPrivacy')}</span>
             </div>
             <div className="settings-row-actions">
+              <button
+                className="backup-btn backup-btn--small settings-row-btn-sm"
+                title={t('settings.openDataDir')}
+                onClick={() => void handleOpenDataDir()}
+              >
+                {t('settings.dataLocationOpen')}
+              </button>
               <button
                 className="backup-btn backup-btn--small settings-row-btn-sm settings-dataloc-copy"
                 aria-label={pathCopied ? t('settings.dataLocationCopied') : t('settings.dataLocationCopy')}
@@ -485,25 +600,48 @@ export function DataSection() {
               </button>
             </div>
           </div>
+          <span className="sr-only" role="status">
+            {pathCopied ? t('settings.dataLocationCopied') : ''}
+          </span>
         </div>
+        {feedbackFor('dataloc')}
       </section>
 
-      {/* 自动备份管理对话框：列表/导入/另存为全住这里。导入/另存为复用本页
-          同一套 handler 与状态行，语义不变。 */}
+      {/* 示例数据：onboarding 素材，低强调放最后；点击先确认写入后果。 */}
+      <section className="settings-card" aria-labelledby="data-samples-title">
+        <SettingsRow
+          titleId="data-samples-title"
+          title={t('settings.samplesGroup')}
+          desc={t('settings.samplesDesc')}
+        >
+          <button
+            className="backup-btn backup-btn--small"
+            onClick={requestLoadSamples}
+            title={t('settings.samplesLoadTitle')}
+          >
+            {t('settings.samplesLoad')}
+          </button>
+        </SettingsRow>
+        {feedbackFor('samples')}
+      </section>
+
+      {/* 自动备份管理对话框：列表/导入/另存为/删除；周期 chips 已提到卡面。 */}
       <AnimatePresence>
         {backupDialogOpen && (
           <BackupListDialog
             items={autoBackups}
             loadError={autoBackupError}
             busy={backupBusy}
-            status={backupStatus}
-            error={backupError}
-            intervalHours={backupInterval}
-            onIntervalChange={handleBackupIntervalChange}
+            status={dialogStatus}
+            error={dialogError}
             onImport={(name) => void handleAutoBackupImport(name)}
             onSaveAs={(name) => void handleAutoBackupSaveAs(name)}
             onDelete={(name) => void handleAutoBackupDelete(name)}
-            onClose={() => setBackupDialogOpen(false)}
+            onClose={() => {
+              setBackupDialogOpen(false)
+              setDialogStatus(null)
+              setDialogError(null)
+            }}
           />
         )}
       </AnimatePresence>
@@ -533,6 +671,20 @@ export function DataSection() {
             confirmLabel={t('settings.dataLocationReset')}
             onConfirm={() => void confirmResetDataLocation()}
             onClose={() => setDataLocConfirm(null)}
+          />
+        )}
+        {samplesConfirm && (
+          <ConfirmDialog
+            message={t('settings.samplesConfirm')}
+            confirmLabel={t('settings.samplesLoad')}
+            onConfirm={() => {
+              setSamplesConfirm(false)
+              void handleLoadSamples()
+            }}
+            onClose={() => {
+              setSamplesConfirm(false)
+              setBackupAction(null)
+            }}
           />
         )}
       </AnimatePresence>

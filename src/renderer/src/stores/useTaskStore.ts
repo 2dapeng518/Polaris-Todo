@@ -141,6 +141,8 @@ type TaskState = {
   ) => Promise<void>
   // 成功返回更新后的权威任务行；目标任务不在本地列表时返回 null。失败照旧抛错。
   updateTask: (id: string, patch: TaskPatch) => Promise<Task | null>
+  /** 附件区读写后同步派生计数：不重拉整张任务表，下一次 load() 以 DB 为准。 */
+  setAttachmentCount: (taskId: string, count: number) => void
   // 接口契约：成功 ok:true，spawned 原样透传 DB 返回（无生成则 null）；
   // 失败 ok:false spawned:null（回滚与错误提示已在内部完成）。
   toggleTask: (id: string) => Promise<{ ok: boolean; spawned: Task | null }>
@@ -627,6 +629,18 @@ export const useTaskStore = create<TaskState>((set, get) => {
     // spawned 的插入已在 runUpdate 里完成。
     const result = await runUpdate(id, patch)
     return result ? result.task : null
+  },
+
+  setAttachmentCount: (taskId, count) => {
+    set((state) => {
+      const current = state.tasks.find((task) => task.id === taskId)
+      if (!current || current.attachmentCount === count) return {}
+      return {
+        tasks: state.tasks.map((task) =>
+          task.id === taskId ? { ...task, attachmentCount: count } : task
+        )
+      }
+    })
   },
 
   toggleTask: async (id) => {

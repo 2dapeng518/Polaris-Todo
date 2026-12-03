@@ -210,6 +210,7 @@ export function QuadrantQuickAdd({ quadrantId }: QuadrantQuickAddProps) {
     deletedAt: null,
     subtaskTotal: 0,
     subtaskDone: 0,
+    attachmentCount: 0,
     tags: []
   }
 

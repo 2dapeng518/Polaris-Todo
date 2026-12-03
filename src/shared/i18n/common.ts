@@ -17,6 +17,14 @@ export const common = {
   'app.skip': '跳到主内容',
   'app.loading': '正在载入 Polaris…',
   'splash.starting': '正在启动…',
+  // 首次安装欢迎页：只在新建库第一次启动时出现，选主题后进入。
+  'welcome.title': '欢迎使用',
+  'welcome.lede': '任务只保存在这台电脑上，不需要账号。',
+  'welcome.samplesNote': '示例任务已经准备好，可随时删除。',
+  'welcome.theme': '选择主题',
+  'welcome.themeHint': '之后可在「设置 → 外观」里随时更换。',
+  'welcome.skip': '跳过',
+  'welcome.start': '开始使用',
   'errors.save': '保存失败，改动未写入本地数据库',
   'errors.load': '读取本地数据失败',
   // DB 层守卫（createTask/updateTask）：抛出前按当前界面语言翻译。

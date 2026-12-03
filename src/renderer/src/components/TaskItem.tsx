@@ -1,6 +1,6 @@
 import { memo, useRef } from 'react'
 import { motion } from 'motion/react'
-import { Bell, Check, ListChecks, Repeat2, Trash2 } from './Icon'
+import { Bell, Check, ListChecks, Paperclip, Repeat2, Trash2 } from './Icon'
 import { PriorityFlag } from './PriorityFlag'
 import type { Task } from '@shared/types'
 import { recurrenceLabel } from '@shared/recurrence'
@@ -140,6 +140,17 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
             >
               <ListChecks size={10} strokeWidth={1.8} aria-hidden="true" />
               {task.subtaskDone}/{task.subtaskTotal}
+            </span>
+          )}
+          {task.attachmentCount > 0 && (
+            <span
+              className="meta-attachments"
+              data-attachment-badge
+              title={t('views.item.attachments', { count: task.attachmentCount })}
+              aria-label={t('views.item.attachments', { count: task.attachmentCount })}
+            >
+              <Paperclip size={10} strokeWidth={1.8} aria-hidden="true" />
+              {task.attachmentCount}
             </span>
           )}
           {task.priority >= 2 && (
