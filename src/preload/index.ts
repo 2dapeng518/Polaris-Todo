@@ -21,7 +21,6 @@ import type {
   ImportResult,
   OpenDataDirResult,
   PolarisApi,
-  SampleLoadResult,
   SettingsSection,
   UpdateCalendarSourceInput,
   UpdateProjectInput,
@@ -83,8 +82,7 @@ const api: PolarisApi = {
     export: (): Promise<ExportResult> => ipcRenderer.invoke('data:export'),
     import: (): Promise<ImportResult> => ipcRenderer.invoke('data:import'),
     exportCsv: (): Promise<ExportResult> => ipcRenderer.invoke('data:export-csv'),
-    exportIcs: (): Promise<ExportResult> => ipcRenderer.invoke('data:export-ics'),
-    loadSamples: (): Promise<SampleLoadResult> => ipcRenderer.invoke('samples:load')
+    exportIcs: (): Promise<ExportResult> => ipcRenderer.invoke('data:export-ics')
   },
   backups: {
     list: (): Promise<AutoBackupListResult> => ipcRenderer.invoke('backups:list'),

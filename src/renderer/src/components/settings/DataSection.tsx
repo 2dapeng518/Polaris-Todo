@@ -9,13 +9,12 @@ import { formatCompletedAt } from '../../lib/dates'
 import { SettingsRow } from './SettingsRow'
 
 // 反馈按动作归到对应的卡：状态行贴着触发它的按钮，而不是整页共用一条。
-type BackupAction = 'backup' | 'csv' | 'ics' | 'autobackup' | 'samples' | 'dataloc'
+type BackupAction = 'backup' | 'csv' | 'ics' | 'autobackup' | 'dataloc'
 type BusyAction =
   | 'export'
   | 'import'
   | 'csv'
   | 'ics'
-  | 'samples'
   | 'dialog-import'
   | 'dialog-save'
   | 'dialog-delete'
@@ -49,7 +48,6 @@ export function DataSection() {
   // 自动备份空间软配额：本地拖动即时动画，松手/失焦才落库。
   const [quotaBytes, setQuotaBytes] = useState(QUOTA_DEFAULT_GB * GIB)
   const quotaPersistSeq = useRef(0)
-  const [samplesConfirm, setSamplesConfirm] = useState(false)
   // 数据存放位置：offered 待确认（复制/采用二选一弹框）；pendingRestart 只存在到重启。
   const [dataLoc, setDataLoc] = useState<DataLocationState>({
     path: '',
@@ -200,31 +198,6 @@ export function DataSection() {
       else if (result.error) setBackupError(t('settings.icsExportFailed', { error: result.error }))
     } catch (error) {
       setBackupError(t('settings.icsExportFailed', { error: String(error) }))
-    } finally {
-      finishAction()
-    }
-  }
-
-  // 载入示例会往真实数据里写任务/项目，还可能带一条明日提醒：先确认再落库。
-  const requestLoadSamples = () => {
-    setBackupAction('samples')
-    resetFeedback()
-    setSamplesConfirm(true)
-  }
-
-  const handleLoadSamples = async () => {
-    beginAction('samples', 'samples')
-    try {
-      const result = await window.polaris.data.loadSamples()
-      setBackupStatus(
-        t('settings.samplesLoaded', {
-          count: result.tasksAdded,
-          projects: result.projectsCreated,
-          skipped: result.tasksSkipped
-        })
-      )
-    } catch (error) {
-      setBackupError(t('settings.samplesLoadFailed', { error: String(error) }))
     } finally {
       finishAction()
     }
@@ -760,24 +733,6 @@ export function DataSection() {
         {feedbackFor('dataloc')}
       </section>
 
-      {/* 示例数据：onboarding 素材，低强调放最后；点击先确认写入后果。 */}
-      <section className="settings-card" aria-labelledby="data-samples-title">
-        <SettingsRow
-          titleId="data-samples-title"
-          title={t('settings.samplesGroup')}
-          desc={t('settings.samplesDesc')}
-        >
-          <button
-            className="backup-btn backup-btn--small"
-            onClick={requestLoadSamples}
-            title={t('settings.samplesLoadTitle')}
-          >
-            {t('settings.samplesLoad')}
-          </button>
-        </SettingsRow>
-        {feedbackFor('samples')}
-      </section>
-
       {/* 自动备份管理对话框：列表/导入/另存为/删除；周期 chips 已提到卡面。 */}
       <AnimatePresence>
         {backupDialogOpen && (
@@ -824,20 +779,6 @@ export function DataSection() {
             confirmLabel={t('settings.dataLocationReset')}
             onConfirm={() => void confirmResetDataLocation()}
             onClose={() => setDataLocConfirm(null)}
-          />
-        )}
-        {samplesConfirm && (
-          <ConfirmDialog
-            message={t('settings.samplesConfirm')}
-            confirmLabel={t('settings.samplesLoad')}
-            onConfirm={() => {
-              setSamplesConfirm(false)
-              void handleLoadSamples()
-            }}
-            onClose={() => {
-              setSamplesConfirm(false)
-              setBackupAction(null)
-            }}
           />
         )}
       </AnimatePresence>

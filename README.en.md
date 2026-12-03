@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.49.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.50.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -336,7 +336,7 @@ Common commands:
 | `npm run release:win` | Build and publish to GitHub Releases (requires `GH_TOKEN`) |
 | `npm run make:icon` | Regenerate app icons (png/ico/icns) and the tray icon |
 
-During development, closing the main window only hides it to the tray; end `npm run dev` via the tray's "Quit" or `Ctrl+C`. First launch shows a one-time welcome page in the main window where you can pick a theme (change it anytime in Settings → Appearance); it also seeds a set of step-by-step guides: from "Step 1 · Create a task" to "Step 10 · Delete it, then restore from Trash", one task per step, with the how-to in its notes — follow them once and you know the main flows. Re-load the latest set anytime via Settings → Data & backup → "Load samples": old samples are replaced; your own tasks and projects are untouched. In development, `POLARIS_WELCOME=1 npm run dev` forces the welcome page for preview (unpackaged builds only).
+During development, closing the main window only hides it to the tray; end `npm run dev` via the tray's "Quit" or `Ctrl+C`. First launch shows a one-time welcome page in the main window where you can pick a theme (change it anytime in Settings → Appearance); it also seeds a set of step-by-step guides: from "Step 1 · Create a task" to "Step 10 · Delete it, then restore from Trash", one task per step, with the how-to in its notes — follow them once and you know the main flows. The guides are created once on first install; delete them and they never come back, and your own tasks and projects are untouched. In development, `POLARIS_WELCOME=1 npm run dev` forces the welcome page for preview (unpackaged builds only).
 
 ## Directory Structure
 

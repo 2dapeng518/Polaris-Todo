@@ -41,10 +41,15 @@ let connectionClosed = false
 let dbFilePath = ''
 
 /** initDatabase 的结果：quarantinedPath 非空表示原库已损坏并被改名隔离，
- *  当前运行的是重建的空库——调用方（whenReady 链）据此在启动后告知用户。 */
-export type InitDatabaseResult = { quarantinedPath: string | null }
+ *  当前运行的是重建的空库——调用方（whenReady 链）据此在启动后告知用户。
+ *  legacySamplesRemoved 是 0.50 一次性示例迁移清掉的旧示例 id：调用方据此
+ *  清理它们的附件目录（db 只级联删行）。 */
+export type InitDatabaseResult = {
+  quarantinedPath: string | null
+  legacySamplesRemoved: string[]
+}
 
-function openAndMigrate(dbPath: string): void {
+function openAndMigrate(dbPath: string): string[] {
   dbFilePath = dbPath
   db = new Database(dbPath)
   connectionClosed = false
@@ -52,14 +57,15 @@ function openAndMigrate(dbPath: string): void {
   db.pragma('foreign_keys = ON')
   migrate()
   seedIfNeeded()
+  return migrateSampleGuidesOnce()
 }
 
 export function initDatabase(directory: string): InitDatabaseResult {
   mkdirSync(directory, { recursive: true })
   const dbPath = join(directory, 'polaris.db')
   try {
-    openAndMigrate(dbPath)
-    return { quarantinedPath: null }
+    const legacySamplesRemoved = openAndMigrate(dbPath)
+    return { quarantinedPath: null, legacySamplesRemoved }
   } catch (error) {
     // 灾难恢复：损坏库（连同 -wal/-shm 旁车）改名隔离保留取证，绝不覆盖删除。
     log.error('Polaris database init failed, quarantining corrupt file:', error)
@@ -85,10 +91,10 @@ export function initDatabase(directory: string): InitDatabaseResult {
       )
     }
     // 重建空库走正常迁移与首启种子；再失败就抛给 whenReady 的 catch。
-    openAndMigrate(dbPath)
+    const legacySamplesRemoved = openAndMigrate(dbPath)
     // 隔离位置写进日志：用户报告「数据没了」时按这份路径找回原库。
     log.error('Polaris database quarantined to:', corruptPath)
-    return { quarantinedPath: corruptPath }
+    return { quarantinedPath: corruptPath, legacySamplesRemoved }
   }
 }
 
@@ -784,6 +790,26 @@ export function loadSampleTasks(locale: Locale): {
     return { ...counts, projectsCreated, legacyRemoved }
   })
   return run()
+}
+
+/** 0.50.0 一次性迁移：老库的旧版示例（sample-task-*）整体换成十步操作指引。
+ *  示例从此只在全新安装（或这次升级）时生成一次，删掉后不再出现。
+ *  只按固定 ID 动示例行，用户自建任务不受影响；失败只记日志，绝不能让
+ *  它冒泡成 initDatabase 的「损坏库」误判。返回被清掉的旧示例 id。 */
+function migrateSampleGuidesOnce(): string[] {
+  try {
+    const migrated = db.prepare('SELECT value FROM meta WHERE key = ?').get('samples_guide_v1')
+    if (migrated) return []
+    const result = loadSampleTasks(seedLocale())
+    db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
+      'samples_guide_v1',
+      '1'
+    )
+    return result.legacyRemoved
+  } catch (error) {
+    log.warn('Polaris sample guide migration failed:', error)
+    return []
+  }
 }
 
 type TaskRow = {

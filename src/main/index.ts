@@ -11,8 +11,6 @@ import {
   exportBackup,
   getMeta,
   getWriteRevision,
-  loadSampleTasks,
-
   closeDatabase,
   detectExternalDbChange,
   initDatabase,
@@ -605,10 +603,13 @@ app.whenReady().then(() => {
   // 刚换数据目录）返回 null，不构成信号。
   const externalDbChange = detectExternalDbChange(dataDirectory)
   // 损坏库会被改名隔离并重建空库；quarantinedPath 非空时启动后告知用户。
-  const { quarantinedPath } = initDatabase(dataDirectory)
+  // legacySamplesRemoved：0.50 示例迁移清掉的旧示例 id，稍后清理附件目录。
+  const { quarantinedPath, legacySamplesRemoved } = initDatabase(dataDirectory)
   // 附件存储根跟着数据目录走：initDatabase 之后任何附件 IPC 之前就位。
   initAttachments(dataDirectory)
   registerAttachmentProtocol()
+  // 0.50 示例迁移清掉的旧示例：附件目录跟着行一起删（db 不感知磁盘布局）。
+  if (legacySamplesRemoved.length > 0) removeTaskAttachmentDirs(legacySamplesRemoved)
   // Missed retention windows are caught up on launch, same as missed reminders.
   // Attachment directories follow the purged rows out of the trash.
   removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
@@ -722,15 +723,6 @@ app.whenReady().then(() => {
 
   // 载入示例任务（P4 收尾）：把当前版本的完整示例集（shared/sampleTasks，
   // 固定 ID）幂等合并进库——重复点击只补新增示例，绝不覆盖现有数据。
-  ipcMain.handle('samples:load', () => {
-    const result = loadSampleTasks(getCurrentLocale())
-    // 旧版示例任务被清掉后，它们的附件目录也要跟着删（db 只级联删行）。
-    if (result.legacyRemoved.length > 0) removeTaskAttachmentDirs(result.legacyRemoved)
-    ensureSampleAttachments(getCurrentLocale())
-    rescheduleReminderScheduler()
-    return result
-  })
-
   ipcMain.handle('reminder:dismiss', () => {
     dismissReminder()
   })

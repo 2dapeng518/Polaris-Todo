@@ -6445,7 +6445,35 @@ export async function runSmokeTest(): Promise<void> {
     try {
       const before = listTasks().length + listDeletedTasks().length
       const projectsBefore = listProjects().length
+      // 模拟老库：塞一条旧版示例（固定 ID），载入时必须被清掉。
+      const legacySampleId = 'sample-task-9'
+      importBackup({
+        projects: [],
+        tasks: [
+          {
+            id: legacySampleId,
+            title: '旧版示例（迁移测试）',
+            notes: '',
+            completed: false,
+            completedAt: null,
+            dueAt: null,
+            startAt: null,
+            endAt: null,
+            allDay: false,
+            remindAt: null,
+            remindedAt: null,
+            recurrenceRule: null,
+            recurrenceAnchor: 'due',
+            projectId: null,
+            priority: 0,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            deletedAt: null
+          }
+        ]
+      })
       const first = loadSampleTasks('zh-CN')
+      const legacyCleared = first.legacyRemoved.includes(legacySampleId) && !getTask(legacySampleId)
       const afterFirst = listTasks().length + listDeletedTasks().length
       const mergeOk = afterFirst === before + first.tasksAdded && afterFirst >= SAMPLE_TASKS.length
       const second = loadSampleTasks('zh-CN')
@@ -6473,7 +6501,8 @@ export async function runSmokeTest(): Promise<void> {
         repeatOk &&
         refilledOk &&
         projectsStable &&
-        legacyRemovedOk
+        legacyRemovedOk &&
+        legacyCleared
       if (!sampleLoadWorks) {
         console.error(
           'SAMPLE_LOAD_FAIL',
@@ -6489,6 +6518,7 @@ export async function runSmokeTest(): Promise<void> {
             refilledOk,
             projectsStable,
             legacyRemovedOk,
+            legacyCleared,
             afterFirst
           })
         )
