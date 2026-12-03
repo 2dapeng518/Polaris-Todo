@@ -135,7 +135,7 @@ export const settings = {
   'settings.icsExportFailed': '导出失败：{error}',
   'settings.samplesLoad': '载入示例',
   'settings.samplesGroup': '示例数据',
-  'settings.samplesDesc': '会向当前数据新增示例任务与项目（含一条明日提醒）；不会覆盖现有内容。',
+  'settings.samplesDesc': '会先清理旧版示例，再补上最新的操作指引（第 1–10 步）；你自己创建的任务和项目不受影响。',
   'settings.samplesConfirm': '载入示例数据？将新增 14 条示例任务和 2 个示例项目；其中一条会在明天 09:00 弹出提醒。不会覆盖现有数据。',
   'settings.samplesLoadTitle': '载入示例任务（按固定 ID 幂等合并：已有示例跳过、只补新增，绝不覆盖现有数据）',
   'settings.samplesLoaded': '已载入 {count} 条示例任务、{projects} 个示例项目（跳过 {skipped} 条已存在）',

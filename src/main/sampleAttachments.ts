@@ -1,12 +1,12 @@
-// 示例附件（0.48.0）：示例集里的「附件」任务带一个真实的小文本文件，
-// 让拖放/灯箱/体积展示在首次启动与「载入示例」后都有东西可看。
-// 幂等：任务不存在或同名附件已存在就直接返回；真实用户删掉示例附件后
-// 再次载入示例，会重新补一个（载入示例本就是「补缺」语义）。
+// 示例附件（0.49.0）：操作指引第 2 步的附件示例。一个小文本文件，让附件区
+// 在首次启动与「载入示例」后都有东西可看。幂等：任务不存在或同名附件已存在
+// 就直接返回；用户删掉示例附件后再载入示例，会重新补一个（载入示例本就是
+// 「补缺」语义）。
 import { addAttachmentData, listAttachments } from './attachments'
 import { getTask } from './db'
 import type { Locale } from '../shared/i18n'
 
-const SAMPLE_ATTACHMENT_TASK_ID = 'sample-task-attachment'
+const SAMPLE_ATTACHMENT_TASK_ID = 'guide-step-2'
 
 export function ensureSampleAttachments(locale: Locale): void {
   if (!getTask(SAMPLE_ATTACHMENT_TASK_ID)) return
@@ -16,8 +16,8 @@ export function ensureSampleAttachments(locale: Locale): void {
     return
   }
   const text = en
-    ? 'This file ships with the Polaris sample data.\nDrop your own files, or paste a screenshot, into the details pane.\n'
-    : '这个文件是 Polaris 示例数据自带的。\n你可以把自己的文件拖进详情面板，或直接粘贴截图。\n'
+    ? 'This is the sample attachment for Step 2.\nDrop your own files into the details pane, or paste a screenshot.\n'
+    : '这是第 2 步的示例附件。\n你可以把自己的文件拖进详情面板，或者直接粘贴一张截图。\n'
   const bytes = new TextEncoder().encode(text)
   addAttachmentData({
     taskId: SAMPLE_ATTACHMENT_TASK_ID,

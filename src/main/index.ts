@@ -719,6 +719,8 @@ app.whenReady().then(() => {
   // 固定 ID）幂等合并进库——重复点击只补新增示例，绝不覆盖现有数据。
   ipcMain.handle('samples:load', () => {
     const result = loadSampleTasks(getCurrentLocale())
+    // 旧版示例任务被清掉后，它们的附件目录也要跟着删（db 只级联删行）。
+    if (result.legacyRemoved.length > 0) removeTaskAttachmentDirs(result.legacyRemoved)
     ensureSampleAttachments(getCurrentLocale())
     rescheduleReminderScheduler()
     return result

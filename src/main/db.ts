@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync
 import { join } from 'node:path'
 import { nextOccurrence } from '../shared/recurrence'
 import { isPurgeable } from '../shared/retention'
-import { SAMPLE_PROJECTS, SAMPLE_TASKS } from '../shared/sampleTasks'
+import { LEGACY_SAMPLE_TASK_IDS, SAMPLE_PROJECTS, SAMPLE_TASKS } from '../shared/sampleTasks'
 import { isLocale, localeFromLanguageTag, type Locale } from '../shared/i18n'
 import { translate } from '../shared/i18n'
 // db ↔ locale 相互引用：locale 用 getMeta/setMeta 持久化，db 用 getCurrentLocale
@@ -610,6 +610,10 @@ function insertSampleTasks(
       tasksSkipped += 1
       continue
     }
+    // 步骤顺序：同截止时刻下列表按 created_at DESC 排，第 1 步要排最前，
+    // 所以按数组下标把创建时间依次往前挪 1 秒（第 1 步最新）。
+    const order = SAMPLE_TASKS.indexOf(sample)
+    const createdAt = new Date(now.getTime() - order * 1000).toISOString()
     const lang = en ? sample.en : sample.zh
     const dueAt =
       sample.dayOffset === null ? null : at(sample.dayOffset, sample.hour, sample.minute ?? 0)
@@ -646,8 +650,8 @@ function insertSampleTasks(
       sample.recurrenceAnchor ?? 'due',
       projectIds[sample.project],
       sample.priority,
-      stamp,
-      stamp,
+      createdAt,
+      createdAt,
       // 回收站示例：软删行不进活跃列表，只在回收站/备份里出现。
       sample.deletedDayOffset === undefined ? null : at(sample.deletedDayOffset, 12)
     )
@@ -658,7 +662,7 @@ function insertSampleTasks(
       const subtaskId = randomUUID()
       seedIds.subtasks.push(subtaskId)
       const done = index < (sample.subtaskDone ?? 0) ? 1 : 0
-      insertSubtask.run(subtaskId, sample.id, title, done, index, stamp)
+      insertSubtask.run(subtaskId, sample.id, title, done, index, createdAt)
       subtasksAdded += 1
     })
     for (const tag of sample.tags ?? []) {
@@ -727,6 +731,8 @@ export function loadSampleTasks(locale: Locale): {
   projectsCreated: number
   subtasksAdded: number
   tagsAdded: number
+  /** 被清掉的旧版示例任务 id（调用方据此清理附件目录）。 */
+  legacyRemoved: string[]
 } {
   const en = locale === 'en'
   const now = new Date()
@@ -738,6 +744,18 @@ export function loadSampleTasks(locale: Locale): {
   )
 
   const run = db.transaction(() => {
+    // 0.49.0 起示例集改为操作指引：先把旧版「功能演示」示例整体清掉，避免
+    // 新旧文案混在一起。只删固定 ID，用户自己建的任务不受影响。
+    const legacyRemoved: string[] = []
+    const deleteSample = db.prepare('DELETE FROM tasks WHERE id = ?')
+    for (const id of LEGACY_SAMPLE_TASK_IDS) {
+      if (deleteSample.run(id).changes > 0) legacyRemoved.push(id)
+    }
+    // 旧示例专用标签（示例 / sample）在任务清掉后若无人引用，一并删除。
+    db.prepare(
+      "DELETE FROM tags WHERE name IN ('示例', 'sample') AND NOT EXISTS (SELECT 1 FROM task_tags WHERE tag_id = tags.id)"
+    ).run()
+
     const projectIds: Record<string, string> = {}
     let projectsCreated = 0
     for (const key of ['polaris', 'personal'] as const) {
@@ -759,7 +777,7 @@ export function loadSampleTasks(locale: Locale): {
       projectsCreated += 1
     }
     const counts = insertSampleTasks(en, now, projectIds, seedIds)
-    return { ...counts, projectsCreated }
+    return { ...counts, projectsCreated, legacyRemoved }
   })
   return run()
 }

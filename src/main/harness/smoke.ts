@@ -1854,9 +1854,7 @@ export async function runSmokeTest(): Promise<void> {
       await wc.executeJavaScript(`(async () => {
         ${pageHelpers}
         for (const t of await window.polaris.tasks.listDeleted()) {
-          // 示例集里的软删任务（sample-task-20）会污染回收站计数与清空文案：
-          // 先硬删，回收站链只留本段自己种的夹具。
-          if (/^(冒烟|重复)/.test(t.title) || t.id === 'sample-task-20') {
+          if (/^(冒烟|重复)/.test(t.title)) {
             await window.polaris.tasks.deleteForever(t.id);
           }
         }
@@ -6441,8 +6439,8 @@ export async function runSmokeTest(): Promise<void> {
 
     // 载入示例任务（主进程直调 loadSampleTasks）：合并语义对任意起点成立——
     // first 载入后任务数 = before + tasksAdded；立即再来一次应全部跳过（幂等）；
-    // 软删+硬删删掉「时间段」示例（固定 ID）再载入，恰好补回 1 条且时段字段
-    // 齐全；项目按名复用（不重名重建）。结束把示例行清干净，不留尾巴给后续守卫。
+    // 软删+硬删删掉第 1 步（固定 ID）再载入，恰好补回 1 条；步骤与关键字段
+    // （时间段/标签/重复）齐全；项目按名复用（不重名重建）。结束清干净。
     let sampleLoadWorks = false
     try {
       const before = listTasks().length + listDeletedTasks().length
@@ -6452,38 +6450,30 @@ export async function runSmokeTest(): Promise<void> {
       const mergeOk = afterFirst === before + first.tasksAdded && afterFirst >= SAMPLE_TASKS.length
       const second = loadSampleTasks('zh-CN')
       const idempotent = second.tasksAdded === 0 && second.tasksSkipped === SAMPLE_TASKS.length
-      deleteTask('sample-task-9')
-      deleteTaskForever('sample-task-9')
+      // 操作指引：10 步全在，且第 8 步有时间段、第 4 步有标签、第 7 步有重复。
+      const guideOk = SAMPLE_TASKS.every((sample) => Boolean(getTask(sample.id)))
+      const timeBlock = getTask('guide-step-8')
+      const timeBlockOk = Boolean(
+        timeBlock?.startAt && timeBlock?.endAt && timeBlock.allDay === false
+      )
+      const tagOk = (getTask('guide-step-4')?.tags.length ?? 0) > 0
+      const repeatOk = getTask('guide-step-7')?.recurrenceRule === 'FREQ=DAILY'
+      deleteTask('guide-step-1')
+      deleteTaskForever('guide-step-1')
       const third = loadSampleTasks('zh-CN')
-      const refilled = getTask('sample-task-9')
-      const refilledOk =
-        third.tasksAdded === 1 &&
-        Boolean(refilled?.startAt && refilled?.endAt) &&
-        refilled?.allDay === false
-      // 新示例覆盖：按完成日锚点、完成时刻盖章、回收站软删行各一条。
-      const completionAnchorOk = getTask('sample-task-18')?.recurrenceAnchor === 'completion'
-      const completedAtOk = Boolean(getTask('sample-task-21')?.completedAt)
-      const trashedSampleOk = listDeletedTasks().some((task) => task.id === 'sample-task-20')
-      // 跨天全天示例只给 endDayOffset：加载器必须补出 endAt，否则月格/全天行
-      // 只亮一天，与示例文案矛盾。
-      const multiDay = getTask('sample-task-11')
-      const multiDayStart = multiDay?.startAt ? new Date(multiDay.startAt) : null
-      const multiDayEnd = multiDay?.endAt ? new Date(multiDay.endAt) : null
-      const multiDayOk =
-        multiDay?.allDay === true &&
-        multiDayStart !== null &&
-        multiDayEnd !== null &&
-        multiDayEnd.getDate() !== multiDayStart.getDate()
+      const refilledOk = third.tasksAdded === 1 && Boolean(getTask('guide-step-1'))
       const projectsStable = listProjects().length === projectsBefore
+      const legacyRemovedOk = Array.isArray(first.legacyRemoved)
       sampleLoadWorks =
         mergeOk &&
         idempotent &&
+        guideOk &&
+        timeBlockOk &&
+        tagOk &&
+        repeatOk &&
         refilledOk &&
-        multiDayOk &&
         projectsStable &&
-        completionAnchorOk &&
-        completedAtOk &&
-        trashedSampleOk
+        legacyRemovedOk
       if (!sampleLoadWorks) {
         console.error(
           'SAMPLE_LOAD_FAIL',
@@ -6492,12 +6482,13 @@ export async function runSmokeTest(): Promise<void> {
             first,
             second,
             third,
+            guideOk,
+            timeBlockOk,
+            tagOk,
+            repeatOk,
             refilledOk,
-            multiDayOk,
             projectsStable,
-            completionAnchorOk,
-            completedAtOk,
-            trashedSampleOk,
+            legacyRemovedOk,
             afterFirst
           })
         )

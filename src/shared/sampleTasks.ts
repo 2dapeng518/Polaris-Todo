@@ -1,15 +1,24 @@
 // 示例任务数据集（首启种子与「载入示例任务」共用的唯一来源）。
+// 0.49.0 起示例集改为「操作指引」：第 1 步到第 10 步，每条任务是一个可执行
+// 的动作，备注告诉你点哪里、会看到什么。名称格式统一为「第 N 步 · 动作」，
+// 英文为「Step N · Action」。
+//
 // 纯数据模块：双语字段（zh/en）、固定 ID、相对日期偏移——真正的时刻由
 // 调用方注入 now 换算，入库与断言都不在这里。
 //
-// 固定 ID 是幂等键：loadSampleTasks 按它跳过已存在的任务，扩充示例集后
-// 再载入只会补新增的条目，绝不覆盖现有数据。项目不设固定 ID：示例项目
-// 按**名称**复用（老库里的种子项目是随机 UUID，按名复用才不会重名重建）。
+// 固定 ID（guide-step-N）是幂等键：重复载入只补缺失的步骤，绝不覆盖。
+// 旧版功能演示示例（sample-task-*）在载入时会被整体清掉（见
+// LEGACY_SAMPLE_TASK_IDS），所以升级用户点一次「载入示例」即可换成新指引。
+//
+// 步骤顺序：所有步骤展示日都是今天 23:59（不会一导入就逾期），列表在同
+// 截止时刻下按创建时间倒序——入库时按 index 依次往前 1 秒，第 1 步最新，
+// 因此在「今天」视图中从第 1 步到第 10 步顺序排列。第 1、2 步给高优先级，
+// 让「四象限」里也有内容。
 
 export type SampleLang = { title: string; notes: string; subtasks?: string[] }
 
 export type SampleTask = {
-  /** 幂等键（sample-task-N，跨版本稳定）。 */
+  /** 幂等键（guide-step-N，跨版本稳定）。 */
   id: string
   zh: SampleLang
   en: SampleLang
@@ -51,439 +60,205 @@ export const SAMPLE_PROJECTS: Record<SampleProject['key'], { zh: string; en: str
   personal: { key: 'personal', zh: '个人', en: 'Personal', color: '#A78BFA', sortOrder: 1 }
 }
 
+// 0.48.x 及更早的「功能演示」示例 ID：载入新示例集时先整体清掉，避免旧文案
+// 与新指引混在一起。只删这些固定 ID，用户自己建的任务不受影响。
+export const LEGACY_SAMPLE_TASK_IDS: readonly string[] = [
+  'sample-task-1',
+  'sample-task-2',
+  'sample-task-3',
+  'sample-task-4',
+  'sample-task-5',
+  'sample-task-6',
+  'sample-task-7',
+  'sample-task-8',
+  'sample-task-9',
+  'sample-task-10',
+  'sample-task-11',
+  'sample-task-12',
+  'sample-task-13',
+  'sample-task-14',
+  'sample-task-15',
+  'sample-task-16',
+  'sample-task-17',
+  'sample-task-18',
+  'sample-task-19',
+  'sample-task-20',
+  'sample-task-21',
+  'sample-task-22',
+  'sample-task-23',
+  'sample-task-attachment'
+]
+
+const SAME_DAY_END = { dayOffset: 0, hour: 23, minute: 59 } as const
+
 export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
-    id: 'sample-task-1',
+    id: 'guide-step-1',
     zh: {
-      title: '欢迎使用 Polaris，点我看看',
+      title: '第 1 步 · 新建一条任务',
       notes:
-        '点击任务打开详情：备注、截止、提醒、重复都在那里设置。\n顶部输入框随时添加任务；在任何程序里按 Ctrl+Alt+P 都能唤起 Polaris 快速添加。\n这组示例任务只是演示，随时可以删掉。'
+        '点顶部的「添加任务」，或者直接按 N，写下任意一件事回车。\n也可以一次写全：「明天下午3点 交报告 #个人 !高」——时间、项目和优先级会被自动认出来。'
     },
     en: {
-      title: 'Welcome to Polaris — open me',
+      title: 'Step 1 · Create a task',
       notes:
-        'Click a task to open its details: notes, due date, reminder and recurrence all live there.\nUse the input at the top to add tasks anytime; press Ctrl+Alt+P in any app to bring up Polaris quick add.\nThese sample tasks are just a demo — delete them whenever you like.'
+        'Click Add task at the top, or just press N, type anything and hit Enter.\nYou can also write it all at once: "Submit report tomorrow 3pm #Personal !high" — the date, project and priority are recognized for you.'
     },
-    dayOffset: null,
-    hour: 12,
+    ...SAME_DAY_END,
     project: 'polaris',
-    priority: 0
+    priority: 3
   },
   {
-    id: 'sample-task-2',
+    id: 'guide-step-2',
     zh: {
-      title: '试试快速添加：明天下午3点 交报告 #个人 !高',
+      title: '第 2 步 · 打开详情，改个截止时间',
       notes:
-        '把标题这句话原样敲进顶部输入框再回车：时间、#项目、!优先级 会自动识别成输入框下方的芯片。\n英文同样支持，例如 Submit report tomorrow 3pm #Personal !high。\n时间段也能识别：输入「3点到5点 写周报」会记下 15:00–17:00 的计划区间。'
+        '点任务标题，右侧会打开详情。点「截止」那一行，用弹出来的月历选个时间，改完自动保存。\n详情底部还能拖文件、粘贴截图，下面已经放了一个示例附件。'
     },
     en: {
-      title: 'Try quick add: Submit report tomorrow 3pm #Personal !high',
+      title: 'Step 2 · Open the details, change the due time',
       notes:
-        'Type the title above into the top input and press Enter: the date, #project and !priority are recognized as chips below the input.\nChinese syntax works too, e.g. 明天下午3点 交报告 #个人 !高.\nTime ranges work as well: "3点到5点 写周报" records a 15:00–17:00 planned window.'
+        'Click a task title to open its details. Click the Due row, pick a time on the calendar that appears, and the change is saved automatically.\nThe bottom of the details accepts dropped files and pasted screenshots — there is a sample attachment below.'
     },
-    dayOffset: null,
-    hour: 12,
-    project: 'personal',
-    priority: 0
-  },
-  {
-    id: 'sample-task-3',
-    zh: {
-      title: '子任务：把大事拆成小步',
-      notes: '打开详情，在「子任务」里添加检查项，逐项打勾；任务行会显示完成进度。',
-      subtasks: ['打开详情面板', '添加一条自己的子任务', '勾掉一项，看进度变化']
-    },
-    en: {
-      title: 'Subtasks: break big work into small steps',
-      notes:
-        'Open the details and add checklist items under Subtasks, then tick them off one by one; the task row shows the progress.',
-      subtasks: ['Open the detail panel', 'Add a subtask of your own', 'Tick one off and watch the progress']
-    },
-    dayOffset: 0,
-    hour: 18,
+    ...SAME_DAY_END,
     project: 'polaris',
-    priority: 2,
-    subtaskDone: 1
+    priority: 3
   },
   {
-    id: 'sample-task-4',
+    id: 'guide-step-3',
     zh: {
-      title: '标签：一条任务贴几个标签',
+      title: '第 3 步 · 设一个提醒',
       notes:
-        '一条任务可以贴多个标签；点侧栏标签就能跨项目筛选。\n在详情的「标签」行输入名字即可新建。',
-      subtasks: undefined
+        '在详情的「提醒」行选「提前 10 分钟」「1 小时后」或自己挑时间。\n时间一到会弹出提醒窗；Polaris 要开着才会响。这条的提醒设在明天 09:00。'
     },
     en: {
-      title: 'Tags: several labels on one task',
+      title: 'Step 3 · Set a reminder',
       notes:
-        'A task can carry several tags; click a tag in the sidebar to filter across projects.\nType a name in the Tags row of the details to create a new one.'
+        'In the details, open Remind and pick 10 minutes before, in 1 hour, or a time of your own.\nA reminder window pops up when it is time — Polaris has to be running. This one is set for tomorrow at 09:00.'
     },
-    dayOffset: 1,
-    hour: 12,
-    project: 'personal',
-    priority: 2,
-    tags: [
-      { zh: '示例', en: 'sample' },
-      { zh: '入门', en: 'getting-started' }
-    ]
-  },
-  {
-    id: 'sample-task-5',
-    zh: {
-      title: '每周回顾任务清单',
-      notes:
-        '这是一条重复任务：勾选完成后自动生成下一次，截止顺延一周。\n子任务和标签也会继承到下一次。'
-    },
-    en: {
-      title: 'Review the task list weekly',
-      notes:
-        'This is a repeating task: completing it automatically spawns the next occurrence one week later.\nSubtasks and tags carry over to the next one.'
-    },
-    dayOffset: 0,
-    hour: 20,
-    recurrenceRule: 'FREQ=WEEKLY',
-    project: 'personal',
-    priority: 1
-  },
-  {
-    id: 'sample-task-6',
-    zh: {
-      title: '提醒：到点弹窗不怕忘',
-      notes:
-        '这条任务设了明天 09:00 的提醒，到点会弹出提醒窗口。\n任何任务都能在详情的「提醒」行设置。'
-    },
-    en: {
-      title: 'Reminders: a popup right on time',
-      notes:
-        'This task has a reminder set for tomorrow 09:00 — a reminder window will pop up then.\nAny task can get one via the Remind row in the details.'
-    },
-    dayOffset: 1,
-    hour: 9,
+    ...SAME_DAY_END,
     remind: { dayOffset: 1, hour: 9 },
     project: 'personal',
     priority: 0
   },
   {
-    id: 'sample-task-7',
+    id: 'guide-step-4',
     zh: {
-      title: '四象限：重要又紧急的排最前',
+      title: '第 4 步 · 放进项目，贴上标签',
       notes:
-        '打开「四象限」视图看看：重要 = 中/高优先级，紧急 = 今天到期或已逾期。\n这条任务会落在「立即做」象限。'
+        '详情里的「项目」选一个；「标签」输入名字回车就建好并贴上。\n侧栏点项目或标签可以跨视图筛选。这条已经放进 Polaris 项目，并贴了「入门」标签。'
     },
     en: {
-      title: 'Matrix: important & urgent comes first',
+      title: 'Step 4 · Put it in a project, add a tag',
       notes:
-        'Open the Matrix view: important = medium/high priority, urgent = due today or overdue.\nThis task lands in the "Do now" quadrant.'
+        'Pick a project in the details; type a name under Tags and press Enter to create and attach it.\nClick a project or tag in the sidebar to filter across views. This one is already in the Polaris project with the "getting-started" tag.'
     },
-    dayOffset: 0,
-    hour: 17,
+    ...SAME_DAY_END,
     project: 'polaris',
-    priority: 3
-  },
-  {
-    id: 'sample-task-8',
-    zh: {
-      title: '已完成的任务收在这里',
-      notes: '完成区默认折叠成一行计数，点开可以回顾，切换视图后自动收起。'
-    },
-    en: {
-      title: 'Completed tasks fold away here',
-      notes:
-        'The completed section collapses into a single count row; expand it to review, and it folds back when you switch views.'
-    },
-    dayOffset: 0,
-    hour: 12,
-    project: 'personal',
     priority: 0,
-    completed: true
+    tags: [{ zh: '入门', en: 'getting-started' }]
   },
   {
-    id: 'sample-task-9',
+    id: 'guide-step-5',
     zh: {
-      title: '时间段：在日历上占一个块',
+      title: '第 5 步 · 拆成几个子任务',
       notes:
-        '这条任务设了今天 10:00–11:30 的计划时间段：切到日历的「周 / 日」视图，它会摆成带项目色的块。\n空白处拖拽即创建、拖块移动、拖下缘改时长；详情的「时间」行可精修，全天开关也在那里。'
+        '详情底部的「子任务」里输入一步按一次回车，可以连着加好几条。\n勾掉一项，任务行会显示「1/3」这样的进度。',
+      subtasks: ['打开详情面板', '加一条自己的子任务', '勾掉一项看进度']
     },
     en: {
-      title: 'Time window: a block on the calendar',
+      title: 'Step 5 · Break it into subtasks',
       notes:
-        'This task has a planned window today 10:00–11:30: switch to the calendar week/day view and it renders as a project-tinted block.\nDrag empty space to create, drag blocks to move, drag the bottom edge to resize; the detail "Time" row fine-tunes, with the all-day toggle there too.'
+        'Under Subtasks at the bottom of the details, type a step and press Enter — add as many as you like.\nTick one off and the task row shows progress like "1/3".',
+      subtasks: ['Open the detail panel', 'Add a subtask of your own', 'Tick one off and watch the progress']
     },
-    dayOffset: 0,
-    hour: 11,
-    minute: 30,
-    startHour: 10,
-    startMinute: 0,
-    endHour: 11,
-    endMinute: 30,
-    project: 'polaris',
-    priority: 2
-  },
-  {
-    id: 'sample-task-10',
-    zh: {
-      title: '全天任务：住在日历顶部的全天行',
-      notes:
-        '全天任务只认日期，不看几点：切到日历「周」视图，它住在顶部那行；列表里显示「全天」。'
-    },
-    en: {
-      title: 'All-day task: lives in the calendar all-day row',
-      notes:
-        'All-day tasks care about dates, not clock times: in the calendar week view it sits in the top row; lists show it as "All day".'
-    },
-    dayOffset: 0,
-    hour: 0,
-    allDay: true,
+    ...SAME_DAY_END,
     project: 'personal',
     priority: 0
   },
   {
-    id: 'sample-task-11',
+    id: 'guide-step-6',
     zh: {
-      title: '跨天全天：外出两天',
+      title: '第 6 步 · 完成它，再撤销试试',
       notes:
-        '全天任务也能跨多天：明天到后天，日历月格两天都亮、周视图全天行横跨两天。'
+        '点任务左边的圆圈就能完成，完成的任务会收进「已完成」折叠区。\n按 Ctrl+Z，或者点底部出现的「撤销」，就能把它放回来。'
     },
     en: {
-      title: 'Multi-day all-day: two days away',
+      title: 'Step 6 · Complete it, then undo',
       notes:
-        'All-day tasks can span days: tomorrow through the day after, lit on both month cells and spanning the all-day row in the week view.'
+        'Click the circle on the left to complete a task; completed ones fold into the Completed section.\nPress Ctrl+Z, or click Undo at the bottom, to put it back.'
     },
-    dayOffset: 1,
-    hour: 0,
-    allDay: true,
-    endDayOffset: 2,
-    project: 'polaris',
-    priority: 0
-  },
-  {
-    id: 'sample-task-12',
-    zh: {
-      title: '在时间轴里拖拽试试',
-      notes:
-        '这条任务排在后天 14:00–15:00：去日历「周」视图，拖它改时间、拖下缘改时长。'
-    },
-    en: {
-      title: 'Try dragging on the time grid',
-      notes:
-        'This task sits at 14:00–15:00 the day after tomorrow: in the calendar week view, drag it to reschedule, drag its bottom edge to resize.'
-    },
-    dayOffset: 2,
-    hour: 15,
-    startHour: 14,
-    startMinute: 0,
-    endHour: 15,
-    endMinute: 0,
-    project: 'personal',
-    priority: 1
-  },
-  {
-    id: 'sample-task-13',
-    zh: {
-      title: '日历上还能看农历和节假日',
-      notes:
-        '日历工具栏的「显示设置」里可以打开农历和节气、法定节假日的休/班标记，还有周数。\n工具栏也能搜索，或者按项目、标签筛选。'
-    },
-    en: {
-      title: 'Lunar dates and holidays on the calendar',
-      notes:
-        'Display settings on the calendar toolbar turn on lunar dates, solar terms, statutory holiday badges (off/work) and week numbers.\nThe same toolbar searches and filters by project or tag.'
-    },
-    dayOffset: null,
-    hour: 12,
-    project: 'polaris',
-    priority: 0
-  },
-  {
-    id: 'sample-task-14',
-    zh: {
-      title: '打印一份日历',
-      notes:
-        '日历工具栏的打印机按钮一键打印当前视图：打印前自动切亮色主题（省墨），界面壳自动退场，纸面只留日历本体。'
-    },
-    en: {
-      title: 'Print a calendar',
-      notes:
-        'The printer button on the calendar toolbar prints the current view: the theme switches to light automatically before printing (ink-friendly), the app shell steps out, and the paper keeps only the calendar itself.'
-    },
-    dayOffset: null,
-    hour: 12,
+    ...SAME_DAY_END,
     project: 'personal',
     priority: 0
   },
   {
-    id: 'sample-task-15',
+    id: 'guide-step-7',
     zh: {
-      title: '拖了两天，先处理这条',
+      title: '第 7 步 · 设成每天重复',
       notes:
-        '这条的截止时间在前天，列表里会标红，四象限也会把它排到最前面。\n晚了两天不算什么，改个时间或者直接完成都行。'
+        '在详情的「重复」里选「每天」。完成当前这条后，明天的那条会自动出现。\n同一处还能选「从哪天算」：按到期日，或者按你实际完成的那天。'
     },
     en: {
-      title: 'Two days late — start here',
+      title: 'Step 7 · Make it repeat daily',
       notes:
-        'This one was due two days ago, so it shows up red and the matrix puts it first.\nBeing late is no big deal: move the date or just finish it.'
+        'Open Repeat in the details and pick Daily. When you complete this one, tomorrow\'s copy appears by itself.\nThe same row lets you count from the due date or from the day you actually finish it.'
     },
-    dayOffset: -2,
-    hour: 18,
-    project: 'personal',
-    priority: 2
-  },
-  {
-    id: 'sample-task-16',
-    zh: {
-      title: '每月账单：月底自动对齐',
-      notes:
-        '每月任务设在 31 号也没关系：遇到 2 月这种只有 28 或 29 天的月份，会自动落到月底，不会跳过这个月。\n在详情的「重复」里能看到下次是哪天。'
-    },
-    en: {
-      title: 'Monthly bill: lands on the last day',
-      notes:
-        'A monthly task set for the 31st is fine: in a short month like February it lands on the last day instead of skipping the month.\nThe Repeat row shows when the next one is due.'
-    },
-    dayOffset: 7,
-    hour: 9,
-    recurrenceRule: 'FREQ=MONTHLY',
-    project: 'polaris',
-    priority: 1
-  },
-  {
-    id: 'sample-task-17',
-    zh: {
-      title: '每两周的周一、三、五',
-      notes:
-        '点开详情里的「重复」，再点「自定义」，可以选多久一次、周几做。\n这条是每两周的周一、三、五。'
-    },
-    en: {
-      title: 'Mon, Wed, Fri — every other week',
-      notes:
-        'Open Repeat in the details and pick Custom to choose how often and which weekdays.\nThis one runs Mon, Wed and Fri every other week.'
-    },
-    dayOffset: 3,
-    hour: 19,
-    recurrenceRule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR',
-    project: 'personal',
-    priority: 0
-  },
-  {
-    id: 'sample-task-18',
-    zh: {
-      title: '做完这条，下一次从今天算',
-      notes:
-        '这条的重复方式是「按完成日」：你哪天做完，下一次就从哪天重新算，早做完就早顺延。\n在详情的「重复」里可以在「按到期日 / 按完成日」之间切换。'
-    },
-    en: {
-      title: 'Finish it today, the next one starts today',
-      notes:
-        'This one repeats from its completion date: whenever you finish it, the next one counts from that day.\nThe Repeat row switches between Due date and Completion date.'
-    },
-    dayOffset: 0,
-    hour: 9,
+    ...SAME_DAY_END,
     recurrenceRule: 'FREQ=DAILY',
-    recurrenceAnchor: 'completion',
     project: 'polaris',
-    priority: 1
+    priority: 0
   },
   {
-    id: 'sample-task-19',
+    id: 'guide-step-8',
     zh: {
-      title: '备注也能加粗、列清单、写引用',
+      title: '第 8 步 · 在日历里看安排',
       notes:
-        '<p><strong>备注可以加粗</strong>，也能划线、高亮、插入清单和引用。</p><ul><li>编辑时工具栏就在上方</li><li>清单项可以直接勾选</li></ul><blockquote>粘贴进来的内容会先清理一遍，再存到本地。</blockquote>'
+        '左侧切到「日历」，再选「周」或「日」视图：这条任务会摆成 18:00–19:00 的时间块。\n空白处拖拽可以新建，拖动块能改时间，拖下缘能改时长。'
     },
     en: {
-      title: 'Notes can be bold, lists, quotes',
+      title: 'Step 8 · See it on the calendar',
       notes:
-        '<p><strong>Notes support formatting</strong>: bold, underline, highlight, checklists and quotes.</p><ul><li>The toolbar sits just above the editor</li><li>Checklist items can be ticked</li></ul><blockquote>Pasted content is cleaned up before it is stored locally.</blockquote>'
+        'Switch to Calendar on the left, then pick the Week or Day view: this task becomes an 18:00–19:00 block.\nDrag empty space to create, drag a block to move it, drag its bottom edge to resize.'
     },
-    dayOffset: null,
-    hour: 12,
+    ...SAME_DAY_END,
+    startHour: 18,
+    startMinute: 0,
+    endHour: 19,
+    endMinute: 0,
+    project: 'polaris',
+    priority: 0
+  },
+  {
+    id: 'guide-step-9',
+    zh: {
+      title: '第 9 步 · 用命令面板快速跳转',
+      notes:
+        '按 Ctrl+K 打开命令面板：搜任务、切八个视图、换主题、新建任务都在这里。\n随手输一个词试试；N 新建，Ctrl+Z 撤销。'
+    },
+    en: {
+      title: 'Step 9 · Jump around with the command palette',
+      notes:
+        'Press Ctrl+K to open the command palette: search tasks, switch the eight views, change theme or create a task — all in one place.\nType a word and see; N creates, Ctrl+Z undoes.'
+    },
+    ...SAME_DAY_END,
     project: 'personal',
     priority: 0
   },
   {
-    id: 'sample-task-20',
+    id: 'guide-step-10',
     zh: {
-      title: '它躺在回收站里（示例）',
+      title: '第 10 步 · 删除，再从回收站恢复',
       notes:
-        '这条被删掉了，但还在回收站里保留 30 天。\n侧栏的「回收站」可以恢复它，也可以彻底删除。'
+        '删掉这条任务后，去侧栏「回收站」可以把它恢复。\n「彻底删除」和「清空回收站」都会再确认一次；回收站里的任务保留 30 天。'
     },
     en: {
-      title: 'This one is in the trash (sample)',
+      title: 'Step 10 · Delete it, then restore from Trash',
       notes:
-        'This task was deleted but stays in the trash for 30 days.\nOpen Trash in the sidebar to restore it or delete it for good.'
+        'Delete this task, then open Trash in the sidebar to restore it.\nDelete forever and Empty trash both ask once more; trashed tasks stay for 30 days.'
     },
-    dayOffset: -1,
-    hour: 12,
+    ...SAME_DAY_END,
     project: 'personal',
-    priority: 0,
-    deletedDayOffset: -1
-  },
-  {
-    id: 'sample-task-21',
-    zh: {
-      title: '昨天：整理完收件箱',
-      notes: '完成时间会记进「统计」：趋势和按时率都靠它。'
-    },
-    en: {
-      title: 'Yesterday: inbox cleared',
-      notes: 'The completion time feeds Stats: the trend and on-time rate come from it.'
-    },
-    dayOffset: -1,
-    hour: 12,
-    project: 'polaris',
-    priority: 1,
-    completed: true,
-    completedDayOffset: -1
-  },
-  {
-    id: 'sample-task-22',
-    zh: {
-      title: '三天前：交完周报',
-      notes: '几条不同日期的完成记录，让 7 天趋势有东西可看。'
-    },
-    en: {
-      title: 'Three days ago: weekly report sent',
-      notes: 'A few completions on different days give the seven-day trend something to draw.'
-    },
-    dayOffset: -3,
-    hour: 12,
-    project: 'personal',
-    priority: 2,
-    completed: true,
-    completedDayOffset: -3
-  },
-  {
-    id: 'sample-task-23',
-    zh: {
-      title: '五天前：提交完报销',
-      notes: '完成记录再多一些，统计看起来更有参考价值。'
-    },
-    en: {
-      title: 'Five days ago: expenses submitted',
-      notes: 'More completion records make the stats more useful.'
-    },
-    dayOffset: -5,
-    hour: 12,
-    project: 'polaris',
-    priority: 0,
-    completed: true,
-    completedDayOffset: -5
-  },
-  {
-    id: 'sample-task-attachment',
-    zh: {
-      title: '附件：拖进来或粘贴截图',
-      notes:
-        '打开详情，把文件拖进来、粘贴一张截图，或者点「添加附件」。\n图片可以点开看大图；单个文件最多 20 MB，一条任务最多 20 个。下面已经放了一个示例附件。'
-    },
-    en: {
-      title: 'Attachments: drop a file or paste a screenshot',
-      notes:
-        'Open the details and drop a file in, paste a screenshot, or click Add attachment.\nImages open full size; up to 20 MB each and 20 per task. There is a sample attachment below.'
-    },
-    dayOffset: 0,
-    hour: 12,
-    project: 'polaris',
-    priority: 1
+    priority: 0
   }
 ]

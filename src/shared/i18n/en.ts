@@ -448,7 +448,7 @@ export const en: Messages = {
   'settings.icsExportFailed': 'Export failed: {error}',
   'settings.samplesLoad': 'Load samples',
   'settings.samplesGroup': 'Sample data',
-  'settings.samplesDesc': 'Adds sample tasks and projects (one reminder tomorrow); nothing is overwritten.',
+  'settings.samplesDesc': 'Replaces the old samples with the latest step-by-step guide (steps 1–10); your own tasks and projects are untouched.',
   'settings.samplesConfirm': 'Load sample data? This adds 14 sample tasks and 2 sample projects; one of them will remind you tomorrow at 09:00. Existing data is not overwritten.',
   'settings.samplesLoadTitle': 'Load the sample tasks (idempotent merge by fixed ID: existing samples are skipped, only new ones added, never overwriting your data)',
   'settings.samplesLoaded': 'Loaded {count} sample tasks and {projects} sample projects (skipped {skipped} existing)',
