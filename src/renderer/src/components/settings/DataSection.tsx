@@ -535,34 +535,33 @@ export function DataSection() {
         {feedbackFor('backup')}
       </section>
 
-      {/* 导出为其他格式：CSV / ICS 各一行，说明常驻可见。 */}
+      {/* 导出为其他格式：CSV / ICS 合并为一行，压缩数据页高度；格式细节见按钮 title。 */}
       <section className="settings-card" aria-labelledby="data-export-title">
-        <div className="settings-card-head">
-          <div className="settings-row-title" id="data-export-title">
-            {t('settings.dataExportGroup')}
+        <SettingsRow
+          titleId="data-export-title"
+          title={t('settings.dataExportGroup')}
+          desc={t('settings.dataExportDesc')}
+        >
+          <div className="settings-row-actions">
+            <button
+              className={`backup-btn backup-btn--small ${busyAction === 'csv' ? 'is-busy' : ''}`}
+              onClick={() => void handleExportCsv()}
+              disabled={backupBusy}
+              aria-busy={busyAction === 'csv'}
+              title={t('settings.csvExportTitle')}
+            >
+              {busyAction === 'csv' ? t('settings.dataBusyCsv') : t('settings.csvExport')}
+            </button>
+            <button
+              className={`backup-btn backup-btn--small ${busyAction === 'ics' ? 'is-busy' : ''}`}
+              onClick={() => void handleExportIcs()}
+              disabled={backupBusy}
+              aria-busy={busyAction === 'ics'}
+              title={t('settings.icsExportTitle')}
+            >
+              {busyAction === 'ics' ? t('settings.dataBusyIcs') : t('settings.icsExport')}
+            </button>
           </div>
-        </div>
-        <SettingsRow title={t('settings.csvExportFormat')} desc={t('settings.csvExportDesc')}>
-          <button
-            className={`backup-btn backup-btn--small ${busyAction === 'csv' ? 'is-busy' : ''}`}
-            onClick={() => void handleExportCsv()}
-            disabled={backupBusy}
-            aria-busy={busyAction === 'csv'}
-            title={t('settings.csvExportTitle')}
-          >
-            {busyAction === 'csv' ? t('settings.dataBusyCsv') : t('settings.csvExport')}
-          </button>
-        </SettingsRow>
-        <SettingsRow title={t('settings.icsExportFormat')} desc={t('settings.icsExportDesc')}>
-          <button
-            className={`backup-btn backup-btn--small ${busyAction === 'ics' ? 'is-busy' : ''}`}
-            onClick={() => void handleExportIcs()}
-            disabled={backupBusy}
-            aria-busy={busyAction === 'ics'}
-            title={t('settings.icsExportTitle')}
-          >
-            {busyAction === 'ics' ? t('settings.dataBusyIcs') : t('settings.icsExport')}
-          </button>
         </SettingsRow>
         {feedbackFor('csv')}
         {feedbackFor('ics')}

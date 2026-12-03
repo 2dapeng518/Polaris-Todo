@@ -474,6 +474,7 @@ export const en: Messages = {
   'settings.openDataDirFailed': 'Could not open the data folder: {error}',
   'settings.dataBackupGroup': 'Backup & restore (ZIP)',
   'settings.dataExportGroup': 'Export in other formats',
+  'settings.dataExportDesc': 'CSV spreadsheets and ICS calendars — both one-way exports.',
   'settings.autoBackup': 'Automatic backups',
   'settings.autoBackupCount': '{count} copies',
   'settings.autoBackupMeta': '{interval} · Last backup {time}',

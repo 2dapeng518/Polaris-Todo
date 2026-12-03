@@ -162,6 +162,7 @@ export const settings = {
   'settings.openDataDirFailed': '打开数据目录失败：{error}',
   'settings.dataBackupGroup': '备份与恢复（ZIP）',
   'settings.dataExportGroup': '导出为其他格式',
+  'settings.dataExportDesc': 'CSV 表格、ICS 日历，都是单向导出。',
   'settings.autoBackup': '自动备份',
   'settings.autoBackupCount': '共 {count} 份',
   'settings.autoBackupMeta': '{interval} · 最近备份 {time}',
