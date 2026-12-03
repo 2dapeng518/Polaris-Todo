@@ -8445,7 +8445,7 @@ button.calendar-daynum:hover {
 .settings-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   max-width: 640px;
   container-type: inline-size;
 }
@@ -8986,7 +8986,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -9893,30 +9893,38 @@ button.calendar-daynum:hover {
 .backup-interval-chips {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
 }
 
 .backup-interval-chip {
   flex: 1;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-1);
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-secondary);
   font-size: 11px;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background 0.16s,
+    color 0.16s;
 }
 
 .backup-interval-chip:hover {
   background: var(--hover);
 }
 
+/* 分段控件：选中段用信号色淡底 + 信号色文字，不再每颗按钮各带一圈边框。 */
 .backup-interval-chip.is-active {
-  border-color: rgba(var(--accent-rgb), 0.5);
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
+  font-weight: 600;
 }
 
 /* 备份空间：用量条宽度随配额/用量变化做 360ms 过渡；滑块拖动时拇指放大，
@@ -9962,12 +9970,14 @@ button.calendar-daynum:hover {
 
 .backup-space-used {
   display: block;
-  width: 0;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
   transition:
-    width 360ms var(--ease-out),
+    transform 360ms var(--ease-out),
     background-color 220ms var(--ease-out);
 }
 
@@ -9998,7 +10008,7 @@ button.calendar-daynum:hover {
 
 .backup-space-status {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .backup-space-warning {
@@ -10084,7 +10094,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--surface-1);
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 11px;
   cursor: default;
 }
 

@@ -5862,11 +5862,16 @@ export async function runSmokeTest(): Promise<void> {
               })()`)
             }
             for (const section of ['appearance', 'general', 'hotkey', 'data', 'mcp', 'about'] as const) {
+              // 切页前先把当前内容滚到底：新页必须回到顶部，标题不能被标题栏裁掉。
+              await settings.webContents.executeJavaScript(
+                `(() => { const c = document.querySelector('.settings-content'); if (c) c.scrollTop = c.scrollHeight; })()`
+              )
               await showSettingsSection(section)
               const ok = await settings.webContents.executeJavaScript(`(() => {
                 const content = document.querySelector('.settings-content');
                 const page = document.querySelector('.settings-page');
                 return Boolean(content) && content.scrollWidth <= content.clientWidth + 1 &&
+                  content.scrollTop === 0 &&
                   page?.getAttribute('data-settings-page') === '${section}';
               })()`)
               pageFits.push(ok === true)

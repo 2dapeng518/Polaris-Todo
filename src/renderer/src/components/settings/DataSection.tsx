@@ -409,10 +409,17 @@ export function DataSection() {
             ? t('settings.autoBackupInterval72')
             : t('settings.autoBackupInterval168')
   const intervalLabel = intervalLabelFor(backupInterval)
-  const autoBackupTitle =
-    autoBackups !== null && autoBackups.length > 0
-      ? `${t('settings.autoBackup')} · ${t('settings.autoBackupCount', { count: autoBackups.length })}`
-      : t('settings.autoBackup')
+  const intervalShortLabelFor = (hours: number): string =>
+    hours === 0
+      ? t('settings.autoBackupIntervalOffShort')
+      : hours === 12
+        ? t('settings.autoBackupInterval12Short')
+        : hours === 24
+          ? t('settings.autoBackupInterval24Short')
+          : hours === 72
+            ? t('settings.autoBackupInterval72Short')
+            : t('settings.autoBackupInterval168Short')
+  const autoBackupTitle = t('settings.autoBackup')
   const latestBackup = autoBackups?.[0]
   const latestBackupTime = latestBackup
     ? formatCompletedAt(new Date(latestBackup.mtimeMs).toISOString(), locale)
@@ -423,7 +430,11 @@ export function DataSection() {
       : backupInterval === 0
         ? t('settings.autoBackupOffMeta')
         : latestBackupTime
-          ? t('settings.autoBackupMeta', { interval: intervalLabel, time: latestBackupTime })
+          ? t('settings.autoBackupMetaCount', {
+              count: autoBackups.length,
+              interval: intervalLabel,
+              time: latestBackupTime
+            })
           : t('settings.autoBackupMetaEmpty', { interval: intervalLabel })
 
   const autoBackupUsage =
@@ -587,10 +598,12 @@ export function DataSection() {
                 type="button"
                 className={`backup-interval-chip ${backupInterval === hours ? 'is-active' : ''}`}
                 aria-pressed={backupInterval === hours}
+                aria-label={`${t('settings.autoBackupInterval')}: ${intervalLabelFor(hours)}`}
+                title={intervalLabelFor(hours)}
                 disabled={intervalBusy}
                 onClick={() => void handleBackupIntervalChange(hours)}
               >
-                {intervalLabelFor(hours)}
+                {intervalShortLabelFor(hours)}
               </button>
             ))}
           </div>
@@ -620,23 +633,28 @@ export function DataSection() {
             aria-valuemax={quotaBytes > 0 ? quotaBytes : undefined}
             aria-valuenow={quotaBytes > 0 ? autoBackupUsage : undefined}
           >
-            <span className="backup-space-used" style={{ width: `${quotaFill}%` }} />
+            <span
+              className="backup-space-used"
+              style={{ transform: `scaleX(${quotaFill / 100})` }}
+            />
           </div>
-          <div className="backup-space-foot">
-            <span className="backup-space-status">
-              {quotaBytes === 0
-                ? t('settings.backupSpaceNoLimit')
-                : quotaState === 'limit'
-                  ? t('settings.backupSpaceOver', { percent: quotaPercent })
-                  : t('settings.backupSpacePercent', { percent: quotaPercent })}
-            </span>
-            {quotaState === 'warning' && (
-              <span className="backup-space-warning">{t('settings.backupSpaceWarning')}</span>
-            )}
-            {quotaState === 'limit' && (
-              <span className="backup-space-warning">{t('settings.backupSpacePaused')}</span>
-            )}
-          </div>
+          {quotaState !== 'ok' && (
+            <div className="backup-space-foot">
+              <span className="backup-space-status">
+                {quotaBytes === 0
+                  ? t('settings.backupSpaceNoLimit')
+                  : quotaState === 'limit'
+                    ? t('settings.backupSpaceOver', { percent: quotaPercent })
+                    : t('settings.backupSpacePercent', { percent: quotaPercent })}
+              </span>
+              {quotaState === 'warning' && (
+                <span className="backup-space-warning">{t('settings.backupSpaceWarning')}</span>
+              )}
+              {quotaState === 'limit' && (
+                <span className="backup-space-warning">{t('settings.backupSpacePaused')}</span>
+              )}
+            </div>
+          )}
           <div className="backup-quota-row">
             <label className="backup-quota-label" htmlFor="backup-quota-slider">
               {t('settings.backupQuota')}

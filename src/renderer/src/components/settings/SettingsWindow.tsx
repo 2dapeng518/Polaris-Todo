@@ -1,4 +1,4 @@
-import { Fragment, useEffect, type ComponentType } from 'react'
+import { Fragment, useEffect, useRef, type ComponentType } from 'react'
 import type { MessageKey } from '@shared/i18n'
 import { SETTINGS_SECTIONS, type SettingsSection } from '@shared/settings'
 import { Cable, Database, Info, Keyboard, Palette, SlidersHorizontal } from '../Icon'
@@ -44,6 +44,13 @@ export function SettingsWindow() {
   const section = useSettingsSectionStore((state) => state.section)
   const setSection = useSettingsSectionStore((state) => state.setSection)
   const Page = SECTION_PAGE[section]
+  const contentRef = useRef<HTMLElement>(null)
+
+  // 切分类必须回到页顶：内容滚动容器不随 Page 重挂载复位，否则从「自动备份」
+  // 滚到底再切到别的分类，新页标题会顶在标题栏下被裁掉一截。
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 })
+  }, [section])
 
   // 窗口标题给任务栏 / Alt-Tab 看：随界面语言走。
   useEffect(() => {
@@ -96,7 +103,7 @@ export function SettingsWindow() {
           )
         })}
       </nav>
-      <main className="settings-content">
+      <main className="settings-content" ref={contentRef}>
         {/* key = 分类：切页即重挂载，各页自己的状态与副作用从干净态开始。 */}
         <div className="settings-page" data-settings-page={section} key={section}>
           <h1 className="settings-page-title">{t(SECTION_META[section].label)}</h1>
