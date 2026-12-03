@@ -1,26 +1,80 @@
 import { BrowserWindow, powerMonitor, screen } from 'electron'
+import log from 'electron-log/main'
 import { join } from 'node:path'
 import { getCurrentLocale } from './locale'
-import { listDueReminders, markTaskReminded } from './db'
+import { getNextReminderAt, listDueReminders, markTaskReminded } from './db'
 import { themeBackgroundColor } from './theme'
 
+// 30 秒轮询让提醒最多晚半分钟。现在改为「最近一条 remind_at 精确定时」+
+// 5 秒兜底轮询：用户改任务、导入备份后由 IPC 主动 kick，正常路径按毫秒级
+// 对准 remind_at；兜底轮询只负责外部改动/时钟漂移，窗口最多晚 5 秒。
+const FALLBACK_POLL_MS = 5_000
+const MAX_TIMER_MS = 60_000
+const MIN_RETRY_MS = 250
+const TIMER_SLOP_MS = 20
+
+let started = false
+let nextTimer: ReturnType<typeof setTimeout> | null = null
 let reminderWindow: BrowserWindow | null = null
 let currentTaskId: string | null = null
 const reminderQueue: string[] = []
 
 export function startReminderScheduler(): void {
-  setInterval(checkRemindersNow, 30_000)
+  if (started) return
+  started = true
+  // 启动后缓 4 秒再补查：让主窗口/托盘先就位；已经在等待的提醒不会和
+  // 启动页抢焦点。之后由精确定时器接管。
   setTimeout(checkRemindersNow, 4_000)
+  setInterval(checkRemindersNow, FALLBACK_POLL_MS)
   powerMonitor.on('resume', checkRemindersNow)
 }
 
 export function checkRemindersNow(): void {
-  const now = new Date()
-  const nowIso = now.toISOString()
+  // 调度检查会被 IPC 写入口同步调用；这里任何异常都不能冒泡成「任务保存
+  // 失败」——写入已提交，渲染层却回滚是最坏的结果。记日志，等下一轮兜底。
+  try {
+    const now = new Date()
+    const nowIso = now.toISOString()
 
-  for (const task of listDueReminders(nowIso)) {
-    enqueueReminder(task.id)
+    for (const task of listDueReminders(nowIso)) {
+      enqueueReminder(task.id)
+    }
+    scheduleNext()
+  } catch (error) {
+    log.error('Polaris reminder check failed:', error)
   }
+}
+
+/** 任务写入口调用：create/update/delete/import 之后立刻重算下一条提醒。
+ *  没有这层 kick，新建的提醒要等兜底轮询才会被看到。 */
+export function rescheduleReminderScheduler(): void {
+  if (!started) return
+  checkRemindersNow()
+}
+
+/** 对准最近一条未提醒任务设一次性定时器；到期前 20ms 留出时钟粒度余量。
+ *  有提醒窗开着且下一条已到期时不再空转——它要么已在队列里，要么会被
+ *  5 秒兜底轮询入队，等当前窗关闭后补弹。 */
+function scheduleNext(): void {
+  if (!started) return
+  if (nextTimer) {
+    clearTimeout(nextTimer)
+    nextTimer = null
+  }
+  const next = getNextReminderAt()
+  if (!next) return
+  const nextMs = Date.parse(next)
+  if (!Number.isFinite(nextMs)) return
+  const delay = nextMs - Date.now()
+  if (delay <= 0 && reminderWindow && !reminderWindow.isDestroyed()) return
+  const wait =
+    delay <= 0
+      ? MIN_RETRY_MS
+      : Math.min(delay + TIMER_SLOP_MS, MAX_TIMER_MS)
+  nextTimer = setTimeout(() => {
+    nextTimer = null
+    checkRemindersNow()
+  }, wait)
 }
 
 function enqueueReminder(taskId: string): void {
@@ -85,7 +139,10 @@ export function openReminderWindow(taskId: string): void {
     reminderWindow = null
     currentTaskId = null
     const next = reminderQueue.shift()
+    // 队列里有下一条：按原节奏补弹。队列空时补一次检查，接住「窗口开着
+    // 期间刚到期、但还没被兜底轮询入队」的任务。
     if (next) setTimeout(() => openReminderWindow(next), 350)
+    else setTimeout(checkRemindersNow, 0)
   })
 
   // A failed main-frame load never fires ready-to-show: the reminder stays

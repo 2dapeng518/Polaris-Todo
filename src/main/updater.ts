@@ -6,6 +6,7 @@ import { normalizeReleaseNotes, shouldAutoCheck, smoothSpeed } from '../shared/u
 import { translate, type Locale } from '../shared/i18n'
 import { getMeta, setMeta } from './db'
 import { getCurrentLocale } from './locale'
+import { getNotificationIcon } from './notification-icon'
 
 // 在线更新的唯一所有者。渠道是 GitHub Releases（electron-builder.yml 的
 // publish），客户端只认 Release 资产里的 latest.yml：比对 semver → 后台下载
@@ -314,7 +315,12 @@ export function initUpdater(options: {
     options.onBeforeInstall()
     // 先发系统通知告知「窗口会消失几秒、装好自动重开」，别让用户以为崩了。
     const notice = installingNotice(latestVersion ?? app.getVersion(), getCurrentLocale())
-    new Notification({ title: notice.title, body: notice.body }).show()
+    const icon = getNotificationIcon()
+    new Notification({
+      title: notice.title,
+      body: notice.body,
+      ...(icon ? { icon } : {})
+    }).show()
     // 缓 ~800ms 再退出：系统通知投递是异步的，立刻 quit 会把 toast 一起带走。
     // isSilent=true：/S 静默安装，不弹 NSIS 向导（含用户/目录选择页）；
     // isForceRunAfter=true：装完自动拉起新版。按机器安装的老用户仍会有一次 UAC 确认。

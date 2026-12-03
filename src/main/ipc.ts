@@ -33,6 +33,7 @@ import {
   updateSubtask,
   updateTask
 } from './db'
+import { rescheduleReminderScheduler } from './reminders'
 
 const dateTimeSchema = z
   .string()
@@ -136,7 +137,9 @@ const attachmentDataSchema = z.object({
 // renderer's failed-submit path, then put it back.
 export function registerTaskCreate(): void {
   ipcMain.handle('tasks:create', (_event, input) => {
-    return createTask(createTaskSchema.parse(input))
+    const task = createTask(createTaskSchema.parse(input))
+    rescheduleReminderScheduler()
+    return task
   })
 }
 
@@ -148,22 +151,29 @@ export function registerIpc(): void {
   // 返回形状 { task: Task, spawned: Task | null }：spawned 是完成重复任务时
   // DB 在同一事务里生成的下一次实例（权威完整行），渲染层据此乐观插入。
   ipcMain.handle('tasks:update', (_event, input) => {
-    return updateTask(updateTaskSchema.parse(input))
+    const result = updateTask(updateTaskSchema.parse(input))
+    rescheduleReminderScheduler()
+    return result
   })
 
   ipcMain.handle('tasks:toggle', (_event, input) => {
     const { id, completed } = toggleTaskSchema.parse(input)
-    return toggleTask(id, completed)
+    const result = toggleTask(id, completed)
+    rescheduleReminderScheduler()
+    return result
   })
 
   ipcMain.handle('tasks:delete', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
     deleteTask(id)
+    rescheduleReminderScheduler()
   })
 
   ipcMain.handle('tasks:restore', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
-    return restoreTask(id)
+    const task = restoreTask(id)
+    rescheduleReminderScheduler()
+    return task
   })
 
   // Expired rows are purged before listing so the trash the user sees never
@@ -177,10 +187,12 @@ export function registerIpc(): void {
   ipcMain.handle('tasks:delete-forever', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
     removeTaskAttachmentDirs(deleteTaskForever(id))
+    rescheduleReminderScheduler()
   })
 
   ipcMain.handle('tasks:empty-trash', () => {
     removeTaskAttachmentDirs(emptyTrash())
+    rescheduleReminderScheduler()
   })
 
   ipcMain.handle('subtasks:list', (_event, input) => {
@@ -214,6 +226,7 @@ export function registerIpc(): void {
   ipcMain.handle('projects:delete', (_event, input) => {
     const { id } = taskIdSchema.parse(input)
     deleteProject(id)
+    rescheduleReminderScheduler()
   })
 
   ipcMain.handle('tags:list', () => listTags())

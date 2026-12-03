@@ -14,6 +14,7 @@ import {
   Bell,
   CalendarDays,
   Check,
+  ChevronRight,
   Paperclip,
   Repeat2,
     Trash2,
@@ -27,6 +28,7 @@ import { useAnchoredPopover } from '../lib/useAnchoredPopover'
 import { useAutoGrow } from '../lib/useAutoGrow'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useMediaQuery } from '../lib/useMediaQuery'
+import { setTaskSelectGuard } from '../lib/taskSelectGuard'
 import { useTaskDraft } from '../lib/useTaskDraft'
 import { useLocale, useT } from '../stores/useLocaleStore'
 import type { MessageKey } from '@shared/i18n'
@@ -298,6 +300,13 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
     flushRef.current = flushAll
   }, [flushAll])
 
+  // 点左侧另一条任务前先 flush；写失败时 store 会取消切换，详情留在原任务，
+  // 头部「保存失败 / 重试」仍可点。注册稳定包装，内部始终调用最新 flush。
+  useEffect(() => {
+    setTaskSelectGuard(() => flushRef.current())
+    return () => setTaskSelectGuard(null)
+  }, [])
+
   useEffect(() => {
     return () => {
       if (idleTimer.current !== null) window.clearTimeout(idleTimer.current)
@@ -532,13 +541,21 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               </button>
             )}
           </span>
-          {/* 窄屏是模态抽屉，必须留显式关闭；宽屏内联列点选其他任务或 Esc
-              即可收起，右上角再放 × 会和系统窗口关闭按钮在视觉上重复。 */}
-          {!wide && (
-            <button className="detail-close" onClick={() => void close()} aria-label={t('detail.close')}>
+          {/* 宽屏是内联列，也给一个收起入口：只靠「点其他任务 / Esc」不够
+              可发现。用 chevron 指向右侧，不用 ×，避免和系统窗口关闭按钮混淆。
+              窄屏是模态抽屉，保留 ×；两条路径都走 close()，写失败不关面板。 */}
+          <button
+            className="detail-close"
+            onClick={() => void close()}
+            aria-label={wide ? t('detail.collapse') : t('detail.close')}
+            title={wide ? t('detail.collapse') : t('detail.close')}
+          >
+            {wide ? (
+              <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
               <X size={16} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          )}
+            )}
+          </button>
         </div>
       </div>
 

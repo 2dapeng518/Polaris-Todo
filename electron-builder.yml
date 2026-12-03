@@ -51,6 +51,9 @@ extraResources:
     to: NOTICE
   - from: licenses
     to: licenses
+  # 系统通知/托盘气泡用的 256px 星标（make:icon 生成）；32px 托盘图放大发糊。
+  - from: build/notification-icon.png
+    to: notification-icon.png
 electronLanguages:
   - zh-CN
   - en-US

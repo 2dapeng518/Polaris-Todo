@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { ChevronRight, Plus, Search, Trash2 } from './Icon'
 import type { AppView, Task } from '@shared/types'
@@ -36,6 +36,10 @@ const VIEW_TITLES: Record<AppView, MessageKey> = {
   matrix: 'nav.view.matrix',
   trash: 'nav.view.trash'
 }
+
+// 详情栏拖宽后主列表会变窄：头部按「实际主栏宽度」降级，不能只看视口
+// media query（视口没变，详情栏却可能吃掉半屏）。
+const NARROW_HEADER_PX = 720
 
 function viewEyebrow(view: AppView, locale: 'zh-CN' | 'en', t: (key: MessageKey, params?: Record<string, string | number>) => string): string {
   if (view === 'today') return formatHeaderDate(locale)
@@ -109,6 +113,23 @@ export function TaskView() {
     observer.observe(top)
     return () => observer.disconnect()
   }, [view])
+  // 主栏宽度变化（窗口缩放、详情栏拖动）时切换紧凑头部：搜索收成图标、
+  // 标题降一号并截断，避免「今天」被挤成逐字竖排。用 ResizeObserver 而不是
+  // 视口 media query——详情栏拖宽时视口没变，但主栏已经窄了。
+  const viewHeaderRef = useRef<HTMLElement>(null)
+  const [narrowHeader, setNarrowHeader] = useState(false)
+  useLayoutEffect(() => {
+    const el = viewHeaderRef.current
+    if (!el) return
+    const update = () => {
+      const width = el.getBoundingClientRect().width
+      setNarrowHeader(width > 0 && width < NARROW_HEADER_PX)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   // 页脚常驻，挂载即取；与设置面板共用同一份版本号。
   const version = useAppVersion()
 
@@ -334,10 +355,10 @@ export function TaskView() {
       <div className="scroll-fade-top" aria-hidden="true" />
       <div className="main-inner">
         <div ref={viewTopRef} className="view-top">
-          <header className="view-header">
+          <header ref={viewHeaderRef} className={`view-header${narrowHeader ? ' is-narrow' : ''}`}>
             <div>
               <div className="view-eyebrow">{subtitle}</div>
-              <h1 className="view-title">{title}</h1>
+              <h1 className="view-title" title={title}>{title}</h1>
             </div>
             <div className={`header-actions${compactHead && compactActions ? ' is-compact-hidden' : ''}`}>
               {view === 'trash' ? (
@@ -351,7 +372,12 @@ export function TaskView() {
                 </button>
               ) : view === 'stats' || view === 'matrix' || view === 'calendar' ? (
                 <>
-                  <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
+                  <button
+                    className="search-trigger"
+                    aria-label={t('common.search')}
+                    title={`${t('common.search')} (${displayKeys(paletteKeys)})`}
+                    onClick={() => setPaletteOpen(true)}
+                  >
                     <Search size={16} strokeWidth={1.8} aria-hidden="true" />
                     <span>{t('common.search')}</span>
                     <kbd>{displayKeys(paletteKeys)}</kbd>
@@ -360,7 +386,12 @@ export function TaskView() {
                 </>
               ) : (
                 <>
-                  <button className="search-trigger" onClick={() => setPaletteOpen(true)}>
+                  <button
+                    className="search-trigger"
+                    aria-label={t('common.search')}
+                    title={`${t('common.search')} (${displayKeys(paletteKeys)})`}
+                    onClick={() => setPaletteOpen(true)}
+                  >
                     <Search size={16} strokeWidth={1.8} aria-hidden="true" />
                     <span>{t('common.search')}</span>
                     <kbd>{displayKeys(paletteKeys)}</kbd>

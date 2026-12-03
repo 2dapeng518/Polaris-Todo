@@ -1282,22 +1282,66 @@ textarea {
   margin-bottom: var(--space-5);
 }
 
+/* 标题块允许被动作组压缩；文字单行截断，绝不在窄主栏里逐字竖排。 */
+.view-header > div:first-child {
+  min-width: 0;
+}
+
 .view-eyebrow {
   margin-bottom: 6px;
+  overflow: hidden;
   color: var(--text-tertiary);
   font-size: 11px;
   letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .view-title {
   margin: 0;
+  overflow: hidden;
   color: var(--text);
   font-family: var(--font-display);
   font-size: 34px;
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.15;
+  text-overflow: ellipsis;
   text-wrap: balance;
+  white-space: nowrap;
+}
+
+/* 详情栏拖宽 / 窗口缩窄：主栏头部按实际宽度降级。搜索收成图标（aria-label
+   仍在），标题降一号；日期与标题保留单行省略，动作组不再把标题挤成竖排。 */
+.view-header.is-narrow {
+  gap: var(--space-4);
+}
+
+.view-header.is-narrow .view-title {
+  font-size: 28px;
+}
+
+.view-header.is-narrow .header-actions {
+  gap: 8px;
+}
+
+.view-header.is-narrow .search-trigger {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.view-header.is-narrow .search-trigger span,
+.view-header.is-narrow .search-trigger kbd {
+  display: none;
+}
+
+.view-header.is-narrow .progress-label span {
+  display: none;
+}
+
+.view-header.is-narrow .progress-label strong {
+  font-size: 11px;
 }
 
 /* 头部 + 快速添加整体：作为 IntersectionObserver 的观测块，滚动离开主区后

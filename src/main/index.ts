@@ -69,7 +69,7 @@ import { AUTO_BACKUP_PREFIX, isAutoBackupFileName } from '../shared/backupNames'
 import { defaultKeysFor, isAppShortcutId, isValidAppKeys, normalizeKeys } from '../shared/shortcuts'
 import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
 import { isAppTheme, THEME_SYMBOL_COLOR, themeFamily } from '../shared/themes'
-import { dismissReminder, startReminderScheduler } from './reminders'
+import { dismissReminder, rescheduleReminderScheduler, startReminderScheduler } from './reminders'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
 
@@ -90,6 +90,11 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
   }
 ])
+
+// Windows 通知的来源名称/图标与任务栏分组都看 AUMID。必须与
+// electron-builder.yml 的 appId 一致，否则打包后 toast 仍以 electron.exe
+// 的身份出现（开发态没有注册快捷方式，来源名仍可能显示 Electron）。
+if (process.platform === 'win32') app.setAppUserModelId('com.polaris.todo')
 
 // 仅类型导出：harness 的 HarnessContext 要引用同一份 schema 类型（safeParse
 // 检查 v1/v2 缺省字段）。类型在编译期擦除，不产生任何运行时反向依赖。
@@ -739,7 +744,9 @@ app.whenReady().then(() => {
   // 载入示例任务（P4 收尾）：把当前版本的完整示例集（shared/sampleTasks，
   // 固定 ID）幂等合并进库——重复点击只补新增示例，绝不覆盖现有数据。
   ipcMain.handle('samples:load', () => {
-    return loadSampleTasks(getCurrentLocale())
+    const result = loadSampleTasks(getCurrentLocale())
+    rescheduleReminderScheduler()
+    return result
   })
 
   ipcMain.handle('reminder:dismiss', () => {
@@ -884,6 +891,7 @@ app.whenReady().then(() => {
       const raw = await readFile(source.filePaths[0], 'utf8')
       const parsed = backupSchema.parse(JSON.parse(raw))
       const counts = importBackup(parsed)
+      rescheduleReminderScheduler()
       return { ok: true, ...counts }
     } catch (error) {
       return { ok: false, error: String(error) }
@@ -936,6 +944,7 @@ app.whenReady().then(() => {
       const raw = await readFile(filePath, 'utf8')
       const parsed = backupSchema.parse(JSON.parse(raw))
       const counts = importBackup(parsed)
+      rescheduleReminderScheduler()
       return { ok: true, ...counts }
     } catch (error) {
       return { ok: false, error: String(error) }

@@ -1531,6 +1531,22 @@ export function listDueReminders(now: string): Task[] {
   return attachTags(rows.map(mapTask))
 }
 
+/** 最近一条尚未提醒的任务时间（ISO UTC），没有则 null。调度器用它做精确定时，
+ *  与 listDueReminders 共用同一组未删除 / 未完成 / 未提醒条件。 */
+export function getNextReminderAt(): string | null {
+  const row = db
+    .prepare(`
+      SELECT MIN(remind_at) AS next
+      FROM tasks
+      WHERE deleted_at IS NULL
+        AND completed = 0
+        AND remind_at IS NOT NULL
+        AND (reminded_at IS NULL OR reminded_at < remind_at)
+    `)
+    .get() as { next: string | null } | undefined
+  return row?.next ?? null
+}
+
 export function markTaskReminded(id: string, at: string): void {
   db.prepare('UPDATE tasks SET reminded_at = ? WHERE id = ?').run(at, id)
 }

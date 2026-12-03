@@ -47,6 +47,7 @@ import {
   setDefaultDirectoryForTest
 } from '../dataLocation'
 import { describeTrayCheck, installingNotice } from '../updater'
+import { getNotificationIcon } from '../notification-icon'
 import {
   estimateEtaSeconds,
   formatBytes,
@@ -242,6 +243,38 @@ export async function runSmokeTest(): Promise<void> {
       await waitFor(() => document.querySelector('.detail-title'));
       await sleep(150);
       const detailOpened = document.querySelector('.detail-title')?.value === title;
+      // 详情拉宽后主栏变窄：头部按实际宽度降级——标题保持单行，搜索收成图标。
+      let viewHeaderSqueezeWorks = false;
+      const resizeHandle = document.querySelector('.detail-resize');
+      if (resizeHandle) {
+        resizeHandle.focus();
+        resizeHandle.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        await sleep(300);
+        const header = document.querySelector('.view-header');
+        const titleEl = document.querySelector('.view-title');
+        const searchEl = document.querySelector('.search-trigger');
+        const headerWidth = header?.getBoundingClientRect().width ?? 0;
+        const titleLineHeight = titleEl ? parseFloat(getComputedStyle(titleEl).lineHeight) : 0;
+        const titleOneLine = Boolean(
+          titleEl && titleLineHeight && titleEl.getBoundingClientRect().height <= titleLineHeight * 1.5
+        );
+        const searchCompact = Boolean(
+          searchEl &&
+          getComputedStyle(searchEl).width === '36px' &&
+          getComputedStyle(searchEl.querySelector('span')).display === 'none'
+        );
+        viewHeaderSqueezeWorks =
+          headerWidth > 0 && headerWidth < 720 && titleOneLine && searchCompact;
+        if (!viewHeaderSqueezeWorks) {
+          console.error(
+            'VIEW_HEADER_SQUEEZE_FAIL',
+            JSON.stringify({ headerWidth, titleOneLine, searchCompact })
+          );
+        }
+        // 复原默认宽度，后续详情断言按原布局走。
+        resizeHandle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        await sleep(300);
+      }
       // 空备注是一块富文本正文区：默认给足高度（约 220px），上面还有格式工具栏。
       // contentEditable 的 innerHTML 是存储值，input 事件走编辑器的富文本管线。
       const detailNotesEl = document.querySelector('.detail-notes');
@@ -1258,6 +1291,7 @@ export async function runSmokeTest(): Promise<void> {
         initial,
         afterAdd,
         detailOpened,
+        viewHeaderSqueezeWorks,
         detailNotesBody,
         detailEditSaved,
         detailClosed,
@@ -1538,6 +1572,10 @@ export async function runSmokeTest(): Promise<void> {
     let trashFocusLands = false
     let storageEmptyError = false
     let storageEmptyClears = false
+    let detailSwitchSaveWorks = false
+    let detailSwitchBlockedWorks = false
+    let detailSwitchRecoveryWorks = false
+    let detailCollapseWorks = false
     const pageHelpers = `
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const waitFor = async (fn, timeout = 6000) => {
@@ -1699,6 +1737,90 @@ export async function runSmokeTest(): Promise<void> {
         window.dispatchEvent(new Event('focus'));
         await sleep(300);
         return Boolean(gone);
+      })()`)
+
+      // ---------- 详情编辑中切换任务 ----------
+      // 点击另一条任务是「切换」不是「关闭」：先 flush 当前标题/备注，写成功才切；
+      // 写失败时留在原任务，草稿、错误态和重试按钮都必须还在。
+      await seedWriteTask('冒烟切换 A')
+      await seedWriteTask('冒烟切换 B')
+
+      detailSwitchSaveWorks = await wc.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        findRow('冒烟切换 A').querySelector('.task-title').click();
+        const notes = await waitFor(() => document.querySelector('.detail-notes'));
+        if (!notes) return false;
+        notes.focus();
+        notes.innerHTML = '切换前备注';
+        notes.dispatchEvent(new Event('input', { bubbles: true }));
+        await sleep(30);
+        findRow('冒烟切换 B').querySelector('.task-title').click();
+        const switched = await waitFor(() => document.querySelector('.detail-title')?.value === '冒烟切换 B');
+        const stored = (await window.polaris.tasks.list()).find((t) => t.title === '冒烟切换 A');
+        return Boolean(switched) && stored?.notes === '切换前备注';
+      })()`)
+
+      // 宽屏内联列也要有可见的收起入口（chevron），且走 close() 的保存门禁。
+      detailCollapseWorks = await wc.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        const pane = document.querySelector('.detail-pane-wide');
+        const button = pane?.querySelector('.detail-close');
+        if (!pane || !button) return false;
+        button.click();
+        const closed = await waitFor(() => !document.querySelector('.detail-title'));
+        return Boolean(closed);
+      })()`)
+
+      ipcMain.removeHandler('tasks:update')
+      try {
+        detailSwitchBlockedWorks = await wc.executeJavaScript(`(async () => {
+          ${pageHelpers}
+          findRow('冒烟切换 A').querySelector('.task-title').click();
+          const notes = await waitFor(() => document.querySelector('.detail-notes'));
+          if (!notes) return false;
+          notes.focus();
+          notes.innerHTML = '写失败也不丢';
+          notes.dispatchEvent(new Event('input', { bubbles: true }));
+          await sleep(30);
+          findRow('冒烟切换 B').querySelector('.task-title').click();
+          await sleep(500);
+          const stayed = document.querySelector('.detail-title')?.value === '冒烟切换 A';
+          const draft = document.querySelector('.detail-notes')?.textContent === '写失败也不丢';
+          const error = document.querySelector('.detail-save-status.error')?.textContent?.includes('保存失败') ?? false;
+          const retry = Boolean(document.querySelector('.detail-retry'));
+          return Boolean(stayed && draft && error && retry);
+        })()`)
+      } finally {
+        resetTaskIpc()
+      }
+
+      // 恢复 IPC 后点重试：草稿落库，再点 B 才允许切换。
+      detailSwitchRecoveryWorks = await wc.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        document.querySelector('.detail-retry')?.click();
+        let saved = false;
+        for (let i = 0; i < 40 && !saved; i++) {
+          const stored = (await window.polaris.tasks.list()).find((t) => t.title === '冒烟切换 A');
+          saved = stored?.notes === '写失败也不丢';
+          if (!saved) await sleep(100);
+        }
+        findRow('冒烟切换 B').querySelector('.task-title').click();
+        const switched = await waitFor(() => document.querySelector('.detail-title')?.value === '冒烟切换 B');
+        return Boolean(saved) && Boolean(switched);
+      })()`)
+
+      await wc.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        document.querySelector('.detail-close')?.click();
+        for (const title of ['冒烟切换 A', '冒烟切换 B']) {
+          const task = (await window.polaris.tasks.list()).find((t) => t.title === title);
+          if (task) {
+            await window.polaris.tasks.remove(task.id);
+            await window.polaris.tasks.deleteForever(task.id);
+          }
+        }
+        window.dispatchEvent(new Event('focus'));
+        await sleep(300);
       })()`)
 
       // ---------- 回收站 UI 链 ----------
@@ -2436,6 +2558,69 @@ export async function runSmokeTest(): Promise<void> {
       dismissReminder()
       if (snoozeTaskId) {
         await mainWindow?.webContents.executeJavaScript(`window.polaris.tasks.remove(${JSON.stringify(snoozeTaskId)}).then(() => window.polaris.tasks.deleteForever(${JSON.stringify(snoozeTaskId)}))`)
+      }
+      await waitForCondition(() => !getReminderWindow(), 4000, 100)
+    }
+
+    // 精确定时：新建 1.5s 后到期的提醒，不手动 checkRemindersNow。应由
+    // 「最近 remind_at」的一次性定时器弹出；5s 兜底轮询来不及救场。
+    let reminderTimingWorks = false
+    let timingTaskId: string | null = null
+    try {
+      const timing = await mainWindow?.webContents.executeJavaScript(`(async () => {
+        const remindAt = new Date(Date.now() + 1500).toISOString();
+        const task = await window.polaris.tasks.create({ title: '冒烟提醒定时', remindAt });
+        return { id: task.id, remindAt };
+      })()`)
+      if (timing) {
+        timingTaskId = timing.id
+        const remindAtMs = Date.parse(timing.remindAt)
+        let early = false
+        while (Date.now() < remindAtMs) {
+          if (getReminderWindow()) {
+            early = true
+            break
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+        const appeared = await waitForCondition(() => Boolean(getReminderWindow()), 4500, 50)
+        const delayMs = Date.now() - remindAtMs
+        const timingWindow = getReminderWindow()
+        // 窗口 target 先出现、标题后渲染：等到标题真的挂上再断言内容，
+        // 与其它提醒断言同一个就绪标准。
+        let timingTitle = ''
+        let titleReady = false
+        if (timingWindow) {
+          titleReady = await waitForCondition(async () => {
+            if (timingWindow.isDestroyed() || timingWindow.webContents.isDestroyed()) return false
+            timingTitle = await timingWindow.webContents.executeJavaScript(
+              `document.querySelector('.reminder-title')?.textContent?.trim() ?? ''`
+            )
+            return Boolean(timingTitle)
+          }, 4000, 100)
+        }
+        reminderTimingWorks =
+          !early &&
+          appeared &&
+          delayMs >= -50 &&
+          delayMs <= 3500 &&
+          titleReady &&
+          timingTitle.includes('冒烟提醒定时')
+        if (!reminderTimingWorks) {
+          console.error(
+            'REMINDER_TIMING_FAIL',
+            JSON.stringify({ early, appeared, delayMs, titleReady, timingTitle })
+          )
+        }
+      }
+    } catch (error) {
+      console.error('REMINDER_TIMING_ERROR', error)
+    } finally {
+      dismissReminder()
+      if (timingTaskId) {
+        await mainWindow?.webContents.executeJavaScript(
+          `window.polaris.tasks.remove(${JSON.stringify(timingTaskId)}).then(() => window.polaris.tasks.deleteForever(${JSON.stringify(timingTaskId)}))`
+        )
       }
       await waitForCondition(() => !getReminderWindow(), 4000, 100)
     }
@@ -6068,6 +6253,7 @@ export async function runSmokeTest(): Promise<void> {
     let trayCheckFeedback = false
     let trayCheckFeedbackEn = false
     let trayCheckSilent = false
+    let notificationIconWorks = false
     try {
       const labels = getTrayMenuLabels()
       trayMenuEntries =
@@ -6077,6 +6263,12 @@ export async function runSmokeTest(): Promise<void> {
         labels[2] === '检查更新' &&
         labels[3] === '退出'
       if (!trayMenuEntries) console.error('TRAY_MENU_FAIL', JSON.stringify(labels))
+
+      // 通知图标必须来自 256px 专用图：32px 托盘图被系统放大到 48px 会糊。
+      const noticeIconSize = getNotificationIcon()?.getSize()
+      notificationIconWorks =
+        Boolean(noticeIconSize && noticeIconSize.width >= 256 && noticeIconSize.height >= 256)
+      if (!notificationIconWorks) console.error('NOTIFICATION_ICON_FAIL', JSON.stringify(noticeIconSize ?? null))
 
       // 先藏窗口再走真实托盘路径：唤起主窗口 + 打开设置窗口要一次完成
       // （设置是主窗口的子窗口，主窗口不可见时不该独自出现）。全应用只有
@@ -7110,6 +7302,7 @@ export async function runSmokeTest(): Promise<void> {
       viewTitle: result.viewTitle === '今天',
       afterAdd: result.afterAdd === result.initial + 1,
       detailOpened: result.detailOpened === true,
+      viewHeaderSqueezeWorks: result.viewHeaderSqueezeWorks === true,
       detailNotesBody: result.detailNotesBody === true,
       detailEditSaved: result.detailEditSaved === true,
       detailClosed: result.detailClosed === true,
@@ -7219,6 +7412,7 @@ export async function runSmokeTest(): Promise<void> {
       projectManageWorks: projectManageWorks === true,
       completedAtShown: completedAtShown === true,
       reminderSnoozeWorks: reminderSnoozeWorks === true,
+      reminderTimingWorks: reminderTimingWorks === true,
       reminderEyebrowWorks: reminderEyebrowWorks === true,
       customRecurrenceTable: customRecurrenceOk === true,
       backupNameTable: backupNameOk === true,
@@ -7255,6 +7449,7 @@ export async function runSmokeTest(): Promise<void> {
       trayCheckFeedback: trayCheckFeedback === true,
       trayCheckFeedbackEn: trayCheckFeedbackEn === true,
       trayCheckSilent: trayCheckSilent === true,
+      notificationIconWorks: notificationIconWorks === true,
       languageSwitchWorks: languageSwitchWorks === true,
       languageMenuThemed: languageMenuThemed === true,
       hotkeyDefaultOn: hotkeyDefaultOn === true,
@@ -7292,6 +7487,10 @@ export async function runSmokeTest(): Promise<void> {
       richNotesWorks: richNotesWorks === true,
       immersiveWorks: immersiveWorks === true,
       detailResizeWorks: detailResizeWorks === true,
+      detailSwitchSaveWorks: detailSwitchSaveWorks === true,
+      detailSwitchBlockedWorks: detailSwitchBlockedWorks === true,
+      detailSwitchRecoveryWorks: detailSwitchRecoveryWorks === true,
+      detailCollapseWorks: detailCollapseWorks === true,
       resizeEscWorks: resizeEscWorks === true,
       noDueSectionWorks: noDueSectionWorks === true,
       dueSemanticsWorks: dueSemanticsWorks === true,
@@ -7346,6 +7545,7 @@ export async function runSmokeTest(): Promise<void> {
           projectManageWorks,
           completedAtShown,
           reminderSnoozeWorks,
+          reminderTimingWorks,
           customRecurrenceTable: customRecurrenceOk,
           backupNameTable: backupNameOk,
           customRepeatUiWorks,
@@ -7380,6 +7580,7 @@ export async function runSmokeTest(): Promise<void> {
           trayCheckFeedback,
           trayCheckFeedbackEn,
           trayCheckSilent,
+          notificationIconWorks,
           languageSwitchWorks,
           languageMenuThemed,
           hotkeyDefaultOn,
@@ -7413,6 +7614,10 @@ export async function runSmokeTest(): Promise<void> {
           richNotesWorks,
           immersiveWorks,
           detailResizeWorks,
+          detailSwitchSaveWorks,
+          detailSwitchBlockedWorks,
+          detailSwitchRecoveryWorks,
+          detailCollapseWorks,
           resizeEscWorks,
           noDueSectionWorks,
           dueSemanticsWorks,

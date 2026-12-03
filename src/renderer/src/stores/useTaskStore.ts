@@ -10,6 +10,7 @@ import type {
   UpdateTaskResult
 } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
+import { runTaskSelectGuard } from '../lib/taskSelectGuard'
 
 type TaskPatch = Omit<UpdateTaskInput, 'id'>
 type SubtaskPatch = Pick<UpdateSubtaskInput, 'title' | 'completed'>
@@ -126,7 +127,7 @@ type TaskState = {
   setTagFilter: (tagId: string | null) => void
   createTag: (name: string) => Promise<Tag>
   removeTag: (id: string) => Promise<void>
-  selectTask: (id: string | null) => void
+  selectTask: (id: string | null) => Promise<void>
   setPaletteOpen: (open: boolean) => void
   setTrashConfirm: (confirm: TrashConfirm | null) => void
   addTask: (
@@ -588,7 +589,13 @@ export const useTaskStore = create<TaskState>((set, get) => {
     }
   },
 
-  selectTask: (selectedTaskId) => {
+  selectTask: async (selectedTaskId) => {
+    // 详情里有未保存的标题/备注时，先让 TaskDetailBody flush；写失败就
+    // 取消本次切换，别让用户带着「已保存」的错觉离开。
+    if (selectedTaskId !== get().selectedTaskId) {
+      const canSwitch = await runTaskSelectGuard()
+      if (!canSwitch) return
+    }
     // 选中活任务总是离开回收站（面板任务搜索是唯一入口）。
     if (selectedTaskId && get().view === 'trash') {
       set({ view: 'all', projectFilter: null, trashConfirm: null })

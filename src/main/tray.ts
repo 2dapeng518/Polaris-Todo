@@ -1,6 +1,7 @@
 import { Menu, Tray, nativeImage } from 'electron'
 import { translate, type Locale } from '../shared/i18n'
 import { getCurrentLocale } from './locale'
+import { getNotificationIcon } from './notification-icon'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
 
 // 托盘菜单是窗口藏起来时唯一的入口，所以「设置」「检查更新」直接放进来：
@@ -47,10 +48,12 @@ export function updateTrayLocale(locale: Locale): void {
 }
 
 /** 托盘气泡（Windows 上走系统通知）。托盘不在或已销毁时安静跳过，
- *  绝不因为一条反馈把主进程打断。 */
+ *  绝不因为一条反馈把主进程打断。图标用 256px 专用图：系统会把通知里的
+ *  图标放大到 48px，直接复用 32px 托盘图会发糊。 */
 export function showTrayBalloon(title: string, content: string): void {
   if (!tray || tray.isDestroyed()) return
-  tray.displayBalloon({ title, content })
+  const icon = getNotificationIcon()
+  tray.displayBalloon(icon ? { title, content, icon, iconType: 'custom' } : { title, content })
 }
 
 /** harness 断言用：读实际构建出来的菜单项标签（分隔线不算入口），不是常量的副本。 */
