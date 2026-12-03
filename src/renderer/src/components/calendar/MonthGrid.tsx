@@ -21,6 +21,29 @@ import { isOverdue } from '../../lib/dates'
 
 const MAX_VISIBLE_CHIPS = 3
 
+/** 事件条短文字：ICS 的 SUMMARY 常写成「休｜元旦」「班｜调休补班」，
+ *  条内显示「休 元旦」「班 调休补班」；没有分隔符就原样。 */
+function eventBarLabel(summary: string): string {
+  const [prefix, ...rest] = summary.split(/[｜|]/)
+  const name = rest.join(' ').trim()
+  return name ? `${prefix.trim()} ${name}` : prefix.trim()
+}
+
+/** 事件条着色：按 ICS 摘要前缀推导语义色（休红 / 班绿），其余用来源色。
+ *  ICS 本身没有颜色字段，前缀就是订阅内容里最可靠的分类信号。
+ *  来源色按亮度选黑/白字，避免浅色源（如浅青）配白字读不清。 */
+function eventBarStyle(event: CalendarOccurrence): React.CSSProperties {
+  const summary = event.summary.trim()
+  if (summary.startsWith('休')) return { background: 'rgba(229, 72, 77, 0.94)', color: '#fff' }
+  if (summary.startsWith('班')) return { background: 'rgba(16, 185, 129, 0.94)', color: '#04231a' }
+  const hex = event.color
+  const r = Number.parseInt(hex.slice(1, 3), 16)
+  const g = Number.parseInt(hex.slice(3, 5), 16)
+  const b = Number.parseInt(hex.slice(5, 7), 16)
+  const luma = Number.isFinite(r + g + b) ? 0.299 * r + 0.587 * g + 0.114 * b : 0
+  return { background: hexToRgba(hex, 0.86), color: luma > 160 ? '#08110d' : '#fff' }
+}
+
 // 月网格（日历套件 P1 重构 / P3 信息层）：42 格月矩阵（周一起始）、roving
 // 键盘导航的原有实现原样保留（类名/属性是冒烟断言的面）。月份改为受控：
 // 可见月由套件外壳持有（工具栏/年月下拉/迷你月历都能换月），本组件只管
@@ -244,9 +267,11 @@ export function MonthGrid({
     const dayTasks = byDay.get(key) ?? []
     const dayEvents = eventsByDay.get(key) ?? []
     const shown = dayTasks.slice(0, visibleChips)
-    // 任务 chip 先占位；剩下的行数给订阅事件。超出部分一起进 +N。
-    const shownEvents = dayEvents.slice(0, Math.max(0, visibleChips - shown.length))
-    const rest = dayTasks.length - shown.length + (dayEvents.length - shownEvents.length)
+    // 任务 chip 与事件条分开占位：事件条固定贴格子底部，任务再多也不会
+    // 把「休/班」挤进 +N。任务溢出数仍在日期行右侧。
+    const rest = dayTasks.length - shown.length
+    const shownEvent = dayEvents[0]
+    const moreEvents = dayEvents.length - 1
     const lunar = showLunar && inMonth ? lunarLabel(day) : null
     const holiday = showHolidays ? holidayOf(day) : null
     return (
@@ -332,18 +357,24 @@ export function MonthGrid({
               <span className="calendar-chip-title">{task.title}</span>
             </button>
           ))}
-          {shownEvents.map((event) => (
-            <span
-              key={event.key}
-              className="calendar-chip calendar-chip--event"
-              data-calendar-event={event.eventId}
-              title={`${event.summary} · ${event.sourceName}`}
-              style={{ borderLeft: `3px dashed ${event.color}` }}
-            >
-              <span className="calendar-chip-title">{event.summary}</span>
-            </span>
-          ))}
         </div>
+        {shownEvent && (
+          <div className="calendar-event-strip">
+            <span
+              className="calendar-event-chip"
+              data-calendar-event={shownEvent.eventId}
+              title={`${shownEvent.summary} · ${shownEvent.sourceName}`}
+              style={eventBarStyle(shownEvent)}
+            >
+              <span className="calendar-event-chip-text">
+                {eventBarLabel(shownEvent.summary)}
+              </span>
+              {moreEvents > 0 && (
+                <span className="calendar-event-chip-more">+{moreEvents}</span>
+              )}
+            </span>
+          </div>
+        )}
       </div>
     )
   }

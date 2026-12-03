@@ -5304,6 +5304,48 @@ button.calendar-daynum:hover {
   pointer-events: none;
 }
 
+/* 月格底部独立事件条带：任务 chips 占剩余高度，事件条固定贴底，
+   不参与 chips 行数预算——任务再多也不会把「休/班」挤进 +N。 */
+.calendar-cell > .calendar-chips {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.calendar-event-strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calendar-event-chip {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 15px;
+  padding: 0 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.calendar-event-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-event-chip-more {
+  flex: none;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
 .calendar-event-row {
   display: flex;
   align-items: center;

@@ -191,11 +191,34 @@ export function CalendarView() {
 
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CalendarOccurrence[]>()
-    for (const occurrence of subscriptionOccurrences) {
-      const key = dayKey(new Date(occurrence.startAt))
+    const push = (key: string, occurrence: CalendarOccurrence, suffix?: string): void => {
       const list = map.get(key) ?? []
-      list.push(occurrence)
+      // 跨天事件在每一天各占一条：key 加日键后缀，React 列表内唯一。
+      list.push(suffix ? { ...occurrence, key: `${occurrence.key}:${suffix}` } : occurrence)
       map.set(key, list)
+    }
+    for (const occurrence of subscriptionOccurrences) {
+      const start = new Date(occurrence.startAt)
+      if (Number.isNaN(start.getTime())) continue
+      const first = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+      if (!occurrence.allDay) {
+        push(dayKey(first), occurrence)
+        continue
+      }
+      // 全天事件按天铺开：假期是一条跨多天的 VEVENT，日历格子要在覆盖的
+      // 每一天都显示「休/班」条。ICS 的 DTEND 是排他端点（次日零点），
+      // 最后一天要减一；endAt 缺失或非法时只落起始日。
+      let last = first
+      if (occurrence.endAt) {
+        const end = new Date(occurrence.endAt)
+        if (!Number.isNaN(end.getTime())) {
+          const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate())
+          if (endDay.getTime() > first.getTime()) last = addDays(endDay, -1)
+        }
+      }
+      for (let day = first; day.getTime() <= last.getTime(); day = addDays(day, 1)) {
+        push(dayKey(day), occurrence, dayKey(day))
+      }
     }
     return map
   }, [subscriptionOccurrences])

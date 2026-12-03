@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.47.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.47.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -60,7 +60,7 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
   - 工具栏能直接搜标题，也能按项目或标签筛选（两者互斥），对日历的所有子视图都生效。
   - 打印一键出纸：自动切到浅色主题省墨，侧栏、工具栏、快速添加这些壳全部退场，纸面上只有日历；打印完主题自动恢复。
   - 天气明确不做：要持续联网、依赖外部服务，和「数据只在自己机器上」冲突，2026-11-25 拍板后置且不排期。需要把 Polaris 任务带到别的日历时，用下面的 ICS 导出当桥。
-- **日历订阅（只读）**：设置 →「日历」里可以添加 URL 订阅（支持 `webcal://`）或导入本地 `.ics` 文件。事件只叠加在日历视图里，不进任务列表、不参与搜索和统计，删掉订阅源就一起消失。每个源会显示已解析的事件数、日期范围和「在日历中查看」——点了直接跳到事件所在月份，不用自己翻年。URL 源按你选的周期自动刷新（6 / 12 / 24 小时或仅手动），拉取失败保留上次缓存；本地文件源不联网。
+- **日历订阅（只读）**：设置 →「日历」里可以添加 URL 订阅（支持 `webcal://`）或导入本地 `.ics` 文件。事件只叠加在日历视图里，不进任务列表、不参与搜索和统计，删掉订阅源就一起消失。每个源会显示已解析的事件数、日期范围和「在日历中查看」——点了直接跳到事件所在月份，不用自己翻年。假期这类跨天全天事件会按天铺在月格底部：一条独立的彩色事件条（「休」红、「班」绿），不占任务 chip 的位置。URL 源按你选的周期自动刷新（6 / 12 / 24 小时或仅手动），拉取失败保留上次缓存；本地文件源不联网。
 - **项目与标签**：侧栏能新建项目，内置六种配色。标签在详情里回车就建好并贴上，下方建议 chip 一键复用；侧栏也能按标签筛（和项目筛选互斥）。删标签会连带清掉关联，不会留孤儿。
 - **侧栏能收窄**：一键收成 60px 的图标栏，只留视图图标、项目彩点和标签首字，所有图标沿同一条中心线对齐，宽度全让给任务区，选择会记住。设置入口常驻底部；「关于」只在设置窗口里，不占主界面。
 

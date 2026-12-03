@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.47.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.47.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -60,7 +60,7 @@ If you once installed the "all users" build under `C:\Program Files`, uninstall 
   - The toolbar searches titles and filters by project or tag, and it applies across all calendar sub-views.
   - Print sends the current view to paper: it switches to the light theme for ink, hides the sidebar, toolbar, and quick-add shells, and leaves only the calendar. The theme restores when printing ends.
   - Weather is deliberately not built: it needs a persistent connection and an external service, which collides with "data stays on your machine" — decided on 2026-11-25, not scheduled. To carry Polaris tasks into another calendar, use the ICS export below as a one-way bridge.
-- **Calendar subscriptions (read-only)**: Settings → Calendar adds a URL subscription (`webcal://` works) or imports a local `.ics` file. Events appear only on the calendar view — never in the task list, search, or stats — and disappear with the source. Each source shows its parsed event count, date range, and a Show in calendar shortcut that jumps straight to the month holding the events. URL sources auto-refresh every 6/12/24 hours or manually, and a failed fetch keeps the last cache; local files never touch the network.
+- **Calendar subscriptions (read-only)**: Settings → Calendar adds a URL subscription (`webcal://` works) or imports a local `.ics` file. Events appear only on the calendar view — never in the task list, search, or stats — and disappear with the source. Each source shows its parsed event count, date range, and a Show in calendar shortcut that jumps straight to the month holding the events. Multi-day all-day events (holidays) are spread across every covered day as an independent colored bar at the bottom of the month cell — red for days off, green for makeup workdays — without taking space from task chips. URL sources auto-refresh every 6/12/24 hours or manually, and a failed fetch keeps the last cache; local files never touch the network.
 - **Projects and tags**: create projects in the sidebar with six built-in colors. Tags are created and attached with Enter in the detail pane; suggestion chips reuse them in one click. The sidebar filters by tag (mutually exclusive with project filtering), and deleting a tag cleans up its associations instead of leaving orphans.
 - **The sidebar collapses** into a 60px icon rail — view icons, project dots, tag initials, all on one center line — and hands the width to the list. Your choice is remembered. Settings stays pinned at the bottom, and About lives only inside the settings window.
 

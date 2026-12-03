@@ -4382,15 +4382,20 @@ export async function runSmokeTest(): Promise<void> {
     const calendarFixtureDir = await mkdtemp(join(tmpdir(), 'polaris-cal-sub-'))
     try {
       const now = new Date()
-      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}15`
+      const y = now.getFullYear()
+      const m = String(now.getMonth() + 1).padStart(2, '0')
+      const stamp15 = `${y}${m}15`
+      const stamp17 = `${y}${m}17`
+      const key15 = `${y}-${m}-15`
+      const key16 = `${y}-${m}-16`
       const icsText = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
         'BEGIN:VEVENT',
         'UID:smoke-cal-1',
         'SUMMARY:冒烟订阅事件',
-        `DTSTART;VALUE=DATE:${stamp}`,
-        `DTEND;VALUE=DATE:${stamp}`,
+        `DTSTART;VALUE=DATE:${stamp15}`,
+        `DTEND;VALUE=DATE:${stamp17}`,
         'END:VEVENT',
         'END:VCALENDAR'
       ].join('\r\n')
@@ -4422,8 +4427,20 @@ export async function runSmokeTest(): Promise<void> {
       const ui = await mainWindow?.webContents.executeJavaScript(`(async () => {
         ${pageHelpers}
         [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('日历')).click();
-        const chip = await waitFor(() => document.querySelector('.calendar-chip--event'));
-        return { found: Boolean(chip), text: chip?.textContent ?? '', tag: chip?.tagName ?? '' };
+        const monthTab = await waitFor(() => document.querySelector('[data-calendar-mode-tab="month"]'));
+        if (monthTab) {
+          monthTab.click();
+          await sleep(400);
+        }
+        const first = await waitFor(() => document.querySelector('[data-date="${key15}"] .calendar-event-chip'));
+        const second = await waitFor(() => document.querySelector('[data-date="${key16}"] .calendar-event-chip'));
+        return {
+          found: Boolean(first) && Boolean(second),
+          first: Boolean(first),
+          second: Boolean(second),
+          text: first?.textContent ?? '',
+          tag: first?.tagName ?? ''
+        };
       })()`)
       const jump = await mainWindow?.webContents.executeJavaScript(`(async () => {
         ${pageHelpers}
@@ -4443,7 +4460,7 @@ export async function runSmokeTest(): Promise<void> {
         [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天')).click();
         await sleep(300);
         [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('日历')).click();
-        const gone = await waitFor(() => !document.querySelector('.calendar-chip--event'), 6000);
+        const gone = await waitFor(() => !document.querySelector('.calendar-event-chip'), 6000);
         return { gone: Boolean(gone) };
       })()`)
       calendarSubscriptionWorks =
