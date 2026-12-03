@@ -3911,7 +3911,7 @@ body.is-resizing .app-body {
   max-width: 100%;
   max-height: calc(88vh - 44px);
   border-radius: 10px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 80px rgba(var(--shadow-rgb), 0.45);
   object-fit: contain;
 }
 

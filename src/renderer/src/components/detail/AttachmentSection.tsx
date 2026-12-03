@@ -12,6 +12,7 @@ import {
 } from '@shared/attachments'
 import { useT } from '../../stores/useLocaleStore'
 import { useTaskStore } from '../../stores/useTaskStore'
+import { useFocusTrap } from '../../lib/useFocusTrap'
 import type { Translate } from '@shared/i18n'
 
 export type AttachmentSectionHandle = {
@@ -65,6 +66,11 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
   // 不能把上一笔数量写到新任务上。
   const [loadedTaskId, setLoadedTaskId] = useState<string | null>(null)
   const previewTrigger = useRef<HTMLElement | null>(null)
+  // 灯箱是 aria-modal 模态：Tab 必须留在灯箱里（关闭按钮），否则键盘用户
+  // 会 Tab 到遮罩后面的详情字段。关闭时陷阱的 cleanup 负责把焦点还给
+  // 缩略图；closePreview 里的 rAF 是点击遮罩这条路径的显式兜底。
+  const lightboxRef = useRef<HTMLDivElement | null>(null)
+  useFocusTrap(lightboxRef, Boolean(preview))
 
   useEffect(() => {
     let cancelled = false
@@ -319,6 +325,8 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
       {preview && (
         <div
           className="attachment-lightbox"
+          ref={lightboxRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={t('detail.attachmentDialog')}
