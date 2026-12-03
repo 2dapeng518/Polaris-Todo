@@ -10,8 +10,8 @@
   --bg: #080a0f;
   --bg-soft: #0b0e15;
   --panel: rgba(15, 18, 26, 0.72);
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.16);
   --text: #e8ecf4;
   --text-secondary: #9aa4b2;
   --text-tertiary: #7a8494;
@@ -28,12 +28,14 @@
   --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 240, 171, 252;
   --shadow-rgb: 0, 0, 0;
-  --surface-1: rgba(255, 255, 255, 0.02);
-  --surface-2: rgba(255, 255, 255, 0.025);
-  --hover: rgba(255, 255, 255, 0.035);
-  --hover-soft: rgba(255, 255, 255, 0.04);
-  --hover-strong: rgba(255, 255, 255, 0.05);
-  --selected: rgba(255, 255, 255, 0.06);
+  /* 表面阶梯：2%/2.5% 在近黑画布上只有 1–2 个 RGB 点，肉眼读不出分层。
+     四级都抬到可感知区间（4.5% / 7.5% / 悬停 6%），卡片才真正比画布亮。 */
+  --surface-1: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.075);
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-soft: rgba(255, 255, 255, 0.065);
+  --hover-strong: rgba(255, 255, 255, 0.08);
+  --selected: rgba(255, 255, 255, 0.09);
   --input-bg: rgba(0, 0, 0, 0.15);
   --scrollbar: rgba(255, 255, 255, 0.1);
   --scrollbar-hover: rgba(255, 255, 255, 0.18);
@@ -41,17 +43,19 @@
   --check-mark: #07110f;
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
-  --ring-track: rgba(255, 255, 255, 0.07);
+  --ring-track: rgba(255, 255, 255, 0.1);
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --inner-highlight: rgba(255, 255, 255, 0.045);
-  --inner-highlight-soft: rgba(255, 255, 255, 0.035);
-  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
-  --sidebar-bg: linear-gradient(180deg, rgba(12, 15, 22, 0.72), rgba(8, 10, 15, 0.28));
+  --inner-highlight: rgba(255, 255, 255, 0.06);
+  --inner-highlight-soft: rgba(255, 255, 255, 0.045);
+  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.022));
+  /* 侧栏下沉为「托盘」：比画布暗一档，靠 1px 右线与主区分层。浅色保留整张
+     暖瓷纸，深色必须分材质——同一块均匀的黑读不出窗口深度。 */
+  --sidebar-bg: #05070b;
   --command-bg: linear-gradient(180deg, rgba(15, 18, 26, 0.99), rgba(10, 13, 19, 0.99));
   --drawer-bg: rgba(10, 13, 19, 0.96);
-  --panel-bg: #0b0e15;
+  --panel-bg: #10141c;
   --scrim: rgba(3, 5, 9, 0.22);
   --command-overlay: rgba(3, 5, 9, 0.48);
   --aurora-opacity: 0.9;
@@ -95,8 +99,8 @@
   --bg: #f4f3ef;
   --bg-soft: #efeee9;
   --panel: rgba(255, 255, 255, 0.72);
-  --line: rgba(23, 26, 33, 0.08);
-  --line-strong: rgba(23, 26, 33, 0.14);
+  --line: rgba(23, 26, 33, 0.11);
+  --line-strong: rgba(23, 26, 33, 0.18);
   --text: #14120f;
   --text-secondary: #5f5a51;
   --text-tertiary: #6b655b;
@@ -113,12 +117,12 @@
   --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 219, 39, 119;
   --shadow-rgb: 23, 26, 33;
-  --surface-1: rgba(255, 255, 255, 0.55);
-  --surface-2: rgba(255, 255, 255, 0.72);
-  --hover: rgba(23, 26, 33, 0.035);
-  --hover-soft: rgba(23, 26, 33, 0.045);
-  --hover-strong: rgba(23, 26, 33, 0.06);
-  --selected: rgba(13, 148, 136, 0.07);
+  --surface-1: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(255, 255, 255, 0.9);
+  --hover: rgba(23, 26, 33, 0.05);
+  --hover-soft: rgba(23, 26, 33, 0.06);
+  --hover-strong: rgba(23, 26, 33, 0.075);
+  --selected: rgba(13, 148, 136, 0.09);
   --input-bg: rgba(255, 255, 255, 0.85);
   --scrollbar: rgba(23, 26, 33, 0.16);
   --scrollbar-hover: rgba(23, 26, 33, 0.28);
@@ -126,17 +130,17 @@
   --check-mark: #ffffff;
   --done-line: rgba(23, 26, 33, 0.2);
   --swatch-ring: #1f2937;
-  --ring-track: rgba(23, 26, 33, 0.08);
+  --ring-track: rgba(23, 26, 33, 0.1);
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
-  --sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(244, 243, 239, 0.32));
+  --sidebar-bg: #ecebe6;
   --command-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(248, 249, 250, 0.99));
   --drawer-bg: rgba(255, 255, 255, 0.97);
-  --panel-bg: #fbfaf7;
+  --panel-bg: #ffffff;
   --scrim: rgba(23, 26, 33, 0.16);
   --command-overlay: rgba(23, 26, 33, 0.22);
   --aurora-opacity: 0.55;
@@ -149,8 +153,8 @@
   --bg: #132644;
   --bg-soft: #182c4e;
   --panel: rgba(24, 44, 78, 0.72);
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.16);
   --text: #e7ecf6;
   --text-secondary: #a3afc6;
   --text-tertiary: #93a2be;
@@ -167,12 +171,12 @@
   --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 125, 211, 252;
   --shadow-rgb: 0, 0, 0;
-  --surface-1: rgba(255, 255, 255, 0.02);
-  --surface-2: rgba(255, 255, 255, 0.025);
-  --hover: rgba(255, 255, 255, 0.035);
-  --hover-soft: rgba(255, 255, 255, 0.04);
-  --hover-strong: rgba(255, 255, 255, 0.05);
-  --selected: rgba(94, 234, 212, 0.08);
+  --surface-1: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.075);
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-soft: rgba(255, 255, 255, 0.065);
+  --hover-strong: rgba(255, 255, 255, 0.08);
+  --selected: rgba(94, 234, 212, 0.1);
   --input-bg: rgba(0, 0, 0, 0.18);
   --scrollbar: rgba(255, 255, 255, 0.1);
   --scrollbar-hover: rgba(255, 255, 255, 0.18);
@@ -180,17 +184,17 @@
   --check-mark: #07110f;
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
-  --ring-track: rgba(255, 255, 255, 0.07);
+  --ring-track: rgba(255, 255, 255, 0.1);
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --inner-highlight: rgba(255, 255, 255, 0.045);
-  --inner-highlight-soft: rgba(255, 255, 255, 0.035);
-  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
-  --sidebar-bg: linear-gradient(180deg, rgba(19, 38, 68, 0.72), rgba(19, 38, 68, 0.28));
+  --inner-highlight: rgba(255, 255, 255, 0.06);
+  --inner-highlight-soft: rgba(255, 255, 255, 0.045);
+  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.022));
+  --sidebar-bg: #0e2037;
   --command-bg: linear-gradient(180deg, rgba(24, 44, 78, 0.99), rgba(19, 36, 64, 0.99));
   --drawer-bg: rgba(19, 36, 64, 0.96);
-  --panel-bg: #182c4e;
+  --panel-bg: #1d3459;
   --scrim: rgba(6, 12, 26, 0.24);
   --command-overlay: rgba(6, 12, 26, 0.5);
   --aurora-opacity: 0.85;
@@ -203,8 +207,8 @@
   --bg: #ece0c6;
   --bg-soft: #e6d9bd;
   --panel: rgba(255, 252, 246, 0.74);
-  --line: rgba(40, 33, 24, 0.09);
-  --line-strong: rgba(40, 33, 24, 0.15);
+  --line: rgba(40, 33, 24, 0.11);
+  --line-strong: rgba(40, 33, 24, 0.19);
   --text: #211b13;
   --text-secondary: #5d5243;
   --text-tertiary: #665a4b;
@@ -221,12 +225,12 @@
   --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 217, 119, 6;
   --shadow-rgb: 40, 33, 24;
-  --surface-1: rgba(255, 252, 246, 0.55);
-  --surface-2: rgba(255, 252, 246, 0.74);
-  --hover: rgba(40, 33, 24, 0.04);
-  --hover-soft: rgba(40, 33, 24, 0.05);
-  --hover-strong: rgba(40, 33, 24, 0.065);
-  --selected: rgba(13, 110, 102, 0.08);
+  --surface-1: rgba(255, 252, 246, 0.72);
+  --surface-2: rgba(255, 252, 246, 0.9);
+  --hover: rgba(40, 33, 24, 0.055);
+  --hover-soft: rgba(40, 33, 24, 0.065);
+  --hover-strong: rgba(40, 33, 24, 0.08);
+  --selected: rgba(13, 110, 102, 0.1);
   --input-bg: rgba(255, 252, 246, 0.88);
   --scrollbar: rgba(40, 33, 24, 0.18);
   --scrollbar-hover: rgba(40, 33, 24, 0.3);
@@ -234,17 +238,17 @@
   --check-mark: #ffffff;
   --done-line: rgba(40, 33, 24, 0.22);
   --swatch-ring: #292018;
-  --ring-track: rgba(40, 33, 24, 0.09);
+  --ring-track: rgba(40, 33, 24, 0.11);
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 252, 246, 0.92), rgba(255, 252, 246, 0.6));
-  --sidebar-bg: linear-gradient(180deg, rgba(255, 252, 246, 0.76), rgba(236, 224, 198, 0.32));
+  --sidebar-bg: #e3d6ba;
   --command-bg: linear-gradient(180deg, rgba(255, 252, 246, 0.99), rgba(246, 240, 226, 0.99));
   --drawer-bg: rgba(255, 252, 246, 0.97);
-  --panel-bg: #faf6ee;
+  --panel-bg: #fffdf8;
   --scrim: rgba(40, 33, 24, 0.16);
   --command-overlay: rgba(40, 33, 24, 0.22);
   --aurora-opacity: 0.5;
@@ -257,8 +261,8 @@
   --bg: #dceaf6;
   --bg-soft: #d2e3f1;
   --panel: rgba(244, 250, 254, 0.72);
-  --line: rgba(23, 42, 58, 0.08);
-  --line-strong: rgba(23, 42, 58, 0.14);
+  --line: rgba(23, 42, 58, 0.11);
+  --line-strong: rgba(23, 42, 58, 0.18);
   --text: #17242f;
   --text-secondary: #466072;
   --text-tertiary: #4d6476;
@@ -275,12 +279,12 @@
   --priority-mid-rgb: 133, 77, 14;
   --aurora-c-rgb: 56, 189, 248;
   --shadow-rgb: 23, 42, 58;
-  --surface-1: rgba(255, 255, 255, 0.55);
-  --surface-2: rgba(255, 255, 255, 0.72);
-  --hover: rgba(23, 42, 58, 0.035);
-  --hover-soft: rgba(23, 42, 58, 0.045);
-  --hover-strong: rgba(23, 42, 58, 0.06);
-  --selected: rgba(13, 110, 102, 0.08);
+  --surface-1: rgba(255, 255, 255, 0.72);
+  --surface-2: rgba(255, 255, 255, 0.9);
+  --hover: rgba(23, 42, 58, 0.05);
+  --hover-soft: rgba(23, 42, 58, 0.06);
+  --hover-strong: rgba(23, 42, 58, 0.075);
+  --selected: rgba(13, 110, 102, 0.1);
   --input-bg: rgba(255, 255, 255, 0.85);
   --scrollbar: rgba(23, 42, 58, 0.16);
   --scrollbar-hover: rgba(23, 42, 58, 0.28);
@@ -288,17 +292,17 @@
   --check-mark: #ffffff;
   --done-line: rgba(23, 42, 58, 0.2);
   --swatch-ring: #1f2937;
-  --ring-track: rgba(23, 42, 58, 0.08);
+  --ring-track: rgba(23, 42, 58, 0.1);
   --priority-low: #1d4ed8;
   --priority-mid: #854d0e;
   --priority-high: #b91c1c;
   --inner-highlight: rgba(255, 255, 255, 0.9);
   --inner-highlight-soft: rgba(255, 255, 255, 0.8);
   --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
-  --sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(220, 234, 246, 0.32));
+  --sidebar-bg: #d4e2f0;
   --command-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(240, 247, 252, 0.99));
   --drawer-bg: rgba(255, 255, 255, 0.97);
-  --panel-bg: #eef6fc;
+  --panel-bg: #f7fbfe;
   --scrim: rgba(23, 42, 58, 0.16);
   --command-overlay: rgba(23, 42, 58, 0.22);
   --aurora-opacity: 0.5;
@@ -312,8 +316,8 @@
   --bg: #10241a;
   --bg-soft: #163022;
   --panel: rgba(22, 48, 34, 0.72);
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.16);
   --text: #e6f2e9;
   --text-secondary: #a4bfae;
   --text-tertiary: #92b09c;
@@ -330,12 +334,12 @@
   --priority-mid-rgb: 253, 224, 71;
   --aurora-c-rgb: 74, 222, 128;
   --shadow-rgb: 0, 0, 0;
-  --surface-1: rgba(255, 255, 255, 0.02);
-  --surface-2: rgba(255, 255, 255, 0.025);
-  --hover: rgba(255, 255, 255, 0.035);
-  --hover-soft: rgba(255, 255, 255, 0.04);
-  --hover-strong: rgba(255, 255, 255, 0.05);
-  --selected: rgba(94, 234, 212, 0.08);
+  --surface-1: rgba(255, 255, 255, 0.045);
+  --surface-2: rgba(255, 255, 255, 0.075);
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-soft: rgba(255, 255, 255, 0.065);
+  --hover-strong: rgba(255, 255, 255, 0.08);
+  --selected: rgba(94, 234, 212, 0.1);
   --input-bg: rgba(0, 0, 0, 0.18);
   --scrollbar: rgba(255, 255, 255, 0.1);
   --scrollbar-hover: rgba(255, 255, 255, 0.18);
@@ -343,17 +347,17 @@
   --check-mark: #07110f;
   --done-line: rgba(255, 255, 255, 0.18);
   --swatch-ring: #ffffff;
-  --ring-track: rgba(255, 255, 255, 0.07);
+  --ring-track: rgba(255, 255, 255, 0.1);
   --priority-low: #93c5fd;
   --priority-mid: #fde047;
   --priority-high: #f87171;
-  --inner-highlight: rgba(255, 255, 255, 0.045);
-  --inner-highlight-soft: rgba(255, 255, 255, 0.035);
-  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
-  --sidebar-bg: linear-gradient(180deg, rgba(16, 36, 26, 0.72), rgba(16, 36, 26, 0.28));
+  --inner-highlight: rgba(255, 255, 255, 0.06);
+  --inner-highlight-soft: rgba(255, 255, 255, 0.045);
+  --card-gradient: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.022));
+  --sidebar-bg: #0a1a12;
   --command-bg: linear-gradient(180deg, rgba(22, 48, 34, 0.99), rgba(16, 36, 26, 0.99));
   --drawer-bg: rgba(16, 36, 26, 0.96);
-  --panel-bg: #163022;
+  --panel-bg: #1b3b29;
   --scrim: rgba(4, 12, 7, 0.24);
   --command-overlay: rgba(4, 12, 7, 0.5);
   --aurora-opacity: 0.85;
@@ -509,8 +513,8 @@ textarea {
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -519,14 +523,14 @@ textarea {
 
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: 999px;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-hover);
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 
@@ -722,9 +726,11 @@ textarea {
   gap: var(--space-1);
   width: var(--sidebar-width-current);
   padding: var(--space-2) var(--space-3) var(--space-4);
-  /* 导航列不再是一块独立的纸：底色交给画布与极光，去掉右侧硬线与渐变
-     背景。分组结构靠间距、选中底与文字层级表达，窗口看起来是一整张纸。 */
-  background: transparent;
+  /* 侧栏是「托盘」：比主区画布暗一档，用 1px 右线与内容分层。设置窗口的
+     .settings-nav 一直就是这个语言，主窗口此前透明是为了「整张纸」——但
+     深色主题下一整块均匀的黑读不出窗口深度，浅色才靠暖瓷维持纸感。 */
+  border-right: 1px solid var(--line);
+  background: var(--sidebar-bg);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1572,6 +1578,15 @@ textarea {
   gap: 8px;
 }
 
+/* 头部右侧从「四个散件」收成「动作组 ｜ 状态块」：一条 1px 竖线把搜索/
+   排序/更多与进度分开，不加背景、不改高度——头部已经混排 28/36/44px 三档，
+   再套一枚胶囊会多出第四档。紧凑头部共用 ProgressRing，保持裸环。 */
+.view-header .progress-ring {
+  margin-left: 2px;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
 /* 进度环过渡从组件内联样式移到这里，与其它动效同处一地、统一走 --ease-out。
    实心 teal，不用品牌渐变。 */
 .progress-ring-value {
@@ -1587,7 +1602,7 @@ textarea {
 .progress-label strong {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1595,7 +1610,7 @@ textarea {
 .progress-label span {
   margin-top: 2px;
   color: var(--text-tertiary);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -2144,25 +2159,37 @@ textarea {
   margin-top: 44px;
 }
 
+/* 每个任务分组是一块「面板」：画布 → 面板 → 行 hover → 浮层，四级表面
+   在屏幕上读得出来。此前行直接铺在画布上，列表只是「一堆文字」。
+   不裁剪溢出：列表自带 4px 内边距，行背景不会碰到卡片圆角；overflow:hidden
+   会把 section 变成滚动容器，改变 content-visibility:auto 的跳过判断。 */
 .task-section {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+
+.task-section:last-child {
   margin-bottom: var(--space-5);
 }
 
 .completed-section {
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  /* 已完成区本身也是一块面板，不再额外画顶部分隔线。 */
+  padding-top: 0;
 }
 
 .section-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
-  padding: 0 12px;
+  margin-bottom: 0;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -2182,6 +2209,13 @@ textarea {
 .completed-toggle:hover,
 .section-toggle:hover {
   color: var(--text-secondary);
+}
+
+/* 收起时组头就是面板的最后一行：底部那条分隔线下面没有内容，留着像
+   一条没有落点的横线。 */
+.completed-toggle[aria-expanded='false'],
+.section-toggle[aria-expanded='false'] {
+  border-bottom-color: transparent;
 }
 
 .completed-toggle-label {
@@ -2215,7 +2249,7 @@ textarea {
   background: var(--hover-strong);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0;
 }
 
@@ -2304,6 +2338,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 4px;
 }
 
 /* ---------- 多选与批量删除（0.51.0；0.52.1 批量条移入页脚） ---------- */
@@ -2387,9 +2422,9 @@ textarea {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px;
+  padding: 14px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 8px;
   transition:
     background 0.18s var(--ease-out),
     border-color 0.18s var(--ease-out);
@@ -2397,8 +2432,8 @@ textarea {
      layout 动画不再逐行量全表）。DOM 结构不变，焦点/查询语义保持原样。
      contain-intrinsic-block-size 是「内容盒」的占位估计（实测确认 padding
      与边框由盒模型另加，不占估计额度）：标题行 21（14px × 1.5）+ meta
-     间距 4 + meta 行 16.5（11px × 1.5）= 41.5px。常规档加 padding 24 +
-     边框 2 → 整行占位 67.5px；紧凑档（≤620px）padding 16 + 边框 2 →
+     间距 4 + meta 行 16.5（11px × 1.5）= 41.5px。常规档加 padding 28 +
+     边框 2 → 整行占位 71.5px；紧凑档（≤620px）padding 16 + 边框 2 →
      整行自动 59.5px——同一个估计两档都对，无需媒体查询另给值。
      带标签 chip（+2px 内边距）或标题折行的行会更高——auto 关键字让浏览器
      记住每行上次实测尺寸，渲染一次后占位即被真实值取代，滚动锚定不跳。
@@ -2407,14 +2442,15 @@ textarea {
   contain-intrinsic-block-size: auto 41.5px;
 }
 
+/* 行在面板内：hover 只换表面，不再加边框——卡片已经有边界，行再描边
+   会读成「盒中盒」。 */
 .task-item:hover {
-  border-color: var(--line);
   background: var(--hover);
 }
 
 .task-item.selected {
-  border-color: rgba(var(--accent-rgb), 0.18);
-  background: rgba(var(--accent-rgb), 0.035);
+  border-color: rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.07);
 }
 
 .task-item:focus-visible {
@@ -2495,13 +2531,17 @@ textarea {
   font-size: 11px;
 }
 
-.meta-overdue {
-  color: var(--warning);
-}
-
+/* 时间是一行元数据里最该先被读到的信息，比项目名/标签亮一档；逾期再压
+   警告色。用 .meta-time.meta-overdue 提特异性——两条单类规则并存时后者
+   会把 secondary 盖回去。 */
 .meta-time {
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.meta-time.meta-overdue {
+  color: var(--warning);
 }
 
 .meta-reminder,
@@ -2539,8 +2579,8 @@ textarea {
 }
 
 .meta-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--line-strong);
 }
@@ -2573,8 +2613,19 @@ textarea {
   color: var(--priority-high);
 }
 
+/* 优先级是一枚有底色的状态 chip（旗 + 文字 + 同色底三重编码）。高度钉死
+   16px、行高同值，不给 meta 行加高——行高是 content-visibility 占位与冒烟
+   断言共用的基准，chip 一旦撑高 1px 就会牵连 1200 行虚拟列表的锚定。 */
 .meta-priority {
+  height: 16px;
+  padding: 0 6px 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  /* 描边用 inset 阴影而不是 border：border 会把 16px 撑到 18px，连带把
+     meta 行和整行占位顶高 2px。 */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
   color: var(--priority-mid);
+  line-height: 16px;
 }
 
 .meta-priority[data-priority='3'] {
@@ -7887,12 +7938,20 @@ button.calendar-daynum:hover {
 
 /* ---------- empty state ---------- */
 
+/* 空态是「一块纸」：与列表面板同一套表面语言，而不是把文字直接摊在画布上。
+   卡片让空屏也有一个可读的落点——空状态是邀请，不是留白事故。 */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 76px 24px 64px;
+  width: 100%;
+  max-width: 460px;
+  margin: 56px auto var(--space-6);
+  padding: 48px 36px 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
   text-align: center;
 }
 
@@ -8056,10 +8115,11 @@ button.calendar-daynum:hover {
     padding: 12px var(--space-6) 12px;
   }
 
-  /* 空态紧凑档：常规档 76/64 大留白 + 88px 星轨在 536px 工作区必溢
+  /* 空态紧凑档：常规档 48/44 内留白 + 88px 星轨在 536px 工作区必溢
      （低分辨率空今天视图页脚被推出滚动线）。收留白与星轨，文案字号降一档，
      整块落到约 230px，页脚回到一屏内。 */
   .empty-state {
+    margin: 24px auto var(--space-4);
     padding: 28px 24px 24px;
   }
 
@@ -8117,7 +8177,7 @@ button.calendar-daynum:hover {
 
   .task-item {
     /* 窗口化占位（基态 41.5px）是内容盒估计，这里的 padding 收紧后
-       整行占位自动从 67.5px 变 59.5px，无需另给 contain-intrinsic 值。 */
+       整行占位自动从 71.5px 变 59.5px，无需另给 contain-intrinsic 值。 */
     padding: 8px 10px;
   }
 

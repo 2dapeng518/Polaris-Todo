@@ -357,20 +357,30 @@ export async function runSmokeTest(): Promise<void> {
       const themeToggled = toggledTheme !== initialTheme && restoredTheme === initialTheme;
       // 主题矩阵：逐一切换全部 6 套主题，校验 data-theme、持久化、令牌生效与关键表面可读。
       const themeBgHex = { dark: '#080a0f', light: '#f4f3ef', dusk: '#132644', sand: '#ece0c6', sky: '#dceaf6', green: '#10241a' };
-      const themePanelHex = { dark: '#0b0e15', light: '#fbfaf7', dusk: '#182c4e', sand: '#faf6ee', sky: '#eef6fc', green: '#163022' };
+      // getComputedStyle 会把能缩写的 hex 规范化成短形式（#ffffff → #fff），
+      // 期望值必须写规范化后的样子。
+      const themePanelHex = { dark: '#10141c', light: '#fff', dusk: '#1d3459', sand: '#fffdf8', sky: '#f7fbfe', green: '#1b3b29' };
       let themeMatrix = typeof window.__polarisSetTheme === 'function';
+      const themeMiss = [];
       for (const id of ['dark', 'light', 'dusk', 'sand', 'sky', 'green']) {
         window.__polarisSetTheme(id);
         await sleep(160);
         const rootStyle = getComputedStyle(document.documentElement);
         const taskEl = document.querySelector('.task-item') || document.body;
         const taskColor = getComputedStyle(taskEl).color;
-        themeMatrix = themeMatrix &&
-          document.documentElement.dataset.theme === id &&
-          localStorage.getItem('polaris-theme') === id &&
-          rootStyle.getPropertyValue('--bg').trim() === themeBgHex[id] &&
-          rootStyle.getPropertyValue('--panel-bg').trim() === themePanelHex[id] &&
-          taskColor !== '' && taskColor !== 'rgba(0, 0, 0, 0)';
+        const okTheme = document.documentElement.dataset.theme === id;
+        const okStore = localStorage.getItem('polaris-theme') === id;
+        const gotBg = rootStyle.getPropertyValue('--bg').trim();
+        const gotPanel = rootStyle.getPropertyValue('--panel-bg').trim();
+        const okBg = gotBg === themeBgHex[id];
+        const okPanel = gotPanel === themePanelHex[id];
+        const okColor = taskColor !== '' && taskColor !== 'rgba(0, 0, 0, 0)';
+        if (!okTheme) themeMiss.push(id + ':theme=' + document.documentElement.dataset.theme);
+        if (!okStore) themeMiss.push(id + ':store=' + localStorage.getItem('polaris-theme'));
+        if (!okBg) themeMiss.push(id + ':bg=' + gotBg);
+        if (!okPanel) themeMiss.push(id + ':panel=' + gotPanel);
+        if (!okColor) themeMiss.push(id + ':color=' + taskColor);
+        themeMatrix = themeMatrix && okTheme && okStore && okBg && okPanel && okColor;
       }
       // 对合不变量：每对配对连点两次回到原点（快捷切换不会迷失状态）。
       for (const [a, b] of [['dark', 'light'], ['dusk', 'sky'], ['green', 'sand']]) {
@@ -382,8 +392,10 @@ export async function runSmokeTest(): Promise<void> {
         document.querySelector('.theme-toggle').click();
         await sleep(160);
         const restore = document.documentElement.dataset.theme;
+        if (flip !== b || restore !== a) themeMiss.push('pair ' + a + '->' + b + ': ' + flip + '/' + restore);
         themeMatrix = themeMatrix && flip === b && restore === a;
       }
+      if (themeMiss.length > 0) console.log('THEME_MATRIX_MISS', JSON.stringify(themeMiss));
       // 主题菜单：右段箭头展开六选一，够到配对快切永远够不着的另外四套。
       // 先 focus 再 click —— 程序化 click 不移焦点，不先构造真实前置状态，
       // 「焦点回到箭头」那条就是在测假象。
@@ -418,7 +430,7 @@ export async function runSmokeTest(): Promise<void> {
         document.activeElement === document.querySelector('.theme-menu-trigger');
       const themeMenuWorks = menuListed && menuInitialFocus && menuPicked && menuClosed && menuFocusReturned && menuEscaped;
       // 渲染层的 console.error 不会回传到冒烟进程的 stdout，失败原因必须随结果返回。
-      const themeMenuDetail = { ids: menuIds.join(','), listed: menuListed, initialFocus: menuInitialFocus, picked: menuPicked, closed: menuClosed, focus: menuFocusReturned, esc: menuEscaped, preEscActive };
+      const themeMenuDetail = { ids: menuIds.join(','), listed: menuListed, initialFocus: menuInitialFocus, picked: menuPicked, closed: menuClosed, focus: menuFocusReturned, esc: menuEscaped, preEscActive, themeMiss: themeMiss.join('|') };
       // 命令面板六条直达：键盘用户不展开菜单也能任选一套，配对快切够不到的四套在这里。
       document.querySelector('.search-trigger').click();
       await waitFor(() => document.querySelector('.command-input'));
@@ -443,6 +455,10 @@ export async function runSmokeTest(): Promise<void> {
       // 恢复初始主题，后续 reminder 像素采样据此选定期望色。
       window.__polarisSetTheme(initialTheme);
       await sleep(200);
+      if (document.documentElement.dataset.theme !== initialTheme) {
+        themeMiss.push('restore:' + initialTheme + '->' + document.documentElement.dataset.theme);
+        console.log('THEME_MATRIX_MISS', JSON.stringify(themeMiss));
+      }
       themeMatrix = themeMatrix && document.documentElement.dataset.theme === initialTheme;
 
       const autoStartBefore = await window.polaris.app.getAutoStart();
@@ -2522,7 +2538,7 @@ export async function runSmokeTest(): Promise<void> {
           .crop({ x: size.width - 6, y: Math.floor(size.height / 2), width: 1, height: 1 })
           .toBitmap()
         const [b, g, r] = [pixel[0], pixel[1], pixel[2]]
-        const want = ({ dark: [11, 14, 21], light: [251, 250, 247], dusk: [24, 44, 78], sand: [250, 246, 238], sky: [238, 246, 252], green: [234, 247, 236] } as Record<string, number[]>)[themeBefore] ?? [11, 14, 21]
+        const want = ({ dark: [16, 20, 28], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [247, 251, 254], green: [27, 59, 41] } as Record<string, number[]>)[themeBefore] ?? [16, 20, 28]
         const painted = Math.abs(r - want[0]) <= 1 && Math.abs(g - want[1]) <= 1 && Math.abs(b - want[2]) <= 1
 
         // Sample 1 CSS px inside the primary button's top edge, unfocused. An
@@ -2599,7 +2615,7 @@ export async function runSmokeTest(): Promise<void> {
         const flippedTheme = await reminder.webContents.executeJavaScript(
           `document.documentElement.dataset.theme`
         )
-        const flipWant = ({ dark: [11, 14, 21], light: [251, 250, 247], dusk: [24, 44, 78], sand: [250, 246, 238], sky: [238, 246, 252], green: [234, 247, 236] } as Record<string, number[]>)[flipped] ?? [11, 14, 21]
+        const flipWant = ({ dark: [16, 20, 28], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [247, 251, 254], green: [27, 59, 41] } as Record<string, number[]>)[flipped] ?? [16, 20, 28]
         // View Transitions 的 cross-fade 使绘制收敛晚于 dataset.theme。跨窗主题跟随
         // 是收敛断言：轮询真实绘制像素直到匹配新主题，而非等 DOM 状态后单次采样。
         let converged: NativeImage | null = null
@@ -5974,16 +5990,16 @@ export async function runSmokeTest(): Promise<void> {
         }
       }
       largeListRenders = big?.renders === true
-      // 占位是内容盒估计（41.5px），padding 24 + 边框 2 由盒模型另加 →
-      // 屏外行整行占位 67.5px，与渲染行实测同高（±1.5 容忍分数缩放的
+      // 占位是内容盒估计（41.5px），padding 28 + 边框 2 由盒模型另加 →
+      // 屏外行整行占位 71.5px，与渲染行实测同高（±1.5 容忍分数缩放的
       // 物理像素吸附）。farHeight 直接证明占位没有膨胀成 93.5px。
       largeListWindowed =
         big?.farOffscreen === true &&
         big?.farCv === 'auto' &&
         big?.farContain === 'auto 41.5px' &&
-        typeof big?.farHeight === 'number' && Math.abs(big.farHeight - 67.5) <= 1.5 &&
+        typeof big?.farHeight === 'number' && Math.abs(big.farHeight - 71.5) <= 1.5 &&
         big?.heightSane === true
-      largeListRowHeight = typeof big?.nearHeight === 'number' && Math.abs(big.nearHeight - 67.5) <= 1
+      largeListRowHeight = typeof big?.nearHeight === 'number' && Math.abs(big.nearHeight - 71.5) <= 1
       largeListAnchorStable = typeof big?.anchorDelta === 'number' && big.anchorDelta <= 200
       largeListBottomInteractive = big?.bottomInteractive === true
       // 落库走主进程直读 SQLite，不经渲染层 store 反算。
