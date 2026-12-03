@@ -248,7 +248,7 @@ export const en: Messages = {
   'detail.freqAria': 'Repeat frequency',
   'detail.weekdayAria': 'Repeat weekdays',
   'detail.repeatAria': 'Repeat',
-  'detail.anchor': 'Advance from',
+  'detail.anchor': 'Count from',
   'detail.anchorDue': 'Due date',
   'detail.anchorCompletion': 'Completion date',
   'detail.anchorAria': 'Recurrence anchor',

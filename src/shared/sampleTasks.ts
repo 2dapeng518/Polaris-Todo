@@ -108,13 +108,13 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-4',
     zh: {
-      title: '标签：跨项目归类',
+      title: '标签：一条任务贴几个标签',
       notes:
         '一条任务可以贴多个标签；点侧栏标签就能跨项目筛选。\n在详情的「标签」行输入名字即可新建。',
       subtasks: undefined
     },
     en: {
-      title: 'Tags: organize across projects',
+      title: 'Tags: several labels on one task',
       notes:
         'A task can carry several tags; click a tag in the sidebar to filter across projects.\nType a name in the Tags row of the details to create a new one.'
     },
@@ -200,12 +200,12 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-9',
     zh: {
-      title: '时间段：在日历时间轴上看块',
+      title: '时间段：在日历上占一个块',
       notes:
         '这条任务设了今天 10:00–11:30 的计划时间段：切到日历的「周 / 日」视图，它会摆成带项目色的块。\n空白处拖拽即创建、拖块移动、拖下缘改时长；详情的「时间」行可精修，全天开关也在那里。'
     },
     en: {
-      title: 'Time window: see it as a block on the time grid',
+      title: 'Time window: a block on the calendar',
       notes:
         'This task has a planned window today 10:00–11:30: switch to the calendar week/day view and it renders as a project-tinted block.\nDrag empty space to create, drag blocks to move, drag the bottom edge to resize; the detail "Time" row fine-tunes, with the all-day toggle there too.'
     },
@@ -224,12 +224,12 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
     zh: {
       title: '全天任务：住在日历顶部的全天行',
       notes:
-        '全天任务只看日期、忽略钟点：切到日历「周」视图，它住在顶部全天行；列表里显示「全天」。'
+        '全天任务只认日期，不看几点：切到日历「周」视图，它住在顶部那行；列表里显示「全天」。'
     },
     en: {
       title: 'All-day task: lives in the calendar all-day row',
       notes:
-        'All-day tasks look at dates only: in the calendar week view it sits in the all-day row on top; lists show it as "All day".'
+        'All-day tasks care about dates, not clock times: in the calendar week view it sits in the top row; lists show it as "All day".'
     },
     dayOffset: 0,
     hour: 0,
@@ -280,14 +280,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-13',
     zh: {
-      title: '日历信息层：农历、节假日与周数',
+      title: '日历上还能看农历和节假日',
       notes:
-        '日历工具栏的「显示设置」里可开农历与节气、法定节假日休/班角标和 ISO 周数列；开关即时生效并记住。工具栏还能搜索与按项目/标签筛选。'
+        '日历工具栏的「显示设置」里可以打开农历和节气、法定节假日的休/班标记，还有周数。\n工具栏也能搜索，或者按项目、标签筛选。'
     },
     en: {
-      title: 'Calendar info layer: lunar dates, holidays and week numbers',
+      title: 'Lunar dates and holidays on the calendar',
       notes:
-        'Open "Display settings" on the calendar toolbar for lunar dates with solar terms, statutory holiday badges (Off/Work) and the ISO week-number column; toggles apply instantly and are remembered. The toolbar also searches and filters by project/tag.'
+        'Display settings on the calendar toolbar turn on lunar dates, solar terms, statutory holiday badges (off/work) and week numbers.\nThe same toolbar searches and filters by project or tag.'
     },
     dayOffset: null,
     hour: 12,
@@ -314,14 +314,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-15',
     zh: {
-      title: '已逾期：红色提醒别再拖',
+      title: '拖了两天，先处理这条',
       notes:
-        '这条任务的截止在前天：列表里会标成逾期色，四象限落到「立即做」。\n逾期不等于失败，改个截止或直接完成都行。'
+        '这条的截止时间在前天，列表里会标红，四象限也会把它排到最前面。\n晚了两天不算什么，改个时间或者直接完成都行。'
     },
     en: {
-      title: 'Overdue: the red nudge',
+      title: 'Two days late — start here',
       notes:
-        'This one was due two days ago: rows turn the overdue color and the matrix puts it in "Do now".\nOverdue is not a failure — move the due date or just finish it.'
+        'This one was due two days ago, so it shows up red and the matrix puts it first.\nBeing late is no big deal: move the date or just finish it.'
     },
     dayOffset: -2,
     hour: 18,
@@ -331,14 +331,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-16',
     zh: {
-      title: '每月账单：短月钳到月末',
+      title: '每月账单：月底自动对齐',
       notes:
-        '按月重复的任务在 2 月这类短月会钳到月末（31 日 → 28/29 日），不会整月跳过。\n在详情的「重复」里能看到「下次」预览。'
+        '每月任务设在 31 号也没关系：遇到 2 月这种只有 28 或 29 天的月份，会自动落到月底，不会跳过这个月。\n在详情的「重复」里能看到下次是哪天。'
     },
     en: {
-      title: 'Monthly bill: short months clamp to month end',
+      title: 'Monthly bill: lands on the last day',
       notes:
-        'Monthly tasks clamp to the last day of short months (the 31st → 28/29) instead of skipping the month.\nThe Repeat row in the details shows a "Next" preview.'
+        'A monthly task set for the 31st is fine: in a short month like February it lands on the last day instead of skipping the month.\nThe Repeat row shows when the next one is due.'
     },
     dayOffset: 7,
     hour: 9,
@@ -349,14 +349,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-17',
     zh: {
-      title: '自定义重复：每两周的周一三五',
+      title: '每两周的周一、三、五',
       notes:
-        '重复弹层的「自定义」可以选频率、间隔和星期；这条是每 2 周的周一/三/五。'
+        '点开详情里的「重复」，再点「自定义」，可以选多久一次、周几做。\n这条是每两周的周一、三、五。'
     },
     en: {
-      title: 'Custom repeat: Mon/Wed/Fri every two weeks',
+      title: 'Mon, Wed, Fri — every other week',
       notes:
-        'The Custom chip in the repeat popover picks frequency, interval and weekdays; this one runs Mon/Wed/Fri every two weeks.'
+        'Open Repeat in the details and pick Custom to choose how often and which weekdays.\nThis one runs Mon, Wed and Fri every other week.'
     },
     dayOffset: 3,
     hour: 19,
@@ -367,14 +367,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-18',
     zh: {
-      title: '按完成日推进：今天做完再顺延',
+      title: '做完这条，下一次从今天算',
       notes:
-        '这条重复任务的推进方式是「按完成日」：完成时以完成那一刻为锚重新起算，提前或逾期完成都从完成那天算。\n在详情的「重复」里可以切换「按到期日 / 按完成日」。'
+        '这条的重复方式是「按完成日」：你哪天做完，下一次就从哪天重新算，早做完就早顺延。\n在详情的「重复」里可以在「按到期日 / 按完成日」之间切换。'
     },
     en: {
-      title: 'Advance from completion: finish today, next starts today',
+      title: 'Finish it today, the next one starts today',
       notes:
-        'This repeating task advances from its completion date: the series re-anchors at the moment you complete it, early or late.\nThe Repeat row switches between "Due date" and "Completion date".'
+        'This one repeats from its completion date: whenever you finish it, the next one counts from that day.\nThe Repeat row switches between Due date and Completion date.'
     },
     dayOffset: 0,
     hour: 9,
@@ -386,14 +386,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-19',
     zh: {
-      title: '富文本备注：标题、清单和引用',
+      title: '备注也能加粗、列清单、写引用',
       notes:
-        '<p><strong>备注支持富文本</strong>：加粗、斜体、下划线、删除线、高亮都能用。</p><ul><li>工具栏在编辑框上方</li><li>待办清单可以勾选</li></ul><blockquote>粘贴进来的内容会先消毒，再存进本地库。</blockquote>'
+        '<p><strong>备注可以加粗</strong>，也能划线、高亮、插入清单和引用。</p><ul><li>编辑时工具栏就在上方</li><li>清单项可以直接勾选</li></ul><blockquote>粘贴进来的内容会先清理一遍，再存到本地。</blockquote>'
     },
     en: {
-      title: 'Rich notes: headings, checklists and quotes',
+      title: 'Notes can be bold, lists, quotes',
       notes:
-        '<p><strong>Notes support rich text</strong>: bold, italic, underline, strike-through and highlight.</p><ul><li>The toolbar sits above the editor</li><li>Checklist items can be ticked</li></ul><blockquote>Pasted content is sanitized before it is stored locally.</blockquote>'
+        '<p><strong>Notes support formatting</strong>: bold, underline, highlight, checklists and quotes.</p><ul><li>The toolbar sits just above the editor</li><li>Checklist items can be ticked</li></ul><blockquote>Pasted content is cleaned up before it is stored locally.</blockquote>'
     },
     dayOffset: null,
     hour: 12,
@@ -403,14 +403,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-20',
     zh: {
-      title: '我在回收站里（示例）',
+      title: '它躺在回收站里（示例）',
       notes:
-        '这是一条软删除的示例：侧栏「回收站」能看到它，保留 30 天，可恢复或彻底删除。'
+        '这条被删掉了，但还在回收站里保留 30 天。\n侧栏的「回收站」可以恢复它，也可以彻底删除。'
     },
     en: {
-      title: 'I live in the trash (sample)',
+      title: 'This one is in the trash (sample)',
       notes:
-        'This one is soft-deleted: the Trash view lists it for 30 days with restore and delete-forever.'
+        'This task was deleted but stays in the trash for 30 days.\nOpen Trash in the sidebar to restore it or delete it for good.'
     },
     dayOffset: -1,
     hour: 12,
@@ -421,13 +421,12 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-21',
     zh: {
-      title: '昨天完成的一项',
-      notes: '完成时刻会记进统计：打开「统计」看完成趋势和项目分布。'
+      title: '昨天：整理完收件箱',
+      notes: '完成时间会记进「统计」：趋势和按时率都靠它。'
     },
     en: {
-      title: 'Finished yesterday',
-      notes:
-        'The completion instant feeds the stats view: open Stats for the trend and project distribution.'
+      title: 'Yesterday: inbox cleared',
+      notes: 'The completion time feeds Stats: the trend and on-time rate come from it.'
     },
     dayOffset: -1,
     hour: 12,
@@ -439,13 +438,12 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-22',
     zh: {
-      title: '三天前完成的一项',
-      notes: '三条不同日期的完成记录，让统计页的 7 天趋势有柱子可看。'
+      title: '三天前：交完周报',
+      notes: '几条不同日期的完成记录，让 7 天趋势有东西可看。'
     },
     en: {
-      title: 'Finished three days ago',
-      notes:
-        'Three completions on different days give the seven-day trend something to draw.'
+      title: 'Three days ago: weekly report sent',
+      notes: 'A few completions on different days give the seven-day trend something to draw.'
     },
     dayOffset: -3,
     hour: 12,
@@ -457,12 +455,12 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-23',
     zh: {
-      title: '五天前完成的一项',
-      notes: '完成记录越多，统计的趋势与按时率越有参考价值。'
+      title: '五天前：提交完报销',
+      notes: '完成记录再多一些，统计看起来更有参考价值。'
     },
     en: {
-      title: 'Finished five days ago',
-      notes: 'The more completion records, the more useful the trend and on-time rate.',
+      title: 'Five days ago: expenses submitted',
+      notes: 'More completion records make the stats more useful.'
     },
     dayOffset: -5,
     hour: 12,
@@ -474,14 +472,14 @@ export const SAMPLE_TASKS: readonly SampleTask[] = [
   {
     id: 'sample-task-attachment',
     zh: {
-      title: '附件：拖文件或粘贴截图',
+      title: '附件：拖进来或粘贴截图',
       notes:
-        '打开详情，把文件拖进面板、粘贴一张截图，或点「添加附件」。\n图片可以点开灯箱；单文件 20 MB，单任务最多 20 个。示例附件已放在下面。'
+        '打开详情，把文件拖进来、粘贴一张截图，或者点「添加附件」。\n图片可以点开看大图；单个文件最多 20 MB，一条任务最多 20 个。下面已经放了一个示例附件。'
     },
     en: {
       title: 'Attachments: drop a file or paste a screenshot',
       notes:
-        'Open the details and drop a file, paste a screenshot, or click Add attachment.\nImages open in a lightbox; 20 MB per file, 20 per task. A sample attachment is included below.'
+        'Open the details and drop a file in, paste a screenshot, or click Add attachment.\nImages open full size; up to 20 MB each and 20 per task. There is a sample attachment below.'
     },
     dayOffset: 0,
     hour: 12,

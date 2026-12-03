@@ -125,7 +125,7 @@ export const detail = {
   'detail.freqAria': '重复频率',
   'detail.weekdayAria': '重复星期',
   'detail.repeatAria': '重复',
-  'detail.anchor': '推进方式',
+  'detail.anchor': '从哪天算',
   'detail.anchorDue': '按到期日',
   'detail.anchorCompletion': '按完成日',
   'detail.anchorAria': '重复推进方式',
