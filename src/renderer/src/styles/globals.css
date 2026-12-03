@@ -2306,49 +2306,54 @@ textarea {
   gap: 2px;
 }
 
-/* ---------- 多选与批量删除（0.51.0） ---------- */
-.bulk-bar {
+/* ---------- 多选与批量删除（0.51.0；0.52.1 批量条移入页脚） ---------- */
+/* 批量条住页脚：只换内容、不改高度，进入多选时列表不位移。 */
+.footer-bulk {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  border: 1px solid rgba(var(--accent-rgb), 0.35);
-  border-radius: 10px;
-  background: rgba(var(--accent-rgb), 0.08);
+  gap: 18px;
+  min-width: 0;
 }
 
-.bulk-count {
+/* 默认快捷键提示保留占位（visibility 不改布局），批量条覆盖在上面。 */
+.view-footer:has(> .footer-bulk) > span:not(.footer-brand) {
+  visibility: hidden;
+}
+
+.footer-bulk .bulk-count {
   color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.bulk-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-}
-
-.bulk-btn {
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface-1);
-  color: var(--text-secondary);
   font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.footer-bulk .bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 文字按钮：高度与页脚行高一致，不撑高 sticky 页脚。 */
+.footer-bulk .bulk-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.bulk-btn:hover {
-  background: var(--hover);
+.footer-bulk .bulk-btn:hover {
+  text-decoration: underline;
 }
 
-.bulk-btn.is-danger {
-  border-color: rgba(var(--danger-rgb), 0.4);
+.footer-bulk .bulk-btn.is-danger {
   color: var(--danger);
 }
 

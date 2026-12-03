@@ -1808,9 +1808,15 @@ export async function runSmokeTest(): Promise<void> {
             window.dispatchEvent(new Event('focus'));
             if (!(await waitFor(() => findRow('冒烟批量 A') && findRow('冒烟批量 B') && findRow('冒烟批量 C')))) throw new Error('rows missing');
             // 长按约半秒进入多选（C 行）；松手后的 click 必须被抑制，Esc 退出。
+            // 同时量前后页脚高度与列表顶边：批量条不得推列表（零抖动）。
+            const footerBefore = document.querySelector('.view-footer')?.getBoundingClientRect().height ?? 0;
+            const listBefore = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? 0;
             const cRow = await waitFor(() => findRow('冒烟批量 C'));
             cRow?.querySelector('.task-content')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 20, clientY: 20 }));
             await sleep(650);
+            const footerAfter = document.querySelector('.view-footer')?.getBoundingClientRect().height ?? 0;
+            const listAfter = document.querySelector('.task-sections')?.getBoundingClientRect().top ?? 0;
+            const uiStable = Math.abs(footerAfter - footerBefore) < 0.5 && Math.abs(listAfter - listBefore) < 0.5;
             const longBar = document.querySelector('[data-bulk-count]')?.textContent ?? '';
             cRow?.querySelector('.task-content')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
             cRow?.querySelector('.task-content')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -1872,11 +1878,13 @@ export async function runSmokeTest(): Promise<void> {
             const purgeGone = await waitFor(() => ![...document.querySelectorAll('.trash-item')].some((el) => el.textContent.includes('冒烟批量 A')));
             const storedGone = !(await window.polaris.tasks.listDeleted()).some((t) => t.title === '冒烟批量 A');
             return {
-              ok: longSelected && clickSuppressed && Boolean(longCleared) &&
+              ok: longSelected && clickSuppressed && uiStable && Boolean(longCleared) &&
                 selectedOk && Boolean(removedOk) && trashedOk && Boolean(restored) && barAgain &&
                 Boolean(cleared) && Boolean(allBar) && allCount.includes('已选') && dialogOk &&
                 Boolean(purgeGone) && storedGone,
-              longBar, longSelected, clickSuppressed, longCleared: Boolean(longCleared),
+              longBar, longSelected, clickSuppressed, uiStable,
+              footerBefore, footerAfter, listBefore, listAfter,
+              longCleared: Boolean(longCleared),
               countText, selectedOk, removedOk, trashedOk, restored: Boolean(restored), barAgain,
               cleared: Boolean(cleared), allCount, dialogOk, purgeGone: Boolean(purgeGone), storedGone
             };

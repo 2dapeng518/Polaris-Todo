@@ -541,39 +541,6 @@ export function TaskView() {
           <EmptyState view={view} />
         ) : (
           <div className={`task-sections${hasQuickAdd ? ' has-quick-add' : ''}`}>
-            {selectionActive && selectedIds.size > 0 && (
-              <div
-                className="bulk-bar"
-                data-bulk-bar
-                role="toolbar"
-                aria-label={t('views.bulk.aria')}
-              >
-                <span className="bulk-count" data-bulk-count>
-                  {t('views.bulk.selected', { count: selectedIds.size })}
-                </span>
-                <div className="bulk-actions">
-                  <button
-                    type="button"
-                    className="bulk-btn is-danger"
-                    data-bulk-delete
-                    onClick={() => {
-                      if (view === 'trash') setBulkPurgeOpen(true)
-                      else handleBulkDelete()
-                    }}
-                  >
-                    {view === 'trash' ? t('views.bulk.purge') : t('views.bulk.delete')}
-                  </button>
-                  <button
-                    type="button"
-                    className="bulk-btn"
-                    data-bulk-cancel
-                    onClick={clearSelection}
-                  >
-                    {t('views.bulk.cancel')}
-                  </button>
-                </div>
-              </div>
-            )}
             {scheduled.length > 0 && (
               <section className="task-section">
                 <button
@@ -688,6 +655,41 @@ export function TaskView() {
               </>
             )}
           </span>
+          {selectionActive && selectedIds.size > 0 && (
+            // 批量条绝对覆盖在页脚上：默认提示只做 visibility 隐藏、保留占位，
+            // 页脚高度与列表位置都不变（零抖动）。
+            <div
+              className="bulk-bar footer-bulk"
+              data-bulk-bar
+              role="toolbar"
+              aria-label={t('views.bulk.aria')}
+            >
+              <span className="bulk-count" data-bulk-count>
+                {t('views.bulk.selected', { count: selectedIds.size })}
+              </span>
+              <span className="bulk-actions">
+                <button
+                  type="button"
+                  className="bulk-btn is-danger"
+                  data-bulk-delete
+                  onClick={() => {
+                    if (view === 'trash') setBulkPurgeOpen(true)
+                    else handleBulkDelete()
+                  }}
+                >
+                  {view === 'trash' ? t('views.bulk.purge') : t('views.bulk.delete')}
+                </button>
+                <button
+                  type="button"
+                  className="bulk-btn"
+                  data-bulk-cancel
+                  onClick={clearSelection}
+                >
+                  {t('views.bulk.cancel')}
+                </button>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
