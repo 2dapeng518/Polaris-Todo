@@ -7,6 +7,7 @@ import { recurrenceLabel } from '@shared/recurrence'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useSelectionStore } from '../stores/useSelectionStore'
 import { formatCompletedAt, formatDue, isOverdue } from '../lib/dates'
+import { useLongPressSelect } from '../lib/useLongPressSelect'
 import { useLocale, useT } from '../stores/useLocaleStore'
 
 // memo：列表里任何一行的乐观更新都会替换 tasks 数组，但 store 只替换被改的
@@ -26,6 +27,12 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
   const isSelected = useSelectionStore((state) => state.selectedIds.has(task.id))
   const toggleSelection = useSelectionStore((state) => state.toggle)
   const selectRange = useSelectionStore((state) => state.selectRange)
+  // 长按约半秒进入多选并选中本行（触摸屏/鼠标通用）；已选中则保持不动。
+  const longPress = useLongPressSelect(() => {
+    const selection = useSelectionStore.getState()
+    if (selection.active && selection.selectedIds.has(task.id)) return
+    selection.toggle(task.id)
+  })
   // 只取本行需要的项目对象：订阅整个 projects 数组会让项目编辑波及每一行。
   const project = useTaskStore((state) =>
     task.projectId ? state.projects.find((candidate) => candidate.id === task.projectId) : undefined
@@ -91,7 +98,14 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
       <button
         type="button"
         className="task-content task-open"
+        onPointerDown={longPress.onPointerDown}
+        onPointerMove={longPress.onPointerMove}
+        onPointerUp={longPress.onPointerUp}
+        onPointerCancel={longPress.onPointerCancel}
+        onPointerLeave={longPress.onPointerLeave}
         onClick={(event) => {
+          // 长按进入多选后，松手产生的这次 click 不再当作普通点击。
+          if (longPress.consumeClick(event)) return
           // 多选：Shift 选范围、Ctrl/Cmd 切换单条；激活后普通点击也是切换。
           if (event.shiftKey) {
             event.preventDefault()

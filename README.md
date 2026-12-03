@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.51.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.52.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -79,7 +79,7 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 - **提醒**：到点会在右下角弹一个自己画的提醒窗，调度按最近一条提醒时间精确定时（不再靠 30 秒轮询），可以完成，也可以稍后 10 分钟。应用没开着时错过的提醒，下次启动补弹。
 - **重复任务**：每天、工作日、每周、每月、每年。完成当前这条时，它保留为已完成，同时生成下一次。推进方式可选「按到期日」或「按完成日」：前者从原到期日往后推，后者以完成那一刻为锚，提前完成和逾期完成都从完成那天重新起算。提醒按相对截止的偏移继承，子任务复制过去并全部重置为未完成，标签跟着带过去。
 - **删除有后悔药**：删掉后底部留 6 秒「撤销」（悬停或聚焦时暂停计时），`Ctrl Z` 也行。软删除进回收站保留 30 天，能单条恢复；「彻底删除」和「清空回收站」都有二次确认，到期自动清除。
-- **多选与批量删除**：在任意列表里 `Ctrl`（macOS 为 `⌘`）点任务进入多选，`Shift` 点选一段，`Ctrl A` 全选当前视图，`Esc` 退出；顶部批量条可一次删除选中项，撤销一次恢复整批。回收站同样支持多选「彻底删除」，确认框会写明条数。
+- **多选与批量删除**：按住任务约半秒进入多选并选中它（也可以 `Ctrl` / `⌘` 点选），`Shift` 点选一段，`Ctrl A` 全选当前视图，`Esc` 退出；顶部批量条可一次删除选中项，撤销一次恢复整批。回收站同样支持多选「彻底删除」，确认框会写明条数。
 - **写失败不会悄悄吞掉**：保存、勾选、删除、撤销或读取失败时，底部会出现错误提示，并把没落库的改动回滚。下次读写成功提示自动消失，也可以手动关掉。
 
 ### 数据与集成

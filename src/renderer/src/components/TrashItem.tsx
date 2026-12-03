@@ -5,6 +5,7 @@ import { TRASH_RETENTION_DAYS } from '@shared/retention'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useSelectionStore } from '../stores/useSelectionStore'
 import { formatDeletedAt } from '../lib/dates'
+import { useLongPressSelect } from '../lib/useLongPressSelect'
 import { useLocale, useT } from '../stores/useLocaleStore'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -25,6 +26,11 @@ export function TrashItem({ task, onAskPurge }: TrashItemProps) {
   const isSelected = useSelectionStore((state) => state.selectedIds.has(task.id))
   const toggleSelection = useSelectionStore((state) => state.toggle)
   const selectRange = useSelectionStore((state) => state.selectRange)
+  const longPress = useLongPressSelect(() => {
+    const selection = useSelectionStore.getState()
+    if (selection.active && selection.selectedIds.has(task.id)) return
+    selection.toggle(task.id)
+  })
   const rowRef = useRef<HTMLDivElement | null>(null)
 
   const project = task.projectId
@@ -64,7 +70,13 @@ export function TrashItem({ task, onAskPurge }: TrashItemProps) {
     >
       <div
         className="task-content"
+        onPointerDown={longPress.onPointerDown}
+        onPointerMove={longPress.onPointerMove}
+        onPointerUp={longPress.onPointerUp}
+        onPointerCancel={longPress.onPointerCancel}
+        onPointerLeave={longPress.onPointerLeave}
         onClick={(event) => {
+          if (longPress.consumeClick(event)) return
           if (event.shiftKey) {
             event.preventDefault()
             selectRange(task.id)
