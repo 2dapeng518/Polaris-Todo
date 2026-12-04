@@ -19,4 +19,5 @@ build/Polaris.iconset/
 build/icon-canva-preview-*.png
 .alma-snapshots
 .impeccable/critique/
+.impeccable/live/
 .memsearch/
