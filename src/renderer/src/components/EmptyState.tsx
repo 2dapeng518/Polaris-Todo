@@ -24,9 +24,8 @@ export function EmptyState({ view }: { view: AppView }) {
 
   return (
     <div className="empty-state">
-      <div className="empty-orbit">
-        <div className="empty-orbit-ring" />
-        <PolarisMark size={34} />
+      <div className="empty-mark">
+        <PolarisMark size={32} />
       </div>
       <div className="empty-title">{t(message.title)}</div>
       <div className="empty-desc">{t(message.desc, { days: TRASH_RETENTION_DAYS })}</div>

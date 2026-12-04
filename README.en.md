@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.53.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.53.2-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -79,7 +79,7 @@ If you once installed the "all users" build under `C:\Program Files`, uninstall 
 - **Reminders** pop a self-drawn window in the bottom-right corner at the due time; the scheduler targets the next reminder time precisely instead of polling every 30 seconds, and you can complete the task or snooze 10 minutes. Reminders missed while the app was closed fire on the next launch.
 - **Recurring tasks**: daily, weekdays, weekly, monthly, yearly. Completing an instance keeps it and generates the next one. A task can advance from its due date or from its completion date — the latter re-anchors the series at the moment you complete it, so early and late completions both count forward from that day. Reminders keep their offset from the due date, subtasks copy over reset to undone, and tags carry across.
 - **Deletion is undoable.** For six seconds a bottom "Undo" toast waits (hovering or focusing pauses the timer), and `Ctrl Z` works too. Soft-deleted tasks sit in the trash for 30 days with per-item restore. "Delete forever" and "Empty trash" both ask for confirmation, and expired items are purged automatically.
-- **Multi-select and bulk delete**: press and hold a task for about half a second to enter selection with it (or `Ctrl`/`⌘`-click), `Shift`-click to extend, `Ctrl A` to select the current view, `Esc` to exit. The bar at the top deletes every selected task at once, and one undo brings the whole batch back. The trash supports multi-select "Delete permanently" too, with the count spelled out in the confirmation.
+- **Multi-select and bulk delete**: press and hold a task for about half a second to enter selection with it (or `Ctrl`/`⌘`-click), `Shift`-click to extend, `Ctrl A` to select the current view, `Esc` to exit. The bulk bar in the footer deletes every selected task at once, and one undo brings the whole batch back. The trash supports multi-select "Delete permanently" too, with the count spelled out in the confirmation.
 - **Failed writes never vanish silently.** When a save, check-off, delete, undo, or read fails, an error appears at the bottom and any un-persisted change rolls back. It clears after the next successful read or write, or you can dismiss it.
 
 ### Data & Integrations

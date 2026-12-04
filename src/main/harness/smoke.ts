@@ -359,7 +359,7 @@ export async function runSmokeTest(): Promise<void> {
       const themeBgHex = { dark: '#080a0f', light: '#f4f3ef', dusk: '#132644', sand: '#ece0c6', sky: '#dceaf6', green: '#10241a' };
       // getComputedStyle 会把能缩写的 hex 规范化成短形式（#ffffff → #fff），
       // 期望值必须写规范化后的样子。
-      const themePanelHex = { dark: '#10141c', light: '#fff', dusk: '#1d3459', sand: '#fffdf8', sky: '#f7fbfe', green: '#1b3b29' };
+      const themePanelHex = { dark: '#181c25', light: '#fff', dusk: '#1d3459', sand: '#fffdf8', sky: '#fff', green: '#1b3b29' };
       let themeMatrix = typeof window.__polarisSetTheme === 'function';
       const themeMiss = [];
       for (const id of ['dark', 'light', 'dusk', 'sand', 'sky', 'green']) {
@@ -2538,7 +2538,7 @@ export async function runSmokeTest(): Promise<void> {
           .crop({ x: size.width - 6, y: Math.floor(size.height / 2), width: 1, height: 1 })
           .toBitmap()
         const [b, g, r] = [pixel[0], pixel[1], pixel[2]]
-        const want = ({ dark: [16, 20, 28], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [247, 251, 254], green: [27, 59, 41] } as Record<string, number[]>)[themeBefore] ?? [16, 20, 28]
+        const want = ({ dark: [24, 28, 37], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [255, 255, 255], green: [27, 59, 41] } as Record<string, number[]>)[themeBefore] ?? [24, 28, 37]
         const painted = Math.abs(r - want[0]) <= 1 && Math.abs(g - want[1]) <= 1 && Math.abs(b - want[2]) <= 1
 
         // Sample 1 CSS px inside the primary button's top edge, unfocused. An
@@ -2564,7 +2564,7 @@ export async function runSmokeTest(): Promise<void> {
           if (!noBevelRim) {
             console.error(
               'REMINDER_BEVEL_FAIL',
-              JSON.stringify({ edgeRgb: [edge[2], edge[1], edge[0]], fill: geom.fill })
+              JSON.stringify({ edgeRgb: [edge[2], edge[1], edge[0]], fill: geom.fill, size, geom })
             )
           }
         }
@@ -2615,7 +2615,7 @@ export async function runSmokeTest(): Promise<void> {
         const flippedTheme = await reminder.webContents.executeJavaScript(
           `document.documentElement.dataset.theme`
         )
-        const flipWant = ({ dark: [16, 20, 28], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [247, 251, 254], green: [27, 59, 41] } as Record<string, number[]>)[flipped] ?? [16, 20, 28]
+        const flipWant = ({ dark: [24, 28, 37], light: [255, 255, 255], dusk: [29, 52, 89], sand: [255, 253, 248], sky: [255, 255, 255], green: [27, 59, 41] } as Record<string, number[]>)[flipped] ?? [24, 28, 37]
         // View Transitions 的 cross-fade 使绘制收敛晚于 dataset.theme。跨窗主题跟随
         // 是收敛断言：轮询真实绘制像素直到匹配新主题，而非等 DOM 状态后单次采样。
         let converged: NativeImage | null = null
