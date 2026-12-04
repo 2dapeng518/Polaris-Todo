@@ -7,6 +7,8 @@ screenshot*.png
 Thumbs.db
 .zcode/
 .kilo/
+.claude/
+.impeccable/
 AGENTS.md
 CLAUDE.md
 scratch/
@@ -16,6 +18,4 @@ docs/
 build/Polaris.iconset/
 build/icon-canva-preview-*.png
 .alma-snapshots
-.impeccable/critique/
-.impeccable/live/
 .memsearch/
