@@ -215,6 +215,8 @@ export const settings = {
   'settings.backupSpaceOver': '已用 {percent}% · 超出配额',
   'settings.backupSpaceWarning': '接近配额，建议清理旧备份',
   'settings.backupSpacePaused': '已达配额，自动备份已暂停；请到备份列表清理',
+  'settings.backupSpaceNear': '接近上限',
+  'settings.backupSpacePausedShort': '已暂停',
   'settings.backupQuota': '空间配额',
   'settings.backupQuotaHint': '拖动设置自动备份占用上限',
   'settings.backupUnlimited': '不限',

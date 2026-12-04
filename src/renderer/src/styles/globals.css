@@ -67,8 +67,28 @@
   --aurora-opacity: 0.9;
   --noise-opacity: 0.032;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* 圆角阶梯（宽屏方案 v1.1）：sm/md/lg 仅存量过渡，新增件一律用语义名 */
+  --radius-control: 8px;
+  --radius-field: 10px;
+  --radius-card: 14px;
+  --radius-modal: 18px;
+  --radius-chip: 999px;
+
+  /* 控件三档：24 / 28 / 36 */
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 36px;
+
+  /* 测度：列表阅读测度 / 数据视图测度 / 页面左右留白 */
+  --content-max: 960px;
+  --content-max-data: 1120px;
+  --shell-gutter: 32px;
+
+  /* accent 派生层：随主题 --accent-rgb 走，不需要各主题重复定义 */
+  --accent-wash: rgba(var(--accent-rgb), 0.06);
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+  --accent-line: rgba(var(--accent-rgb), 0.32);
+
   --titlebar-height: 48px;
   --sidebar-width: 252px;
   /* 侧栏当前宽度：默认 = 展开宽；app-body.sidebar-collapsed 把它换成图标栏宽。
@@ -128,7 +148,7 @@
   --hover: rgba(20, 18, 15, 0.045);
   --hover-soft: rgba(20, 18, 15, 0.055);
   --hover-strong: rgba(20, 18, 15, 0.07);
-  --selected: rgba(13, 148, 136, 0.09);
+  --selected: rgba(15, 118, 110, 0.09);
   --input-bg: rgba(255, 255, 255, 0.85);
   --scrollbar: rgba(23, 26, 33, 0.16);
   --scrollbar-hover: rgba(23, 26, 33, 0.28);
@@ -226,7 +246,7 @@
   --text-tertiary: #665a4b;
   --accent: #0d6e66;
   --accent-2: #9a3412;
-  --warning: #b45309;
+  --warning: #92400e;
   --danger: #be123c;
   --reminder-primary-text: #ffffff;
   --on-accent: #ffffff;
@@ -283,7 +303,7 @@
   --text-tertiary: #4d6476;
   --accent: #0d6e66;
   --accent-2: #075985;
-  --warning: #b45309;
+  --warning: #92400e;
   --danger: #be123c;
   --reminder-primary-text: #ffffff;
   --on-accent: #ffffff;
@@ -833,7 +853,7 @@ textarea {
   position: absolute;
   z-index: 0;
   inset: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   /* 只靠 9% accent 填充表示选中：再加 1px accent 描边会把导航行读成按钮，
      和「安静的工具」冲突。 */
   background: rgba(var(--accent-rgb), 0.09);
@@ -1249,7 +1269,7 @@ textarea {
   min-width: 0;
   /* grid item 的收缩许可：高度钳到 app-body 行高，内容超出时 main 内部滚。 */
   min-height: 0;
-  padding: var(--space-5) var(--space-6) var(--space-6);
+  padding: var(--space-5) var(--shell-gutter) var(--space-6);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1263,10 +1283,16 @@ textarea {
   flex: 1;
   flex-direction: column;
   width: 100%;
-  max-width: 960px;
+  max-width: var(--content-max);
   /* flex 子项收缩许可：日历月格的高度链经这里钳到视口（同 .main）。 */
   min-height: 0;
   margin: 0 auto;
+}
+
+/* 数据视图（日历 / 矩阵 / 统计）用更大的数据测度；列表与设置保持阅读测度。
+   零 TSX 改动：三个视图都渲染在 .main-inner 内（TaskView 统一承载）。 */
+.main-inner:has(.calendar-view, .matrix-view, .stats-view) {
+  max-width: var(--content-max-data);
 }
 
 /* 滚动内容顶部的柔化带：与页脚渐隐对称，标题和列表行从顶部滚出时不再被
@@ -1334,6 +1360,11 @@ textarea {
   text-overflow: ellipsis;
   text-wrap: balance;
   white-space: nowrap;
+}
+
+/* 中文 34px/600 再收字距会粘笔（同 .detail-title 的处理）。 */
+.view-title:lang(zh) {
+  letter-spacing: 0;
 }
 
 /* 详情栏拖宽 / 窗口缩窄：主栏头部按实际宽度降级。搜索收成图标（aria-label
@@ -1627,7 +1658,7 @@ textarea {
 .progress-label span {
   margin-top: 2px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -3270,7 +3301,7 @@ body.is-resizing .app-body {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-bg);
-  box-shadow: 0 6px 16px rgba(var(--shadow-rgb), 0.1);
+  box-shadow: var(--shadow-1);
 }
 
 .notes-tool-btn {
@@ -3318,7 +3349,7 @@ body.is-resizing .app-body {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--panel-bg);
-  box-shadow: 0 12px 28px rgba(var(--shadow-rgb), 0.28);
+  box-shadow: var(--shadow-2);
 }
 
 .notes-link-popover input {
@@ -3391,7 +3422,7 @@ body.is-resizing .app-body {
 .notes-editor h2,
 .notes-editor h3 {
   margin: 10px 0 6px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -4436,8 +4467,9 @@ body.is-resizing .app-body {
 .meta-tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
-  border-radius: 8px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-chip);
   background: var(--surface-2);
   color: var(--text-secondary);
   font-size: 11px;
@@ -4474,9 +4506,10 @@ body.is-resizing .app-body {
   min-height: 0;
   padding: 12px;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 0;
+  border-radius: var(--radius-card);
   background: var(--surface-1);
+  box-shadow: var(--shadow-1);
 }
 
 .matrix-quadrant-head {
@@ -4541,8 +4574,11 @@ body.matrix-card-dragging * {
 
 /* 拖拽反馈：目标格描边高亮，被拖的卡片/任务半隐。 */
 .matrix-quadrant.is-drop-target {
-  border-color: rgba(var(--accent-rgb), 0.45);
+  /* 卡本身 0 描边，落点用内阴影模拟 1px accent 边界（不占布局、不破坏圆角）。 */
   background: rgba(var(--accent-rgb), 0.04);
+  box-shadow:
+    var(--shadow-1),
+    inset 0 0 0 1px rgba(var(--accent-rgb), 0.45);
 }
 
 .matrix-quadrant.is-dragging {
@@ -4665,7 +4701,7 @@ body.matrix-card-dragging * {
   flex: none;
   color: var(--quadrant-tint, var(--text-tertiary));
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* 浅色底上优先级色偏淡：与任务色点同一套校正（见 .meta-dot 规则）。 */
@@ -4890,7 +4926,7 @@ body.matrix-card-dragging * {
 .matrix-edit-title {
   color: var(--text);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .matrix-edit-quadrant {
@@ -5251,7 +5287,7 @@ body.matrix-card-dragging * {
   gap: 1px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface-1);
 }
 
@@ -5351,7 +5387,7 @@ body.matrix-card-dragging * {
      三行任务仍能完整显示（+N 住日期行，不占 chip 行）。 */
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface-1);
 }
 
@@ -5360,7 +5396,8 @@ body.matrix-card-dragging * {
 }
 
 .calendar-cell.is-today {
-  border-color: var(--accent);
+  border-color: var(--line);
+  background: var(--accent-wash);
 }
 
 .calendar-daynum {
@@ -5417,7 +5454,7 @@ button.calendar-daynum:hover {
   min-width: 0;
   padding: 2px 5px;
   border: none;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--chip-tint);
   color: var(--text);
   font-size: 11px;
@@ -6262,7 +6299,7 @@ button.calendar-daynum:hover {
 }
 
 .timegrid-ghost.is-move {
-  box-shadow: 0 6px 18px rgba(var(--shadow-rgb), 0.35);
+  box-shadow: var(--shadow-2);
 }
 
 .timegrid-now {
@@ -6348,7 +6385,8 @@ button.calendar-daynum:hover {
 }
 
 .multiweek-cell.is-today {
-  border-color: var(--accent);
+  border-color: var(--line);
+  background: var(--accent-wash);
 }
 
 /* ---------- 日历套件 P3：信息层（农历/休班/周数）+ 显示设置 + 筛选 ---------- */
@@ -8657,7 +8695,7 @@ button.calendar-daynum:hover {
 .settings-nav .settings-nav-item.active {
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--text);
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .settings-nav .settings-nav-item.active::before {
@@ -10231,7 +10269,7 @@ button.calendar-daynum:hover {
 .backup-dialog-title {
   color: var(--text);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* 周期 chips：与主题色样同族的选择语言，即点即存（meta），无弹层。
@@ -10292,8 +10330,10 @@ button.calendar-daynum:hover {
    达到 80% 转 warning、100% 转 danger。 */
 .backup-space {
   --bk-ink: var(--accent);
-  padding: 10px 0 4px;
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 4px;
 }
 
 .backup-space.is-warning {
@@ -10306,44 +10346,61 @@ button.calendar-daynum:hover {
 
 .backup-space-head {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .backup-space-title {
   display: inline-flex;
-  flex: none;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
   font-size: 12px;
 }
 
-.backup-space-metric {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
+.backup-space-flag {
+  margin-left: 2px;
+  color: var(--warning);
+  font-size: 11px;
+}
+
+.backup-space-flag::before {
+  margin-right: 4px;
+  color: var(--text-tertiary);
+  content: '·';
+}
+
+.backup-space.is-limit .backup-space-flag {
+  color: var(--danger);
 }
 
 .backup-space-percent {
-  color: var(--bk-ink);
+  color: var(--text);
   font-family: var(--font-mono);
-  font-size: 22px;
-  line-height: 1;
+  font-size: 18px;
+  line-height: 22px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
+.backup-space.is-warning .backup-space-percent {
+  color: var(--warning);
+}
+
+.backup-space.is-limit .backup-space-percent {
+  color: var(--danger);
+}
+
 .backup-space.is-unlimited .backup-space-percent {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .backup-space-amount {
-  min-width: 0;
   overflow: hidden;
+  margin-left: 4px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -10352,12 +10409,11 @@ button.calendar-daynum:hover {
 }
 
 .backup-space-track {
-  position: relative;
-  height: 10px;
-  margin-top: 8px;
+  height: 8px;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--surface-2);
+  background: var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .backup-space-used {
@@ -10365,43 +10421,43 @@ button.calendar-daynum:hover {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: var(--bk-ink);
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--accent) 50%,
+    var(--warning) 82%,
+    var(--danger) 100%
+  );
   transform: scaleX(0);
   transform-origin: left center;
-  transition:
-    transform 360ms var(--ease-out),
-    background-color 220ms var(--ease-out);
+  transition: transform 360ms var(--ease-out);
 }
 
-.backup-space-tick {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 80%;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.55);
+.backup-space.is-warning .backup-space-used {
+  background: var(--warning);
 }
 
-.backup-space-foot {
+.backup-space.is-limit .backup-space-used {
+  background: var(--danger);
+}
+
+.backup-space-quota {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin-top: 6px;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.backup-space-status {
-  font-family: var(--font-mono);
-  font-size: 11px;
+.backup-space-quota-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.backup-space-warning {
-  color: var(--warning);
-}
-
-.backup-space.is-limit .backup-space-warning {
-  color: var(--danger);
+.backup-space-quota-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .backup-quota-row {
@@ -10429,7 +10485,7 @@ button.calendar-daynum:hover {
 }
 
 .backup-quota-slider::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: var(--line);
 }
@@ -10437,7 +10493,7 @@ button.calendar-daynum:hover {
 .backup-quota-slider::-webkit-slider-thumb {
   width: 18px;
   height: 18px;
-  margin-top: -6px;
+  margin-top: -7px;
   border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--accent);
@@ -10467,7 +10523,7 @@ button.calendar-daynum:hover {
   min-width: 48px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   text-align: right;
   white-space: nowrap;
 }
@@ -10475,20 +10531,23 @@ button.calendar-daynum:hover {
 .backup-quota-unlimited {
   flex: none;
   padding: 2px 8px;
-  border: 1px solid var(--line);
+  border: none;
   border-radius: 999px;
-  background: var(--surface-1);
-  color: var(--text-tertiary);
+  background: transparent;
+  color: var(--text-secondary);
   font-size: 11px;
   cursor: default;
+  transition:
+    background-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
 }
 
 .backup-quota-unlimited:hover {
-  color: var(--text-secondary);
+  background: var(--hover);
+  color: var(--text);
 }
 
 .backup-quota-unlimited.is-active {
-  border-color: rgba(var(--accent-rgb), 0.5);
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
 }
@@ -10528,7 +10587,7 @@ button.calendar-daynum:hover {
 .update-title {
   color: var(--text);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .update-subtitle {
@@ -10604,7 +10663,7 @@ button.calendar-daynum:hover {
   margin: 10px 0 4px;
   color: var(--text);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .update-notes-body.rich p {
@@ -10808,7 +10867,7 @@ button.calendar-daynum:hover {
 
 .stats-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -10817,9 +10876,10 @@ button.calendar-daynum:hover {
   align-content: start;
   gap: 5px;
   padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 0;
+  border-radius: var(--radius-card);
   background: var(--surface-1);
+  box-shadow: var(--shadow-1);
 }
 
 .stats-kpi-label {
@@ -10846,9 +10906,10 @@ button.calendar-daynum:hover {
 
 .stats-panel {
   padding: 16px 18px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-card);
   background: var(--surface-1);
+  box-shadow: var(--shadow-1);
 }
 
 .stats-panel-head {
@@ -11401,6 +11462,21 @@ button.calendar-daynum:hover {
 
   .search-trigger kbd {
     display: none;
+  }
+}
+
+/* 宽屏测度（1440 / 1760）：只放宽内容上限，不调字号与密度。
+   必须写在基础 :root 之后——同特异性下后写才生效。 */
+@media (min-width: 1440px) {
+  :root {
+    --content-max: 1040px;
+    --content-max-data: 1280px;
+  }
+}
+
+@media (min-width: 1760px) {
+  :root {
+    --content-max-data: 1440px;
   }
 }
 

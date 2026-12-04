@@ -586,13 +586,22 @@ export function DataSection() {
         >
           <div className="backup-space-head">
             <span className="backup-space-title">
-              <HardDrive size={14} aria-hidden="true" />
+              <HardDrive size={12} aria-hidden="true" />
               {t('settings.backupSpace')}
-            </span>
-            <span className="backup-space-metric">
-              <span className="backup-space-percent">
-                {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaPercent}%`}
-              </span>
+              {quotaState !== 'ok' && (
+                <span
+                  className="backup-space-flag"
+                  title={
+                    quotaState === 'limit'
+                      ? t('settings.backupSpacePaused')
+                      : t('settings.backupSpaceWarning')
+                  }
+                >
+                  {quotaState === 'limit'
+                    ? t('settings.backupSpacePausedShort')
+                    : t('settings.backupSpaceNear')}
+                </span>
+              )}
               <span className="backup-space-amount">
                 {quotaBytes === 0
                   ? t('settings.backupSpaceUnlimited', {
@@ -604,6 +613,9 @@ export function DataSection() {
                     })}
               </span>
             </span>
+            <span className="backup-space-percent">
+              {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaPercent}%`}
+            </span>
           </div>
           <div
             className="backup-space-track"
@@ -614,61 +626,47 @@ export function DataSection() {
             aria-valuenow={quotaBytes > 0 ? autoBackupUsage : undefined}
           >
             <span className="backup-space-used" style={{ transform: `scaleX(${quotaFill / 100})` }} />
-            <span className="backup-space-tick" aria-hidden="true" />
           </div>
-          {quotaState !== 'ok' && (
-            <div className="backup-space-foot">
-              <span className="backup-space-status">
-                {quotaBytes === 0
-                  ? t('settings.backupSpaceNoLimit')
-                  : quotaState === 'limit'
-                    ? t('settings.backupSpaceOver', { percent: quotaPercent })
-                    : t('settings.backupSpacePercent', { percent: quotaPercent })}
+          <div className="backup-space-quota">
+            <div className="backup-space-quota-head">
+              <label className="backup-quota-label" htmlFor="backup-quota-slider">
+                {t('settings.backupQuota')}
+              </label>
+              <span className="backup-quota-value">
+                {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`}
               </span>
-              {quotaState === 'warning' && (
-                <span className="backup-space-warning">{t('settings.backupSpaceWarning')}</span>
-              )}
-              {quotaState === 'limit' && (
-                <span className="backup-space-warning">{t('settings.backupSpacePaused')}</span>
-              )}
             </div>
-          )}
-          <div className="backup-quota-row">
-            <label className="backup-quota-label" htmlFor="backup-quota-slider">
-              {t('settings.backupQuota')}
-            </label>
-            <input
-              id="backup-quota-slider"
-              className="backup-quota-slider"
-              type="range"
-              min={QUOTA_MIN_GB}
-              max={QUOTA_MAX_GB}
-              step={1}
-              value={quotaGB}
-              disabled={quotaBytes === 0}
-              aria-label={t('settings.backupQuota')}
-              aria-valuetext={
-                quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`
-              }
-              title={t('settings.backupQuotaHint')}
-              onChange={(event) => setQuotaBytes(Number(event.target.value) * GIB)}
-              onPointerUp={commitQuotaInput}
-              onKeyUp={commitQuotaInput}
-              onBlur={commitQuotaInput}
-            />
-            <span className="backup-quota-value">
-              {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`}
-            </span>
-            <button
-              type="button"
-              className={`backup-quota-unlimited${quotaBytes === 0 ? ' is-active' : ''}`}
-              aria-pressed={quotaBytes === 0}
-              onClick={toggleQuotaUnlimited}
-            >
-              {t('settings.backupUnlimited')}
-            </button>
+            <div className="backup-space-quota-controls">
+              <input
+                id="backup-quota-slider"
+                className="backup-quota-slider"
+                type="range"
+                min={QUOTA_MIN_GB}
+                max={QUOTA_MAX_GB}
+                step={1}
+                value={quotaGB}
+                disabled={quotaBytes === 0}
+                aria-label={t('settings.backupQuota')}
+                aria-valuetext={
+                  quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaGB} GB`
+                }
+                title={t('settings.backupQuotaHint')}
+                onChange={(event) => setQuotaBytes(Number(event.target.value) * GIB)}
+                onPointerUp={commitQuotaInput}
+                onKeyUp={commitQuotaInput}
+                onBlur={commitQuotaInput}
+              />
+              <button
+                type="button"
+                className={`backup-quota-unlimited${quotaBytes === 0 ? ' is-active' : ''}`}
+                aria-pressed={quotaBytes === 0}
+                onClick={toggleQuotaUnlimited}
+              >
+                {t('settings.backupUnlimited')}
+              </button>
+            </div>
           </div>
-        </div>
+          </div>
         {feedbackFor('autobackup')}
       </section>
 

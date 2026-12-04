@@ -536,6 +536,8 @@ export const en: Messages = {
   'settings.backupSpaceOver': '{percent}% used · over quota',
   'settings.backupSpaceWarning': 'Close to the quota — consider clearing old backups',
   'settings.backupSpacePaused': 'Quota reached — automatic backups are paused; clear old backups to resume',
+  'settings.backupSpaceNear': 'Near limit',
+  'settings.backupSpacePausedShort': 'Paused',
   'settings.backupQuota': 'Space quota',
   'settings.backupQuotaHint': 'Drag to set the automatic backup size limit',
   'settings.backupUnlimited': 'Unlimited',
