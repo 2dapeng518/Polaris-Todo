@@ -11,10 +11,8 @@ AGENTS.md
 CLAUDE.md
 scratch/
 scratch-*/
+docs/
 *.bundle
-docs/asset-atlas/fonts/
-docs/asset-atlas/data/research/
-docs/*证据明细*.json
 build/Polaris.iconset/
 build/icon-canva-preview-*.png
 .alma-snapshots

@@ -27,7 +27,7 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 它也是为键盘准备的——`N` 新建、`Ctrl K` 搜索和切换、`Ctrl 1–8` 换视图。关掉窗口它留在托盘里，需要时按 `Ctrl Alt P`，在任何程序里都能叫出来。
 
 <div align="center">
-<img src="docs/screenshots/main-dark.png" alt="Polaris 主界面 · 夜阑主题" width="860" />
+<img src="screenshots/main-dark.png" alt="Polaris 主界面 · 夜阑主题" width="860" />
 </div>
 
 ## 安装
@@ -120,15 +120,15 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 
 | 任务详情检查器 | 日历视图 |
 |---|---|
-| ![任务详情检查器](docs/screenshots/detail.png) | ![日历视图](docs/screenshots/calendar.png) |
+| ![任务详情检查器](screenshots/detail.png) | ![日历视图](screenshots/calendar.png) |
 
 | 四象限 | 统计回顾 |
 |---|---|
-| ![四象限](docs/screenshots/matrix.png) | ![统计回顾](docs/screenshots/stats.png) |
+| ![四象限](screenshots/matrix.png) | ![统计回顾](screenshots/stats.png) |
 
 | 设置窗口 | 命令面板 |
 |---|---|
-| ![设置窗口](docs/screenshots/settings.png) | ![命令面板](docs/screenshots/palette.png) |
+| ![设置窗口](screenshots/settings.png) | ![命令面板](screenshots/palette.png) |
 
 ## 主题
 
@@ -148,8 +148,8 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 
 | 夜阑 ↔ 昼白 | 暮蓝 ↔ 天蓝 | 松墨 ↔ 暖砂 |
 |---|---|---|
-| ![夜阑](docs/screenshots/theme-dark.png) | ![暮蓝](docs/screenshots/theme-dusk.png) | ![松墨](docs/screenshots/theme-green.png) |
-| ![昼白](docs/screenshots/theme-light.png) | ![天蓝](docs/screenshots/theme-sky.png) | ![暖砂](docs/screenshots/theme-sand.png) |
+| ![夜阑](screenshots/theme-dark.png) | ![暮蓝](screenshots/theme-dusk.png) | ![松墨](screenshots/theme-green.png) |
+| ![昼白](screenshots/theme-light.png) | ![天蓝](screenshots/theme-sky.png) | ![暖砂](screenshots/theme-sand.png) |
 
 ## 快捷键
 
@@ -361,13 +361,13 @@ build/         应用图标与安装包资源
 1. 改代码，用 `npm run dev` 看交互。
 2. 跑 `npm run typecheck`。
 3. 跑 `npm run build && npm run smoke`。动过主题再加 `npm run verify:themes`，动过 `lib/dateTime.ts` 加 `npm run verify:datetime`，动过 `shared/quickAddParse.ts` / `shared/retention.ts` / `shared/mcpClients.ts` 先跑秒级的 `npm run verify:pure` 拿快速反馈。
-4. 要看视觉结果时，先 `POLARIS_HARNESS=1 npm run build` 带 harness 重建（生产构建会把截图代码剥掉，直接截会静默无产出），再 `POLARIS_SHOT=<mode> npx electron .` 把截图写到仓库根目录（模式清单在下面的折叠块里）。截完跑一次 `npm run build` 恢复生产态。验证时记得加 `--user-data-dir` 隔离，别把真实配置目录的主题改掉了。英文截图加 `POLARIS_LOCALE=en`（首启种子和截图选择器都跟着语言走），归档在 `docs/screenshots/en/`，给 `README.en.md` 用。
+4. 要看视觉结果时，先 `POLARIS_HARNESS=1 npm run build` 带 harness 重建（生产构建会把截图代码剥掉，直接截会静默无产出），再 `POLARIS_SHOT=<mode> npx electron .` 把截图写到仓库根目录（模式清单在下面的折叠块里）。截完跑一次 `npm run build` 恢复生产态。验证时记得加 `--user-data-dir` 隔离，别把真实配置目录的主题改掉了。英文截图加 `POLARIS_LOCALE=en`（首启种子和截图选择器都跟着语言走），归档在 `screenshots/en/`，给 `README.en.md` 用。
 5. 发布：递增 `package.json` 版本 → 提交并打附注 tag → **先 push main 和 tag**（不然 electron-builder 可能把 tag 建在旧 HEAD 上）→ 设好 `GH_TOKEN` 跑 `npm run release:win`。发完核对 Release 的三件套齐不齐：`Polaris-Setup-<版本>.exe`、`.blockmap`、`latest.yml`（electron-builder 偶尔会静默漏传，缺哪个用 `gh release upload --clobber` 补）；Release 停在 DRAFT 就用 `gh release edit --draft=false` 转正。
 
 <details>
 <summary><b>POLARIS_SHOT 截图模式清单</b></summary>
 
-模式包括 `detail`、`palette`、`projects`、`reminder`、`reminder-detail`、`settings` / `settings-general` / `settings-data` / `settings-mcp` / `settings-about`（各开设置窗口对应分类页，MCP 那张会临时启用服务拍令牌行与客户端配置卡再恢复）、`sidebar-collapsed`（收起侧栏）、`theme-menu`、`palette-theme`、`toast`、`recurrence`、`parse`、`parse-past`、`parse-notice`、`parse-blocked`、`due-picker`、`due-clear`、`trash` 及各自的 `light-` 变体，另有仅深色的 `trash-confirm`（回收站的彻底删除确认弹窗）、`welcome`（首启欢迎页，六主题选择）与 `scrolled`（列表滚到底部的紧凑标题栏）、`narrow`（先把窗口缩到 1100×800 再截详情栏）、`calendar`（自种八条散布当月的任务，含逾期与一条已完成，截完硬删清场）、`matrix` 与 `stats`（用首启示例数据截四象限与统计），以及 `themes`（逐套截取六主题主视图、展开的主题菜单与主题选择器）、`splash`（逐六主题截取启动页，不触碰主窗口主题）。回收站截图会自种两条已删任务、截完硬删清场。README 里的截图归档在 `docs/screenshots/`。
+模式包括 `detail`、`palette`、`projects`、`reminder`、`reminder-detail`、`settings` / `settings-general` / `settings-data` / `settings-mcp` / `settings-about`（各开设置窗口对应分类页，MCP 那张会临时启用服务拍令牌行与客户端配置卡再恢复）、`sidebar-collapsed`（收起侧栏）、`theme-menu`、`palette-theme`、`toast`、`recurrence`、`parse`、`parse-past`、`parse-notice`、`parse-blocked`、`due-picker`、`due-clear`、`trash` 及各自的 `light-` 变体，另有仅深色的 `trash-confirm`（回收站的彻底删除确认弹窗）、`welcome`（首启欢迎页，六主题选择）与 `scrolled`（列表滚到底部的紧凑标题栏）、`narrow`（先把窗口缩到 1100×800 再截详情栏）、`calendar`（自种八条散布当月的任务，含逾期与一条已完成，截完硬删清场）、`matrix` 与 `stats`（用首启示例数据截四象限与统计），以及 `themes`（逐套截取六主题主视图、展开的主题菜单与主题选择器）、`splash`（逐六主题截取启动页，不触碰主窗口主题）。回收站截图会自种两条已删任务、截完硬删清场。README 里的截图归档在 `screenshots/`。
 
 </details>
 

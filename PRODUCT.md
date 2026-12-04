@@ -63,10 +63,9 @@ Polaris 是一个本地优先的 Windows 11 待办应用：任务存在本机 SQ
 ## Evidence on Hand
 
 - `README.md` / `README.en.md`：功能一览、安装与更新说明、快速添加识别规则，是用户面事实的权威。
-- `docs/screenshots/`：六主题 × 中英文的真实界面截图（主界面、日历、详情、四象限、统计、设置、命令面板等）。
+- `screenshots/`：六主题 × 中英文的真实界面截图（主界面、日历、详情、四象限、统计、设置、命令面板等）。
 - `design-system/polaris-design/SKILL.md` 与 `references/`：视觉决策权威（一颗四角星、一个青绿信号色、夜冷墨日暖瓷、Manrope/Inter/Noto Sans SC/Geist Mono）。
 - `build/brand/`：品牌标透明 PNG（logo/mark × light/dark），`build/icon.png|ico|icns`：程序图标。
-- `docs/日历套件实施计划-2026-11-25.md`：日历套件实施计划。
 - 不存在：用户访谈、客户案例、付费/定价数据、性能基准；未来工作不得编造。
 
 ## Product Principles
