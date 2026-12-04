@@ -580,21 +580,29 @@ export function DataSection() {
             ))}
           </div>
         </div>
-        <div className={`backup-space is-${quotaState}`} data-backup-usage-state={quotaState}>
+        <div
+          className={`backup-space is-${quotaState}${quotaBytes === 0 ? ' is-unlimited' : ''}`}
+          data-backup-usage-state={quotaState}
+        >
           <div className="backup-space-head">
             <span className="backup-space-title">
               <HardDrive size={14} aria-hidden="true" />
               {t('settings.backupSpace')}
             </span>
-            <span className="backup-space-amount">
-              {quotaBytes === 0
-                ? t('settings.backupSpaceUnlimited', {
-                    used: formatBackupSize(autoBackupUsage)
-                  })
-                : t('settings.backupSpaceUsed', {
-                    used: formatBackupSize(autoBackupUsage),
-                    quota: formatBackupSize(quotaBytes)
-                  })}
+            <span className="backup-space-metric">
+              <span className="backup-space-percent">
+                {quotaBytes === 0 ? t('settings.backupUnlimited') : `${quotaPercent}%`}
+              </span>
+              <span className="backup-space-amount">
+                {quotaBytes === 0
+                  ? t('settings.backupSpaceUnlimited', {
+                      used: formatBackupSize(autoBackupUsage)
+                    })
+                  : t('settings.backupSpaceUsed', {
+                      used: formatBackupSize(autoBackupUsage),
+                      quota: formatBackupSize(quotaBytes)
+                    })}
+              </span>
             </span>
           </div>
           <div
@@ -605,10 +613,8 @@ export function DataSection() {
             aria-valuemax={quotaBytes > 0 ? quotaBytes : undefined}
             aria-valuenow={quotaBytes > 0 ? autoBackupUsage : undefined}
           >
-            <span
-              className="backup-space-used"
-              style={{ transform: `scaleX(${quotaFill / 100})` }}
-            />
+            <span className="backup-space-used" style={{ transform: `scaleX(${quotaFill / 100})` }} />
+            <span className="backup-space-tick" aria-hidden="true" />
           </div>
           {quotaState !== 'ok' && (
             <div className="backup-space-foot">

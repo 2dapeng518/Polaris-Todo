@@ -10291,15 +10291,24 @@ button.calendar-daynum:hover {
 /* 备份空间：用量条宽度随配额/用量变化做 360ms 过渡；滑块拖动时拇指放大，
    达到 80% 转 warning、100% 转 danger。 */
 .backup-space {
+  --bk-ink: var(--accent);
   padding: 10px 0 4px;
   border-top: 1px solid var(--line);
 }
 
+.backup-space.is-warning {
+  --bk-ink: var(--warning);
+}
+
+.backup-space.is-limit {
+  --bk-ink: var(--danger);
+}
+
 .backup-space-head {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
 }
 
 .backup-space-title {
@@ -10309,6 +10318,27 @@ button.calendar-daynum:hover {
   gap: 6px;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.backup-space-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.backup-space-percent {
+  color: var(--bk-ink);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.backup-space.is-unlimited .backup-space-percent {
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 
 .backup-space-amount {
@@ -10322,10 +10352,11 @@ button.calendar-daynum:hover {
 }
 
 .backup-space-track {
-  height: 8px;
+  position: relative;
+  height: 10px;
   margin-top: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--surface-2);
 }
 
@@ -10334,7 +10365,7 @@ button.calendar-daynum:hover {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--bk-ink);
   transform: scaleX(0);
   transform-origin: left center;
   transition:
@@ -10342,20 +10373,13 @@ button.calendar-daynum:hover {
     background-color 220ms var(--ease-out);
 }
 
-.backup-space.is-warning .backup-space-used {
-  background: var(--warning);
-}
-
-.backup-space.is-limit .backup-space-used {
-  background: var(--danger);
-}
-
-.backup-space.is-warning .backup-space-amount {
-  color: var(--warning);
-}
-
-.backup-space.is-limit .backup-space-amount {
-  color: var(--danger);
+.backup-space-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .backup-space-foot {
