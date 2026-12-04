@@ -672,7 +672,7 @@ textarea {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 7px 0 0 7px;
@@ -695,7 +695,7 @@ textarea {
   display: grid;
   place-items: center;
   width: 24px;
-  height: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-left: 1px solid var(--line);
@@ -1029,7 +1029,7 @@ textarea {
 
 .project-form input {
   width: 100%;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1913,7 +1913,7 @@ textarea {
 .qa-tag-input {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1938,7 +1938,7 @@ textarea {
 
 .qa-tag-save {
   flex: none;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   border: 0;
   border-radius: 6px;
@@ -2178,7 +2178,7 @@ textarea {
   right: 0;
   left: 0;
   z-index: 1;
-  height: 30px;
+  height: 28px;
   padding: 0 16px;
   overflow: hidden;
   color: var(--text-tertiary);
@@ -2696,7 +2696,7 @@ textarea {
   flex: none;
   place-items: center;
   width: 26px;
-  height: 26px;
+  height: 24px;
   margin-top: -2px;
   padding: 0;
   border: 0;
@@ -3149,7 +3149,7 @@ body.is-resizing .app-body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -3203,7 +3203,7 @@ body.is-resizing .app-body {
 /* 次要动作降为 ghost：「今天 18:00」只是快捷设置，「已提醒」是状态而不是
    按钮——状态用 accent 点表示，不再做成第三个胶囊。 */
 .detail-action-ghost {
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border-color: transparent;
   background: transparent;
@@ -3355,7 +3355,7 @@ body.is-resizing .app-body {
 .notes-link-popover input {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -3373,7 +3373,7 @@ body.is-resizing .app-body {
 
 .notes-link-popover button {
   flex: none;
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: 0;
   border-radius: 6px;
@@ -3698,7 +3698,7 @@ body.is-resizing .app-body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: 24px;
   padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -4140,7 +4140,7 @@ body.is-resizing .app-body {
 
 .checklist-add {
   width: 100%;
-  height: 26px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -5083,7 +5083,7 @@ body.matrix-card-dragging * {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -5312,7 +5312,7 @@ body.matrix-card-dragging * {
   align-items: center;
   justify-content: center;
   width: 26px;
-  height: 26px;
+  height: 24px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-1);
@@ -5338,7 +5338,7 @@ body.matrix-card-dragging * {
 }
 
 .calendar-today {
-  height: 26px;
+  height: 24px;
   margin-left: auto;
   padding: 0 10px;
   border: 1px solid var(--line);
@@ -5667,7 +5667,7 @@ button.calendar-daynum:hover {
   align-items: center;
   justify-content: center;
   width: 26px;
-  height: 26px;
+  height: 24px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface-1);
@@ -5924,7 +5924,7 @@ button.calendar-daynum:hover {
 .calendar-year-label {
   display: inline-flex;
   align-items: center;
-  height: 26px;
+  height: 24px;
   padding: 0 4px;
   color: var(--text);
   font-family: var(--font-display);
@@ -6616,7 +6616,7 @@ button.calendar-daynum:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 26px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -6643,7 +6643,7 @@ button.calendar-daynum:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -6891,7 +6891,7 @@ button.calendar-daynum:hover {
 
 .detail-tags .detail-tag-input {
   width: 100%;
-  height: 26px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -7047,7 +7047,7 @@ button.calendar-daynum:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 0;
   border-radius: 6px;
@@ -8061,7 +8061,7 @@ button.calendar-daynum:hover {
 .empty-cta {
   display: inline-flex;
   align-items: center;
-  height: 32px;
+  height: 28px;
   margin-top: 20px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
@@ -11471,6 +11471,19 @@ button.calendar-daynum:hover {
   :root {
     --content-max: 1040px;
     --content-max-data: 1280px;
+  }
+
+  /* 宽屏详情上限：视口 − 侧栏 − 主区保底 720。窄于 1440 时沿用基础公式
+     min(720px, 100vw−640)，1280 窗口仍可拖到 640。侧栏收窄时用
+     --sidebar-width-current 自动跟随，不硬编码 252。 */
+  .detail-pane-wide {
+    width: clamp(320px, var(--detail-width, 360px), min(720px, calc(100vw - var(--sidebar-width-current) - 720px)));
+  }
+
+  .detail-resize {
+    right: calc(
+      clamp(320px, var(--detail-width, 360px), min(720px, calc(100vw - var(--sidebar-width-current) - 720px))) - 3px
+    );
   }
 }
 

@@ -10,9 +10,26 @@ export const DETAIL_WIDTH_MIN = 320
 export const DETAIL_WIDTH_MAX = 720
 // 主区（侧栏 + 任务区）保底宽度：窗口再窄，详情也不该把任务列表挤没。
 const MAIN_MIN_WIDTH = 640
+// 宽屏（≥1440）改用「视口 − 侧栏 − 主区 720」：避免 1440 下详情拖到 720
+// 时主区只剩 468。窄于 1440 仍走原 640 保底（1280 窗口可拖到 640）。
+const WIDE_VIEWPORT = 1440
+const WIDE_MAIN_MIN_WIDTH = 720
+const SIDEBAR_WIDTH = 252
+const SIDEBAR_COLLAPSED = 60
 
-export function clampDetailWidth(value: number, viewport = window.innerWidth): number {
-  const max = Math.max(DETAIL_WIDTH_MIN, Math.min(DETAIL_WIDTH_MAX, viewport - MAIN_MIN_WIDTH))
+function currentSidebarWidth(): number {
+  const body = document.querySelector('.app-body')
+  return body?.classList.contains('sidebar-collapsed') ? SIDEBAR_COLLAPSED : SIDEBAR_WIDTH
+}
+
+export function clampDetailWidth(
+  value: number,
+  viewport = window.innerWidth,
+  sidebarWidth = currentSidebarWidth()
+): number {
+  const budget =
+    viewport >= WIDE_VIEWPORT ? viewport - sidebarWidth - WIDE_MAIN_MIN_WIDTH : viewport - MAIN_MIN_WIDTH
+  const max = Math.max(DETAIL_WIDTH_MIN, Math.min(DETAIL_WIDTH_MAX, budget))
   return Math.round(Math.min(max, Math.max(DETAIL_WIDTH_MIN, value)))
 }
 
