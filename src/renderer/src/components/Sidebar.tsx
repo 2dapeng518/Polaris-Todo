@@ -20,7 +20,7 @@ import type { AppView, Project } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useT } from '../stores/useLocaleStore'
-import { isTodayOrOverdue, isUpcoming } from '../lib/dates'
+import { taskTimeBucket } from '../lib/dates'
 import { useMinuteTick } from '../lib/useMinuteTick'
 import { useSidebarStore } from '../stores/useSidebarStore'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -93,8 +93,8 @@ export function Sidebar() {
   const counts = useMemo<Record<AppView, number>>(() => {
     const completedCount = tasks.length - activeTasks.length
     return {
-      today: activeTasks.filter((task) => isTodayOrOverdue(task.dueAt)).length,
-      upcoming: activeTasks.filter((task) => isUpcoming(task.dueAt)).length,
+      today: activeTasks.filter((task) => taskTimeBucket(task) === 'today').length,
+      upcoming: activeTasks.filter((task) => taskTimeBucket(task) === 'upcoming').length,
       calendar: activeTasks.filter((task) => task.dueAt).length,
       all: activeTasks.length,
       completed: completedCount,

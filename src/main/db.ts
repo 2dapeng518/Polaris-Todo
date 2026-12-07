@@ -1455,13 +1455,15 @@ export function updateTask(input: UpdateTaskInput): UpdateTaskResult {
     next.dueAt && next.remindAt
       ? new Date(next.dueAt).getTime() - new Date(next.remindAt).getTime()
       : null
-  const maxReminderOffset = 7 * 24 * 60 * 60 * 1000
+  // 提醒按「相对截止的偏移」继承，正负都保留：提前提醒与截止后补提醒都是
+  // 用户明确设过的语义；不再用 7 天上限静默丢掉远期提醒。但若算出来的新
+  // 提醒时刻已经过去（长提前量遇上短周期），不能留给调度器立即补弹一条
+  // 用户从未等到的提醒——那一刻已过就不设。
+  const spawnedRemindMs =
+    nextDate && reminderOffset !== null ? nextDate.getTime() - reminderOffset : null
   const spawnedRemindAt =
-    nextDate &&
-    reminderOffset !== null &&
-    reminderOffset >= 0 &&
-    reminderOffset <= maxReminderOffset
-      ? new Date(nextDate.getTime() - reminderOffset).toISOString()
+    spawnedRemindMs !== null && spawnedRemindMs > Date.now()
+      ? new Date(spawnedRemindMs).toISOString()
       : null
   const storedRule = completingRecurrence ? null : next.recurrenceRule
   const now = new Date().toISOString()

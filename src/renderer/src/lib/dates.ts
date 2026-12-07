@@ -14,6 +14,24 @@ export function isUpcoming(value: string | null): boolean {
   return isAfter(new Date(value), endOfDay(new Date()))
 }
 
+export type TaskTimeBucket = 'today' | 'upcoming' | 'none'
+
+/**
+ * 时间视图的归属：有截止看截止；没有截止但有提醒看提醒；两者都没有 = none。
+ * 截止优先——有截止的任务不会因为提醒日期再出现在另一个视图。
+ * 过去的时间（截止或提醒）都归「今天」，但提醒本身不产生逾期语义。
+ */
+export function taskTimeBucket(
+  task: { dueAt: string | null; remindAt: string | null },
+  now: Date = new Date()
+): TaskTimeBucket {
+  const anchor = task.dueAt ?? task.remindAt
+  if (!anchor) return 'none'
+  const date = new Date(anchor)
+  if (Number.isNaN(date.getTime())) return 'none'
+  return date.getTime() <= endOfDay(now).getTime() ? 'today' : 'upcoming'
+}
+
 export function isOverdue(value: string | null, allDay = false): boolean {
   if (!value) return false
   const date = new Date(value)

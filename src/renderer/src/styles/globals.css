@@ -113,11 +113,27 @@
   --space-3xl: 64px;
   --space-4xl: 96px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --font-ui: "Inter Variable", "Noto Sans SC Variable", "Segoe UI Variable Text",
-    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   --font-display: "Manrope Variable", "Noto Sans SC Variable", "Segoe UI Variable Display",
     "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", "Noto Sans SC Variable", "Cascadia Code", "Consolas", monospace;
+
+  /* 字阶：全应用只用这 14 档，font-size 一律引用 token（verify:type 守这条）。
+     9/10 只给拉丁字母与数字（键帽、图表轴、日历网格数字），中文不小于 11px；
+     字重只有 400 / 500 / 600 三档。 */
+  --type-2xs: 9px; /* 键帽、时间轴时刻 */
+  --type-xs: 10px; /* 数字角标、图表轴、年格与迷你月历数字 */
+  --type-sm: 11px; /* Caption / Label / Mono Metric / 元数据 */
+  --type-compact: 12px; /* 菜单行、控件值、次级控件文字 */
+  --type-body-sm: 13px; /* 导航、设置行、正文小、日历 chip */
+  --type-body: 14px; /* 任务标题、正文、命令面板输入 */
+  --type-lead: 15px; /* 对话框标题、品牌、紧凑标题、备注正文 */
+  --type-title: 16px; /* 卡片 / 空态标题、备注 h3、窗口标题 */
+  --type-subhead: 18px; /* 子标题、提醒标题、备注 h2 */
+  --type-page: 20px; /* 设置页标题、备注 h1、小组件标题 */
+  --type-heading: 24px; /* 详情标题、欢迎标题、沉浸备注 h2 */
+  --type-display-sm: 28px; /* 窄头部标题、沉浸备注 h1 */
+  --type-metric: 30px; /* 统计 KPI */
+  --type-display: 34px; /* 视图标题 */
 }
 
 [data-theme="light"] {
@@ -448,8 +464,8 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -485,7 +501,7 @@ textarea {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-decoration: none;
   transform: translateY(calc(-100% - 16px));
   transition: transform 120ms var(--ease-out);
@@ -646,8 +662,8 @@ textarea {
 .brand-name {
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--type-title);
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -797,7 +813,7 @@ textarea {
   gap: 8px;
   padding: 8px 10px 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -806,7 +822,7 @@ textarea {
 .nav-label-count {
   margin-left: auto;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   opacity: 0.7;
 }
 
@@ -822,7 +838,7 @@ textarea {
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   text-align: left;
   cursor: default;
   transition:
@@ -889,7 +905,7 @@ textarea {
 .nav-count {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -928,7 +944,7 @@ textarea {
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   text-align: left;
   cursor: default;
 }
@@ -1035,7 +1051,7 @@ textarea {
   border-radius: 8px;
   background: var(--input-bg);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   transition:
     border-color 0.16s,
     box-shadow 0.16s var(--ease-out);
@@ -1084,7 +1100,7 @@ textarea {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   cursor: default;
 }
 
@@ -1258,7 +1274,7 @@ textarea {
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   line-height: 1;
 }
@@ -1346,7 +1362,7 @@ textarea {
   margin-bottom: 6px;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1357,9 +1373,9 @@ textarea {
   overflow: hidden;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 34px;
+  font-size: var(--type-display);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   text-overflow: ellipsis;
   text-wrap: balance;
@@ -1378,7 +1394,7 @@ textarea {
 }
 
 .view-header.is-narrow .view-title {
-  font-size: 28px;
+  font-size: var(--type-display-sm);
 }
 
 .view-header.is-narrow .header-actions {
@@ -1401,7 +1417,7 @@ textarea {
 }
 
 .view-header.is-narrow .progress-label strong {
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 头部 + 快速添加整体：作为 IntersectionObserver 的观测块，滚动离开主区后
@@ -1492,7 +1508,7 @@ textarea {
   flex: none;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -1502,7 +1518,7 @@ textarea {
   min-width: 0;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1562,7 +1578,7 @@ textarea {
 }
 
 .view-compact-actions .progress-label strong {
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .view-compact-actions .progress-label span {
@@ -1592,7 +1608,7 @@ textarea {
   border-radius: 10px;
   background: var(--surface-2);
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   text-align: left;
   cursor: default;
   transition:
@@ -1620,7 +1636,7 @@ textarea {
   border-radius: 5px;
   background: var(--surface-1);
   color: var(--text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-2xs);
   letter-spacing: 0.04em;
 }
 
@@ -1654,7 +1670,7 @@ textarea {
 .progress-label strong {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1662,7 +1678,7 @@ textarea {
 .progress-label span {
   margin-top: 2px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -1752,7 +1768,7 @@ textarea {
   border-radius: 7px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
   transition:
@@ -1780,7 +1796,7 @@ textarea {
   outline: 0;
   background: transparent;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 
 .quick-add input::placeholder {
@@ -1795,7 +1811,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 快速添加右端的日期入口：日历 = 选择器，箭头 = 预设菜单。两者都是幽灵图标按钮，
@@ -1841,8 +1857,8 @@ textarea {
   border-radius: 7px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 9px;
-  font-weight: 700;
+  font-size: var(--type-2xs);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 14px;
   text-align: center;
@@ -1894,7 +1910,7 @@ textarea {
 
 .qa-quick-label {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.2;
 }
 
@@ -1923,7 +1939,7 @@ textarea {
 .qa-menu-label {
   padding: 4px 8px 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -1947,7 +1963,7 @@ textarea {
   background: var(--input-bg);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-compact);
   outline: 0;
   transition:
     border-color 0.16s,
@@ -1972,7 +1988,7 @@ textarea {
   /* 浮层内的提交：accent tint + accent 文字，不在小卡里压实心深色块。 */
   background: rgba(var(--accent-rgb), 0.14);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
   transition:
@@ -2080,7 +2096,7 @@ textarea {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
   transition: background 0.16s;
@@ -2111,7 +2127,7 @@ textarea {
 .qa-menu-empty {
   padding: 6px 8px 10px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .qa-menu-check {
@@ -2149,7 +2165,7 @@ textarea {
 .qa-lead {
   flex: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0.04em;
 }
 
@@ -2159,7 +2175,7 @@ textarea {
   min-width: 0;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2192,7 +2208,7 @@ textarea {
   border-radius: var(--radius-sm);
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: pointer;
   transition:
     color 0.16s,
@@ -2228,7 +2244,7 @@ textarea {
   border: 1px dashed var(--line);
   border-radius: var(--radius-sm);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2236,7 +2252,7 @@ textarea {
 .qa-empty {
   flex: none;
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .qa-toggle {
@@ -2244,7 +2260,7 @@ textarea {
   border: 0;
   background: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: pointer;
 }
 
@@ -2262,7 +2278,7 @@ textarea {
   padding: 0 16px;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 30px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2314,7 +2330,7 @@ textarea {
   padding: 10px 12px 9px;
   border-bottom: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2376,7 +2392,7 @@ textarea {
   background: var(--hover-strong);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0;
 }
 
@@ -2424,7 +2440,7 @@ textarea {
 .view-menu-group {
   padding: 6px 8px 2px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -2440,7 +2456,7 @@ textarea {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
 }
@@ -2488,7 +2504,7 @@ textarea {
 
 .footer-bulk .bulk-count {
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -2505,7 +2521,7 @@ textarea {
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
@@ -2549,7 +2565,9 @@ textarea {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 14px;
+  /* 纵向 8px：两条文字的列表要的是扫描密度，不是留白。横向保持 14px，
+     给勾选框与右侧操作留出命中区。 */
+  padding: 8px 14px;
   border: 1px solid transparent;
   border-radius: 8px;
   transition:
@@ -2559,9 +2577,9 @@ textarea {
      layout 动画不再逐行量全表）。DOM 结构不变，焦点/查询语义保持原样。
      contain-intrinsic-block-size 是「内容盒」的占位估计（实测确认 padding
      与边框由盒模型另加，不占估计额度）：标题行 21（14px × 1.5）+ meta
-     间距 4 + meta 行 16.5（11px × 1.5）= 41.5px。常规档加 padding 28 +
-     边框 2 → 整行占位 71.5px；紧凑档（≤620px）padding 16 + 边框 2 →
-     整行自动 59.5px——同一个估计两档都对，无需媒体查询另给值。
+     间距 4 + meta 行 16.5（11px × 1.5）= 41.5px。常规档加 padding 16 +
+     边框 2 → 整行占位 59.5px；紧凑档（≤620px）padding 12 + 边框 2 →
+     整行自动 55.5px——同一个估计两档都对，无需媒体查询另给值。
      带标签 chip（+2px 内边距）或标题折行的行会更高——auto 关键字让浏览器
      记住每行上次实测尺寸，渲染一次后占位即被真实值取代，滚动锚定不跳。
      宽度由 flex 拉伸决定，所以只给块轴估计，不给宽度。 */
@@ -2636,7 +2654,7 @@ textarea {
   -webkit-line-clamp: 3;
   overflow: hidden;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -2654,7 +2672,7 @@ textarea {
   gap: 10px;
   margin-top: 4px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 时间是一行元数据里最该先被读到的信息，比项目名/标签亮一档；逾期再压
@@ -2826,7 +2844,7 @@ textarea {
   border-radius: 8px;
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
   transition: background 0.16s;
 }
@@ -2844,7 +2862,7 @@ textarea {
   border-radius: 8px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
   transition:
     color 0.16s,
@@ -2867,7 +2885,7 @@ textarea {
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   cursor: default;
   transition:
     border-color 0.2s,
@@ -3046,8 +3064,9 @@ body.is-resizing .app-body {
   min-width: 0;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--type-compact);
+  /* 面包屑不是标题：500 让位给下方的分区头（13/600）与任务标题。 */
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3072,7 +3091,7 @@ body.is-resizing .app-body {
   width: 76px;
   min-height: 20px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
 }
 
@@ -3093,7 +3112,7 @@ body.is-resizing .app-body {
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: default;
@@ -3149,7 +3168,7 @@ body.is-resizing .app-body {
   background: transparent;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: var(--type-heading);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -3183,7 +3202,7 @@ body.is-resizing .app-body {
   gap: 6px;
   margin: 6px 0 10px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -3239,7 +3258,7 @@ body.is-resizing .app-body {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
   transition:
@@ -3312,7 +3331,7 @@ body.is-resizing .app-body {
   border-radius: 8px;
   background: rgba(var(--accent-rgb), 0.07);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .detail-completed-at .phosphor-icon {
@@ -3446,7 +3465,7 @@ body.is-resizing .app-body {
   background: var(--input-bg);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--type-compact);
   outline: 0;
 }
 
@@ -3463,7 +3482,7 @@ body.is-resizing .app-body {
   border-radius: 6px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
 }
@@ -3478,7 +3497,7 @@ body.is-resizing .app-body {
   border-radius: 8px;
   background: transparent;
   color: var(--text);
-  font-size: 14.5px;
+  font-size: var(--type-lead);
   line-height: 1.75;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -3511,15 +3530,15 @@ body.is-resizing .app-body {
 }
 
 .notes-editor h1 {
-  font-size: 20px;
+  font-size: var(--type-page);
 }
 
 .notes-editor h2 {
-  font-size: 17px;
+  font-size: var(--type-subhead);
 }
 
 .notes-editor h3 {
-  font-size: 15.5px;
+  font-size: var(--type-title);
 }
 
 .notes-editor p {
@@ -3551,7 +3570,7 @@ body.is-resizing .app-body {
   border-radius: 8px;
   background: var(--surface-1);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
   line-height: 1.6;
   white-space: pre-wrap;
 }
@@ -3561,7 +3580,7 @@ body.is-resizing .app-body {
   border-radius: 4px;
   background: var(--hover-strong);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .notes-editor pre code {
@@ -3664,7 +3683,7 @@ body.is-resizing .app-body {
   height: 38px;
   padding: 0 20px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   letter-spacing: 0.04em;
 }
 
@@ -3723,7 +3742,7 @@ body.is-resizing .app-body {
   margin: 0 auto;
   padding: 24px 16px 32px;
   overflow-y: auto;
-  font-size: 18px;
+  font-size: var(--type-subhead);
   line-height: 1.9;
   background: transparent;
 }
@@ -3734,15 +3753,15 @@ body.is-resizing .app-body {
 }
 
 .notes-immersive-body .notes-editor h1 {
-  font-size: 28px;
+  font-size: var(--type-display-sm);
 }
 
 .notes-immersive-body .notes-editor h2 {
-  font-size: 24px;
+  font-size: var(--type-heading);
 }
 
 .notes-immersive-body .notes-editor h3 {
-  font-size: 20px;
+  font-size: var(--type-page);
 }
 
 /* ---------- attachments ---------- */
@@ -3751,7 +3770,8 @@ body.is-resizing .app-body {
    drop 事件仍落在下面的 detail-body 上）。 */
 
 .detail-attachments {
-  margin-top: 12px;
+  /* 内容分区的呼吸：分区头要比字段名更像「一块内容的入口」。 */
+  margin-top: var(--space-5);
 }
 
 .detail-attachments-head {
@@ -3774,7 +3794,7 @@ body.is-resizing .app-body {
 .attachment-count {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3788,7 +3808,7 @@ body.is-resizing .app-body {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
   transition:
@@ -3813,7 +3833,7 @@ body.is-resizing .app-body {
   margin: 6px 0 0;
   padding: 6px 0;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -3925,7 +3945,7 @@ body.is-resizing .app-body {
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
 }
@@ -3945,7 +3965,7 @@ body.is-resizing .app-body {
   flex: none;
   margin-left: auto;
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3973,7 +3993,7 @@ body.is-resizing .app-body {
   border-radius: 7px;
   background: rgba(var(--danger-rgb), 0.08);
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -4008,7 +4028,7 @@ body.is-resizing .app-body {
   border: 2px dashed rgba(var(--accent-rgb), 0.5);
   background: rgba(var(--accent-rgb), 0.07);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   pointer-events: none;
 }
@@ -4048,7 +4068,7 @@ body.is-resizing .app-body {
   justify-content: space-between;
   gap: 16px;
   color: rgba(255, 255, 255, 0.78);
-  font-size: 11.5px;
+  font-size: var(--type-sm);
 }
 
 .attachment-lightbox-name {
@@ -4091,7 +4111,7 @@ body.is-resizing .app-body {
    排序固定为添加顺序（sort_order 由 DB 递增，MVP 不做重排）。 */
 
 .detail-checklist {
-  margin-top: 12px;
+  margin-top: var(--space-5);
 }
 
 .detail-checklist-head {
@@ -4103,7 +4123,7 @@ body.is-resizing .app-body {
 
 .checklist-progress {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4165,7 +4185,7 @@ body.is-resizing .app-body {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.5;
   transition:
     box-shadow 0.16s var(--ease-out),
@@ -4230,7 +4250,8 @@ body.is-resizing .app-body {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  /* 输入区与字段值同档（13px），和 12px 的按钮/标签明确分开。 */
+  font-size: var(--type-body-sm);
   transition:
     box-shadow 0.16s var(--ease-out),
     background 0.16s;
@@ -4345,7 +4366,7 @@ body.is-resizing .app-body {
 .detail-row-label,
 .detail-field-label {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -4356,16 +4377,26 @@ body.is-resizing .app-body {
   gap: 6px;
   min-width: 0;
   color: var(--text);
-  font-size: 12px;
-  /* 时间读数与列表行 .meta-time 同一套字：Geist Mono + tabular；
-     中文会自动回退 Noto Sans SC，不受等宽字形影响。12px 而非 13px：
-     等宽数字比 Inter 宽，13px 会把「已逾期 · 11月12日 18:00」挤出省略号。 */
-  font-family: var(--font-mono);
+  /* 文本值（重复规则、选项）走 UI 13px；时间读数单独用 mono 12px。 */
+  font-size: var(--type-body-sm);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
+/* 时间读数与列表行 .meta-time 同一套字：Geist Mono + tabular；中文会自动
+   回退 Noto Sans SC。12px 而非 13px：等宽数字比 Inter 宽，13px 会把
+   「已逾期 · 11月12日 18:00」+ 相对时间 + 箭头挤出省略号。 */
+.detail-row-value.is-temporal {
+  font-family: var(--font-mono);
+  font-size: var(--type-compact);
+}
+
+/* 空值占位（添加时间 / 添加提醒）不是数据，退回 UI 13px tertiary，
+   与左侧 11/600 的字段名明确分开。 */
 .detail-row-value.muted {
   color: var(--text-tertiary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-sm);
 }
 
 .detail-row-main {
@@ -4380,7 +4411,7 @@ body.is-resizing .app-body {
 .detail-row-relative {
   flex: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -4400,7 +4431,7 @@ body.is-resizing .app-body {
   border-radius: 6px;
   background: rgba(var(--accent-rgb), 0.06);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .detail-divider {
@@ -4409,10 +4440,12 @@ body.is-resizing .app-body {
   background: var(--line);
 }
 
+/* 内容分区头（附件 / 子任务）：比字段名大一档、亮一档，靠 24px 上边距
+   和字号/颜色双重区分；字段名仍是 11/600 tertiary 的安静标签列。 */
 .detail-group-label {
   margin-bottom: 6px;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -4437,7 +4470,7 @@ body.is-resizing .app-body {
   flex: none;
   width: 28px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .repeat-field .detail-chips {
@@ -4464,7 +4497,7 @@ body.is-resizing .app-body {
   border-radius: 6px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--type-body);
   line-height: 1;
   cursor: default;
 }
@@ -4482,7 +4515,7 @@ body.is-resizing .app-body {
   min-width: 24px;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -4493,18 +4526,20 @@ body.is-resizing .app-body {
   gap: 6px;
 }
 
+/* Chip 是「选项/标记」而不是按钮：999px 胶囊 + 11/600，和 8px 圆角、
+   12/600 的按钮形成形状与字号双重区分。24px 仍是 WCAG 2.5.8 的最小命中区。 */
 .detail-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 9px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--type-sm);
+  font-weight: 600;
   cursor: default;
   transition:
     color 0.16s,
@@ -4556,7 +4591,7 @@ body.is-resizing .app-body {
   border-radius: var(--radius-chip);
   background: var(--surface-2);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -4693,13 +4728,13 @@ body.matrix-card-dragging * {
 }
 
 .matrix-quadrant-title {
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-weight: 600;
   color: var(--text);
 }
 
 .matrix-quadrant-hint {
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
 }
 
@@ -4712,8 +4747,8 @@ body.matrix-card-dragging * {
   border-radius: 999px;
   background: var(--hover-soft);
   color: var(--text-tertiary);
-  /* 与应用其余微字号（11px）对齐：10.5 是全局唯一离格值。 */
-  font-size: 11px;
+  /* 计数与元数据同档（11px），tabular-nums 防位数变化时抖动。 */
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -4738,7 +4773,7 @@ body.matrix-card-dragging * {
   flex: 1;
   place-items: center;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--type-compact);
   color: var(--text-tertiary);
 }
 
@@ -4784,7 +4819,7 @@ body.matrix-card-dragging * {
 .matrix-quadrant-num {
   flex: none;
   color: var(--quadrant-tint, var(--text-tertiary));
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
 }
 
@@ -4883,7 +4918,7 @@ body.matrix-card-dragging * {
 .matrix-menu-group {
   padding: 6px 8px 2px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -4898,7 +4933,7 @@ body.matrix-card-dragging * {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
 }
@@ -4937,7 +4972,7 @@ body.matrix-card-dragging * {
   max-width: 84px;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4963,7 +4998,7 @@ body.matrix-card-dragging * {
 .matrix-submenu-title {
   padding: 4px 8px 6px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -4972,7 +5007,7 @@ body.matrix-card-dragging * {
 .matrix-group-label {
   padding: 2px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -5009,7 +5044,7 @@ body.matrix-card-dragging * {
 
 .matrix-edit-title {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
 }
 
@@ -5022,7 +5057,7 @@ body.matrix-card-dragging * {
   border-radius: 999px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .matrix-edit-form {
@@ -5034,7 +5069,7 @@ body.matrix-card-dragging * {
 
 .matrix-edit-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .matrix-edit-control {
@@ -5058,7 +5093,7 @@ body.matrix-card-dragging * {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     color 0.16s,
@@ -5129,7 +5164,7 @@ body.matrix-card-dragging * {
   border-radius: 7px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     color 0.16s,
@@ -5173,7 +5208,7 @@ body.matrix-card-dragging * {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition: border-color 0.16s;
 }
@@ -5226,7 +5261,7 @@ body.matrix-card-dragging * {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
 }
@@ -5282,7 +5317,7 @@ body.matrix-card-dragging * {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   outline: none;
   transition: border-color 0.16s;
 }
@@ -5301,13 +5336,13 @@ body.matrix-card-dragging * {
 
 .matrix-add-hint {
   color: var(--warning);
-  font-size: 10px;
+  font-size: var(--type-sm);
 }
 
 /* 提交失败回执：与主快速添加的 .quick-add-note.error 同一语言（danger tint）。 */
 .matrix-add-note {
   color: var(--danger);
-  font-size: 10px;
+  font-size: var(--type-sm);
 }
 
 .matrix-add-row {
@@ -5321,7 +5356,7 @@ body.matrix-card-dragging * {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     border-color 0.16s,
@@ -5353,7 +5388,7 @@ body.matrix-card-dragging * {
   max-width: 60%;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5416,7 +5451,7 @@ body.matrix-card-dragging * {
   min-width: 96px;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 600;
   color: var(--text);
 }
@@ -5429,7 +5464,7 @@ body.matrix-card-dragging * {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     border-color 0.16s,
@@ -5449,7 +5484,7 @@ body.matrix-card-dragging * {
 
 .calendar-weekdays span {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
 }
 
@@ -5486,7 +5521,7 @@ body.matrix-card-dragging * {
 
 .calendar-daynum {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -5541,7 +5576,7 @@ button.calendar-daynum:hover {
   border-radius: 3px;
   background: var(--chip-tint);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--type-sm);
   /* 1.4 而不是默认 1.5：月格高度按视口均分，三行 chip 需要这 1.6px/行。 */
   line-height: 1.4;
   text-align: left;
@@ -5589,7 +5624,7 @@ button.calendar-daynum:hover {
   padding: 0 4px;
   overflow: hidden;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -5615,7 +5650,7 @@ button.calendar-daynum:hover {
   border: 1px dashed var(--line);
   border-radius: 8px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .calendar-event-time {
@@ -5623,7 +5658,7 @@ button.calendar-daynum:hover {
   min-width: 38px;
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .calendar-event-dot {
@@ -5646,7 +5681,7 @@ button.calendar-daynum:hover {
   max-width: 140px;
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5695,7 +5730,7 @@ button.calendar-daynum:hover {
 
 .calendar-more {
   padding-left: 5px;
-  font-size: 10px;
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
@@ -5722,7 +5757,7 @@ button.calendar-daynum:hover {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     background 0.16s,
@@ -5819,7 +5854,7 @@ button.calendar-daynum:hover {
 }
 
 .mini-month-label {
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -5850,7 +5885,7 @@ button.calendar-daynum:hover {
 
 .mini-month-weekdays span {
   text-align: center;
-  font-size: 10px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
 }
 
@@ -5880,7 +5915,7 @@ button.calendar-daynum:hover {
 
 .mini-month-daynum {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-xs);
   color: var(--text-secondary);
 }
 
@@ -5922,7 +5957,7 @@ button.calendar-daynum:hover {
 }
 
 .calendar-list-head span:first-child {
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -5937,14 +5972,14 @@ button.calendar-daynum:hover {
 }
 
 .calendar-empty-title {
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .calendar-empty-desc {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--type-compact);
   color: var(--text-tertiary);
 }
 
@@ -5972,7 +6007,7 @@ button.calendar-daynum:hover {
 
 .calendar-jump-yearnum {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-weight: 600;
 }
 
@@ -5988,7 +6023,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
 }
 
@@ -6012,7 +6047,7 @@ button.calendar-daynum:hover {
   padding: 0 4px;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -6036,7 +6071,7 @@ button.calendar-daynum:hover {
   background: none;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: left;
@@ -6057,7 +6092,7 @@ button.calendar-daynum:hover {
 .year-weekdays {
   margin-bottom: 3px;
   color: var(--text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-sm);
   text-align: center;
 }
 
@@ -6069,7 +6104,7 @@ button.calendar-daynum:hover {
   min-width: 0;
   border-radius: 5px;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: var(--type-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   cursor: default;
@@ -6101,7 +6136,7 @@ button.calendar-daynum:hover {
 .year-cell.is-today {
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* 今天 + 键盘焦点时让位内描边，避免 accent 双环（同 .dp-day 的规则）。 */
@@ -6164,7 +6199,7 @@ button.calendar-daynum:hover {
   justify-content: flex-end;
   padding: 0 6px 2px 0;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
 }
 
 .timegrid-dayhead {
@@ -6178,7 +6213,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   /* 表头点击即钻取到那天的日视图，指针提示可点。 */
   cursor: pointer;
 }
@@ -6192,7 +6227,7 @@ button.calendar-daynum:hover {
   height: 22px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .timegrid-dayhead.is-today .timegrid-dayhead-num {
@@ -6245,7 +6280,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--type-sm);
   text-align: left;
   cursor: default;
 }
@@ -6282,7 +6317,7 @@ button.calendar-daynum:hover {
   right: 8px;
   transform: translateY(-6px);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
@@ -6347,7 +6382,7 @@ button.calendar-daynum:hover {
 
 .timegrid-block-time {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--type-2xs);
   color: var(--text-tertiary);
   white-space: nowrap;
 }
@@ -6355,7 +6390,7 @@ button.calendar-daynum:hover {
 .timegrid-block-title {
   overflow: hidden;
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -6430,7 +6465,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: var(--surface-1);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--type-sm);
   outline: none;
 }
 
@@ -6440,7 +6475,7 @@ button.calendar-daynum:hover {
 
 .timegrid-create-range {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
 }
 
@@ -6462,6 +6497,12 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   cursor: default;
+}
+
+/* 日号是 flex 子项，默认 stretch 会把今天的 20px 徽章拉成整行色带；
+   显式靠左，保持与月格一致的圆形/短胶囊。 */
+.multiweek-cell > .calendar-daynum {
+  align-self: flex-start;
 }
 
 .multiweek-cell.is-anchor {
@@ -6504,7 +6545,7 @@ button.calendar-daynum:hover {
 .calendar-lunar {
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6519,8 +6560,9 @@ button.calendar-daynum:hover {
   margin-left: auto;
   padding: 0 3px;
   border-radius: 4px;
-  font-size: 9px;
-  line-height: 1.4;
+  font-size: var(--type-sm);
+  /* 9px→11px 后收紧行高，角标总高与旧版几乎一致，不挤占月格最后一行。 */
+  line-height: 1.1;
 }
 
 .calendar-holiday-badge.is-holiday {
@@ -6691,7 +6733,7 @@ button.calendar-daynum:hover {
   justify-content: center;
   padding-top: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-xs);
   color: var(--text-tertiary);
   opacity: 0.75;
 }
@@ -6706,7 +6748,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     border-color 0.16s,
@@ -6744,7 +6786,7 @@ button.calendar-daynum:hover {
   border: none;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   outline: none;
 }
 
@@ -6771,7 +6813,7 @@ button.calendar-daynum:hover {
 .calendar-display-title {
   margin-bottom: 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -6786,7 +6828,7 @@ button.calendar-daynum:hover {
 
 .calendar-display-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .calendar-filter {
@@ -6810,7 +6852,7 @@ button.calendar-daynum:hover {
 .calendar-filter-group {
   padding: 6px 8px 2px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -6825,7 +6867,7 @@ button.calendar-daynum:hover {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: left;
   cursor: default;
 }
@@ -6981,7 +7023,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-body-sm);
   transition:
     background 0.16s,
     box-shadow 0.16s var(--ease-out);
@@ -7062,7 +7104,7 @@ button.calendar-daynum:hover {
   border-radius: 0;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 500;
   cursor: default;
   transition:
@@ -7137,7 +7179,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
   transition:
     color 0.16s,
@@ -7152,7 +7194,7 @@ button.calendar-daynum:hover {
 
 .detail-esc {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .detail-esc kbd {
@@ -7161,7 +7203,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface-1);
-  font-size: 9px;
+  font-size: var(--type-2xs);
 }
 
 .detail-popover {
@@ -7184,7 +7226,7 @@ button.calendar-daynum:hover {
 .detail-popover-title {
   margin-bottom: 8px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -7229,7 +7271,7 @@ button.calendar-daynum:hover {
 
 .detail-time-allday-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .detail-popover-foot {
@@ -7255,7 +7297,7 @@ button.calendar-daynum:hover {
 .detail-popover-note {
   margin-top: 8px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -7268,7 +7310,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-align: left;
   cursor: default;
 }
@@ -7291,7 +7333,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
 }
 
@@ -7345,7 +7387,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: rgba(var(--danger-rgb), 0.06);
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -7372,7 +7414,7 @@ button.calendar-daynum:hover {
 .dp-num {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -7380,7 +7422,7 @@ button.calendar-daynum:hover {
 .dp-unit {
   margin: 0 1px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .dp-today {
@@ -7390,7 +7432,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
   transition:
     color 0.16s,
@@ -7440,7 +7482,7 @@ button.calendar-daynum:hover {
   height: 16px;
   margin-top: var(--space-xs);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 16px;
   text-align: center;
 }
@@ -7466,7 +7508,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-variant-numeric: tabular-nums;
   cursor: default;
   transition:
@@ -7590,7 +7632,7 @@ button.calendar-daynum:hover {
   background: transparent;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   font-variant-numeric: tabular-nums;
   text-align: center;
   outline: 0;
@@ -7605,14 +7647,14 @@ button.calendar-daynum:hover {
 .dp-colon {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 .dp-meridiem {
   position: absolute;
   right: var(--space-sm);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   pointer-events: none;
 }
 
@@ -7724,7 +7766,7 @@ button.calendar-daynum:hover {
   outline: 0;
   background: transparent;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--type-body);
 }
 
 .command-input::placeholder {
@@ -7736,7 +7778,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-2xs);
 }
 
 .command-list {
@@ -7750,7 +7792,7 @@ button.calendar-daynum:hover {
 .command-section {
   padding: 10px 10px 4px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -7804,7 +7846,7 @@ button.calendar-daynum:hover {
 
 .command-title {
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -7816,7 +7858,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
   font-weight: 500;
   vertical-align: 1px;
 }
@@ -7824,7 +7866,7 @@ button.calendar-daynum:hover {
 .command-subtitle {
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -7834,12 +7876,12 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 4px;
   color: var(--text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-2xs);
 }
 
 .command-enter {
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   opacity: 0;
 }
 
@@ -7850,7 +7892,7 @@ button.calendar-daynum:hover {
 .command-empty {
   padding: 36px 16px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: center;
 }
 
@@ -7861,7 +7903,7 @@ button.calendar-daynum:hover {
   padding: 8px 14px;
   border-top: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .command-footer kbd {
@@ -7870,7 +7912,7 @@ button.calendar-daynum:hover {
   padding: 1px 4px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--type-2xs);
 }
 
 .command-brand {
@@ -7936,7 +7978,7 @@ button.calendar-daynum:hover {
   align-items: center;
   gap: 6px;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -7970,9 +8012,9 @@ button.calendar-daynum:hover {
   text-wrap: balance;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--type-subhead);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.35;
 }
 
@@ -7984,7 +8026,7 @@ button.calendar-daynum:hover {
   min-width: 0;
   margin-top: 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 写失败的可见槽：与 meta 同行高，颜色用 warning，不新增行高。 */
@@ -8010,7 +8052,7 @@ button.calendar-daynum:hover {
   height: 34px;
   padding: 0 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   -webkit-app-region: no-drag;
 }
@@ -8077,7 +8119,7 @@ button.calendar-daynum:hover {
   flex: 1;
   place-items: center;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .reminder-empty {
@@ -8090,13 +8132,13 @@ button.calendar-daynum:hover {
 
 .reminder-empty-title {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
 }
 
 .reminder-empty-desc {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .reminder-empty .reminder-secondary {
@@ -8158,9 +8200,9 @@ button.calendar-daynum:hover {
 
 .empty-title {
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--type-title);
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
   text-wrap: balance;
 }
 
@@ -8168,7 +8210,7 @@ button.calendar-daynum:hover {
   max-width: 300px;
   margin-top: 6px;
   color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.65;
   text-wrap: pretty;
 }
@@ -8185,7 +8227,7 @@ button.calendar-daynum:hover {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: default;
   transition:
@@ -8221,7 +8263,7 @@ button.calendar-daynum:hover {
   padding: 14px 12px 0;
   border-top: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 条件渐隐带：中段滚动时列表行在状态栏上方 40px 内溶进背景色（行高
@@ -8252,7 +8294,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface-1);
-  font-size: 9px;
+  font-size: var(--type-2xs);
 }
 
 .footer-brand {
@@ -8287,7 +8329,7 @@ button.calendar-daynum:hover {
   }
 
   .view-title {
-    font-size: 24px;
+    font-size: var(--type-heading);
   }
 
   .quick-add-shell {
@@ -8318,8 +8360,8 @@ button.calendar-daynum:hover {
 
   .task-item {
     /* 窗口化占位（基态 41.5px）是内容盒估计，这里的 padding 收紧后
-       整行占位自动从 71.5px 变 59.5px，无需另给 contain-intrinsic 值。 */
-    padding: 8px 10px;
+       整行占位自动从 59.5px 变 55.5px，无需另给 contain-intrinsic 值。 */
+    padding: 6px 10px;
   }
 
   .view-footer {
@@ -8368,7 +8410,7 @@ button.calendar-daynum:hover {
   justify-content: center;
   gap: 16px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .loading-star {
@@ -8510,8 +8552,8 @@ button.calendar-daynum:hover {
   margin: 22px 0 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
+  font-size: var(--type-heading);
+  font-weight: 600;
   animation: splash-word 550ms var(--ease-out) 950ms both;
 }
 
@@ -8528,7 +8570,7 @@ button.calendar-daynum:hover {
 .splash-poem-line {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.7;
   letter-spacing: 0.14em;
   text-indent: 0.14em;
@@ -8542,7 +8584,7 @@ button.calendar-daynum:hover {
 .splash-poem-by {
   margin-top: 6px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   letter-spacing: 0.08em;
   animation: splash-fade-up 450ms var(--ease-out) 1500ms both;
 }
@@ -8560,7 +8602,7 @@ button.calendar-daynum:hover {
 .splash-status {
   margin-top: 24px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   animation: splash-fade-up 450ms var(--ease-out) 1400ms both;
 }
 
@@ -8570,7 +8612,7 @@ button.calendar-daynum:hover {
   margin-top: 24px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-align: center;
   animation: splash-fade-up 450ms var(--ease-out) 1500ms both;
 }
@@ -8681,7 +8723,7 @@ button.calendar-daynum:hover {
     0 18px 50px rgba(var(--shadow-rgb), 0.3),
     inset 0 1px 0 var(--inner-highlight);
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   pointer-events: auto;
 }
 
@@ -8713,7 +8755,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
 }
 
@@ -8727,7 +8769,7 @@ button.calendar-daynum:hover {
   border-radius: 4px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--type-2xs);
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -8798,7 +8840,7 @@ button.calendar-daynum:hover {
   padding: 0 10px;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: var(--type-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -8864,7 +8906,7 @@ button.calendar-daynum:hover {
   border-radius: 7px;
   background: var(--surface-1);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .calendar-add-url {
@@ -8882,7 +8924,7 @@ button.calendar-daynum:hover {
   border-radius: 7px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .calendar-source {
@@ -8916,7 +8958,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-sm);
 }
 
 .calendar-source-actions {
@@ -8948,7 +8990,7 @@ button.calendar-daynum:hover {
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -8969,16 +9011,17 @@ button.calendar-daynum:hover {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: var(--type-page);
   font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 /* 每页统一说明：设置没有保存按钮，避免用户来回找。 */
 .settings-page-hint {
   margin: calc(-1 * var(--space-1)) 0 var(--space-1);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -8997,7 +9040,7 @@ button.calendar-daynum:hover {
   margin-top: 10px;
   margin-bottom: 4px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -9040,13 +9083,13 @@ button.calendar-daynum:hover {
 
 .settings-row-title {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 .settings-row-desc {
   margin-top: 1px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -9073,7 +9116,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition: background 0.16s;
 }
@@ -9114,7 +9157,7 @@ button.calendar-daynum:hover {
   padding: 6px 8px;
   border-radius: 7px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   white-space: nowrap;
   cursor: default;
   user-select: none;
@@ -9246,7 +9289,7 @@ button.calendar-daynum:hover {
 .theme-option-name {
   max-width: 100%;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -9260,7 +9303,7 @@ button.calendar-daynum:hover {
 .settings-theme-desc-line {
   margin: 8px 0 4px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -9291,7 +9334,7 @@ button.calendar-daynum:hover {
   gap: 8px;
   padding: 2px 6px 8px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -9374,13 +9417,13 @@ button.calendar-daynum:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
 }
 
 .theme-menu-family {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 400;
 }
 
@@ -9389,20 +9432,20 @@ button.calendar-daynum:hover {
   padding: 7px 6px 2px;
   border-top: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.45;
 }
 
 .settings-error {
   margin-top: 8px;
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .settings-hint {
   margin-top: 8px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .backup-btn {
@@ -9416,7 +9459,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     border-color 0.16s,
@@ -9479,7 +9522,7 @@ button.calendar-daynum:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .auto-backup-when {
@@ -9487,7 +9530,7 @@ button.calendar-daynum:hover {
   min-width: 0;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9496,7 +9539,7 @@ button.calendar-daynum:hover {
 .auto-backup-size {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* 旧 JSON 与完整 ZIP 同列表：明确标出哪份含附件，避免导入后才发现缺失。 */
@@ -9506,7 +9549,7 @@ button.calendar-daynum:hover {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
 }
 
@@ -9519,7 +9562,7 @@ button.calendar-daynum:hover {
   flex: none;
   height: 26px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: var(--type-sm);
   border-radius: 6px;
 }
 
@@ -9579,7 +9622,7 @@ button.calendar-daynum:hover {
   background: var(--surface-1);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 30px;
   white-space: nowrap;
   overflow: hidden;
@@ -9632,7 +9675,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--hover);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   line-height: 1.5;
 }
@@ -9654,7 +9697,7 @@ button.calendar-daynum:hover {
 .mcp-intro {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   line-height: 1.6;
   text-wrap: pretty;
 }
@@ -9707,7 +9750,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
   transition:
     background 0.16s,
@@ -9728,7 +9771,7 @@ button.calendar-daynum:hover {
 .mcp-config-path {
   margin-top: 9px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -9757,7 +9800,7 @@ button.calendar-daynum:hover {
   overflow: hidden;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -9768,7 +9811,7 @@ button.calendar-daynum:hover {
   border: none;
   background: none;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;
@@ -9789,7 +9832,7 @@ button.calendar-daynum:hover {
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.6;
   white-space: pre;
   max-height: 240px;
@@ -9801,7 +9844,7 @@ button.calendar-daynum:hover {
 .mcp-config-foot {
   margin: 8px 0 10px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -9816,7 +9859,7 @@ button.calendar-daynum:hover {
 .about-credit-row {
   display: flex;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -9833,7 +9876,7 @@ button.calendar-daynum:hover {
 .about-credit-note {
   margin-top: 2px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
 }
 
@@ -9842,7 +9885,7 @@ button.calendar-daynum:hover {
   display: block;
   margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* ---------- 设置窗口「关于」页 ---------- */
@@ -9870,8 +9913,8 @@ button.calendar-daynum:hover {
 
 .about-brand-name {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--type-subhead);
+  font-weight: 600;
 }
 
 .about-brand-sep {
@@ -9884,7 +9927,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--hover-strong);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-secondary);
 }
 
@@ -9925,7 +9968,7 @@ button.calendar-daynum:hover {
 .settings-dataloc-title {
   flex: none;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   white-space: nowrap;
 }
 
@@ -9935,14 +9978,14 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--hover-strong);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .settings-dataloc-path {
   min-width: 0;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9955,7 +9998,7 @@ button.calendar-daynum:hover {
 /* 数据位置卡正文：本地优先的承诺不再只活在 title 里。 */
 .settings-dataloc-privacy {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -9972,7 +10015,7 @@ button.calendar-daynum:hover {
 .settings-row-btn-sm {
   height: 24px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .settings-dataloc-copy {
@@ -10059,14 +10102,14 @@ button.calendar-daynum:hover {
   min-width: 0;
   gap: 2px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 /* 全局行状态：已注册 / 已关闭 / 被占用；错误时换危险色，但有文字不靠颜色。 */
 .shortcut-status {
   overflow: hidden;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -10105,7 +10148,7 @@ button.calendar-daynum:hover {
   background: var(--surface-2);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .shortcut-row-actions {
@@ -10156,7 +10199,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .shortcut-recorder.is-error {
@@ -10173,7 +10216,7 @@ button.calendar-daynum:hover {
   border: 0;
   background: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: default;
@@ -10187,7 +10230,7 @@ button.calendar-daynum:hover {
 .shortcut-row-error {
   flex-basis: 100%;
   color: var(--danger);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 /* ---------- confirm dialog ---------- */
@@ -10220,7 +10263,7 @@ button.calendar-daynum:hover {
 .confirm-message {
   margin: 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.7;
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -10284,7 +10327,7 @@ button.calendar-daynum:hover {
   gap: 10px;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -10293,15 +10336,16 @@ button.calendar-daynum:hover {
   margin: 18px 0 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: var(--type-heading);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .welcome-lede {
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.65;
   text-wrap: pretty;
 }
@@ -10309,7 +10353,7 @@ button.calendar-daynum:hover {
 .welcome-samples-note {
   margin: 4px 0 0;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -10317,7 +10361,7 @@ button.calendar-daynum:hover {
 .welcome-theme-label {
   margin: 22px 0 0;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
 }
@@ -10331,7 +10375,7 @@ button.calendar-daynum:hover {
 .welcome-theme-hint {
   margin: 8px 0 0;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -10348,7 +10392,7 @@ button.calendar-daynum:hover {
   height: 32px;
   padding: 0 13px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: default;
 }
 
@@ -10389,7 +10433,7 @@ button.calendar-daynum:hover {
 
 .backup-dialog-title {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
 }
 
@@ -10407,7 +10451,7 @@ button.calendar-daynum:hover {
 .backup-interval-label {
   flex: none;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .backup-interval-chips {
@@ -10428,7 +10472,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -10465,7 +10509,7 @@ button.calendar-daynum:hover {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -10519,13 +10563,13 @@ button.calendar-daynum:hover {
   align-items: center;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .backup-space-flag {
   margin-left: 2px;
   color: var(--warning);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .backup-space-flag::before {
@@ -10541,10 +10585,10 @@ button.calendar-daynum:hover {
 .backup-space-percent {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 18px;
+  font-size: var(--type-subhead);
   line-height: 22px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .backup-space.is-warning .backup-space-percent {
@@ -10557,7 +10601,7 @@ button.calendar-daynum:hover {
 
 .backup-space.is-unlimited .backup-space-percent {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 .backup-space-amount {
@@ -10565,7 +10609,7 @@ button.calendar-daynum:hover {
   margin-left: 4px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -10632,7 +10676,7 @@ button.calendar-daynum:hover {
 .backup-quota-label {
   flex: none;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .backup-quota-slider {
@@ -10685,7 +10729,7 @@ button.calendar-daynum:hover {
   min-width: 48px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-compact);
   text-align: right;
   white-space: nowrap;
 }
@@ -10697,7 +10741,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
   transition:
     background-color 160ms var(--ease-out),
@@ -10748,14 +10792,14 @@ button.calendar-daynum:hover {
 
 .update-title {
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--type-lead);
   font-weight: 600;
 }
 
 .update-subtitle {
   margin-top: -8px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .update-versions {
@@ -10763,7 +10807,7 @@ button.calendar-daynum:hover {
   align-items: center;
   gap: 10px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 .update-version-old {
@@ -10786,7 +10830,7 @@ button.calendar-daynum:hover {
 
 .update-notes-label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .update-notes-body {
@@ -10797,7 +10841,7 @@ button.calendar-daynum:hover {
   border-radius: 10px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
@@ -10824,7 +10868,7 @@ button.calendar-daynum:hover {
 .update-notes-body.rich h6 {
   margin: 10px 0 4px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
 }
 
@@ -10860,7 +10904,7 @@ button.calendar-daynum:hover {
   border-radius: 4px;
   background: rgba(var(--accent-rgb), 0.08);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
 }
 
 .update-notes-body.rich blockquote {
@@ -10890,7 +10934,7 @@ button.calendar-daynum:hover {
   justify-content: space-between;
   gap: 12px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -10931,7 +10975,7 @@ button.calendar-daynum:hover {
   border-radius: 10px;
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .update-actions {
@@ -10950,7 +10994,7 @@ button.calendar-daynum:hover {
   border: none;
   background: none;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: default;
 }
 
@@ -10979,7 +11023,7 @@ button.calendar-daynum:hover {
   border-radius: 8px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   white-space: nowrap;
   cursor: default;
   transition:
@@ -11046,7 +11090,7 @@ button.calendar-daynum:hover {
 
 .stats-kpi-label {
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -11054,7 +11098,7 @@ button.calendar-daynum:hover {
 .stats-kpi-value {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 30px;
+  font-size: var(--type-metric);
   font-weight: 500;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -11062,7 +11106,7 @@ button.calendar-daynum:hover {
 
 .stats-kpi-hint {
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.45;
 }
 
@@ -11104,7 +11148,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -11143,7 +11187,7 @@ button.calendar-daynum:hover {
   padding-top: 18px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: right;
@@ -11229,7 +11273,7 @@ button.calendar-daynum:hover {
   transform: translateX(-50%);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   pointer-events: none;
@@ -11290,7 +11334,7 @@ button.calendar-daynum:hover {
   position: absolute;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   pointer-events: none;
@@ -11317,7 +11361,7 @@ button.calendar-daynum:hover {
 .stats-zero p {
   margin: 0;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .stats-zero-action {
@@ -11327,7 +11371,7 @@ button.calendar-daynum:hover {
   border-radius: 999px;
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   cursor: pointer;
   transition:
     color 0.16s var(--ease-out),
@@ -11346,7 +11390,7 @@ button.calendar-daynum:hover {
   padding: 8px 2px 0;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   text-align: center;
 }
 
@@ -11371,7 +11415,7 @@ button.calendar-daynum:hover {
   gap: 6px;
   padding-top: 9px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: pointer;
   list-style: none;
 }
@@ -11383,7 +11427,7 @@ button.calendar-daynum:hover {
 .stats-data summary::before {
   content: '▸';
   color: var(--text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-xs);
   transition: transform 0.16s var(--ease-out);
 }
 
@@ -11408,7 +11452,7 @@ button.calendar-daynum:hover {
 .stats-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: var(--type-compact);
   font-variant-numeric: tabular-nums;
 }
 
@@ -11454,7 +11498,7 @@ button.calendar-daynum:hover {
   border: 0;
   background: transparent;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--type-sm);
   line-height: 1.55;
 }
 
@@ -11481,7 +11525,7 @@ button.calendar-daynum:hover {
   gap: 6px;
   min-width: 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
 }
 
 .stats-dist-name > span:last-child {
@@ -11518,7 +11562,7 @@ button.calendar-daynum:hover {
 .stats-dist-count {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -11563,12 +11607,12 @@ button.calendar-daynum:hover {
   }
 
   .stats-y-axis {
-    font-size: 10px;
+    font-size: var(--type-xs);
   }
 
   .stats-chart-axis {
     gap: 1px;
-    font-size: 10px;
+    font-size: var(--type-xs);
   }
 
   /* 30 天在窄窗把 5 天刻度降为 10 天，避免日期标签互相压住。 */
@@ -11741,7 +11785,7 @@ html[data-window='widget'] body {
 }
 
 .widget-eyebrow {
-  font-size: 11.5px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
   letter-spacing: 0.01em;
 }
@@ -11755,22 +11799,24 @@ html[data-window='widget'] body {
 
 .widget-title {
   font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 650;
+  font-size: var(--type-page);
+  font-weight: 600;
   letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--text);
 }
 
 .widget-count {
   font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 700;
+  font-size: var(--type-page);
+  font-weight: 600;
+  line-height: 1.3;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 
 .widget-count-unit {
-  font-size: 11.5px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
 }
 
@@ -11797,7 +11843,7 @@ html[data-window='widget'] body {
   padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -11852,7 +11898,7 @@ html[data-window='widget'] body {
 .widget-menu-title {
   padding: 4px 8px 6px;
   color: var(--text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-sm);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -11869,7 +11915,7 @@ html[data-window='widget'] body {
   border-radius: 6px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: pointer;
 }
 
@@ -12009,7 +12055,7 @@ html[data-window='widget'] body {
 }
 
 .widget-task-title {
-  font-size: 13px;
+  font-size: var(--type-body-sm);
   line-height: 1.35;
   color: var(--text);
   overflow: hidden;
@@ -12024,7 +12070,7 @@ html[data-window='widget'] body {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
 }
 
@@ -12067,16 +12113,16 @@ html[data-window='widget'] body {
   padding: 20px;
   text-align: center;
   color: var(--text-tertiary);
-  font-size: 12.5px;
+  font-size: var(--type-body-sm);
 }
 
 .widget-empty-title {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--type-body-sm);
 }
 
 .widget-empty-hint {
-  font-size: 11.5px;
+  font-size: var(--type-sm);
 }
 
 .widget-empty-action {
@@ -12086,7 +12132,7 @@ html[data-window='widget'] body {
   border-radius: var(--radius-control);
   background: rgba(var(--accent-rgb), 0.14);
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -12115,7 +12161,7 @@ html[data-window='widget'] body {
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--type-compact);
   cursor: pointer;
 }
 
@@ -12142,7 +12188,7 @@ html[data-window='widget'] body {
 .widget-foot-meta {
   min-width: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--type-sm);
   color: var(--text-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -12154,7 +12200,7 @@ html[data-window='widget'] body {
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--type-compact);
   font-weight: 600;
   cursor: pointer;
 }

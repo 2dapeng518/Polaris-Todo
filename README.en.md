@@ -13,7 +13,7 @@
 
 Dark like ink, light like paper · one teal signal color · your data stays on your own machine
 
-[![Version](https://img.shields.io/badge/version-0.55.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.56.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -76,8 +76,8 @@ If you once installed the "all users" build under `C:\Program Files`, uninstall 
   The Time row sets a planned start and end (the end never precedes the start, and moving one end keeps the duration) plus an all-day flag. All-day looks at the date only and ignores clock times; turning it off restores them. Notes are rich text: the toolbar sits at the top of the box with headings, bold, italic, underline, strikethrough, highlight, checklists, lists, quotes, code, and links. The first button enters immersive writing — full window, toolbar pinned at the bottom, Esc to exit. Pasted content goes through DOMPurify, and CSV export strips the formatting tags.
 - **Attachments**: drop files into the detail pane, paste a screenshot, or click "Add attachment" to pick several. Images show as thumbnails and open in a lightbox with name and size; other files show name and size and open in their default app. The limits are 20 MB per file and 20 files per task. Files live under `attachments/` in the data folder, move with the data folder, and are cleaned up when a task is deleted for good (or expires from the trash). Recurring instances don't inherit attachments; full ZIP backups and automatic backups include attachments, while CSV / ICS exports and legacy JSON backups don't carry attachment bytes.
 - **Subtasks**: a lightweight step list at the bottom of the detail pane. Enter keeps adding, each row checks off, renames inline, and deletes immediately. Task rows show "2/5"-style progress. A subtask is just a title and a done state; parent completion and subtask completion don't drive each other.
-- **Reminders** pop a self-drawn window in the bottom-right corner at the due time; the scheduler targets the next reminder time precisely instead of polling every 30 seconds, and you can complete the task or snooze 10 minutes. Reminders missed while the app was closed fire on the next launch.
-- **Recurring tasks**: daily, weekdays, weekly, monthly, yearly. Completing an instance keeps it and generates the next one. A task can advance from its due date or from its completion date — the latter re-anchors the series at the moment you complete it, so early and late completions both count forward from that day. Reminders keep their offset from the due date, subtasks copy over reset to undone, and tags carry across.
+- **Reminders** pop a self-drawn window in the bottom-right corner at the due time; the scheduler targets the next reminder time precisely instead of polling every 30 seconds, and you can complete the task or snooze 10 minutes. Reminders missed while the app was closed fire on the next launch. A reminder doesn't move a due-dated task between views; a task with no due date but a reminder is bucketed by its reminder time into Today or Upcoming, under a separate "Reminders only" group, never marked overdue, and counted in today's progress.
+- **Recurring tasks**: daily, weekdays, weekly, monthly, yearly. Completing an instance keeps it and generates the next one. A task can advance from its due date or from its completion date — the latter re-anchors the series at the moment you complete it, so early and late completions both count forward from that day. Reminders keep their offset from the due date (a reminder moment already past is not replayed), subtasks copy over reset to undone, and tags carry across.
 - **Deletion is undoable.** For six seconds a bottom "Undo" toast waits (hovering or focusing pauses the timer), and `Ctrl Z` works too. Soft-deleted tasks sit in the trash for 30 days with per-item restore. "Delete forever" and "Empty trash" both ask for confirmation, and expired items are purged automatically.
 - **Multi-select and bulk delete**: press and hold a task for about half a second to enter selection with it (or `Ctrl`/`⌘`-click), `Shift`-click to extend, `Ctrl A` to select the current view, `Esc` to exit. The bulk bar in the footer deletes every selected task at once, and one undo brings the whole batch back. The trash supports multi-select "Delete permanently" too, with the count spelled out in the confirmation.
 - **Failed writes never vanish silently.** When a save, check-off, delete, undo, or read fails, an error appears at the bottom and any un-persisted change rolls back. It clears after the next successful read or write, or you can dismiss it.
@@ -334,6 +334,7 @@ Common commands:
 | `npm run build` | Build to `out/` |
 | `npm run smoke` | Launch the real app and run smoke tests (requires `npm run build` first) |
 | `npm run verify:themes` | Theme contrast and registry invariant checks |
+| `npm run verify:type` | Type scale invariant checks (14 `--type-*` steps, only 400/500/600 weights) |
 | `npm run verify:datetime` | Date-time pure-function invariant checks ("Today" never lands in the past, etc.) |
 | `npm run verify:pure` | Quick-add parsing + trash retention + MCP client config truth-table checks (pure Node, no Electron) |
 | `npm run preview` | Preview the production build |
@@ -370,7 +371,7 @@ The repo uses `main` as its primary branch, with no CI workflow — every check 
 
 1. Change code and verify interactions with `npm run dev`.
 2. Run `npm run typecheck`.
-3. Run `npm run build && npm run smoke`; if you touched themes add `npm run verify:themes`, if you touched `lib/dateTime.ts` add `npm run verify:datetime`, and if you touched `shared/quickAddParse.ts` / `shared/retention.ts` / `shared/mcpClients.ts` run the seconds-fast `npm run verify:pure` first for quick feedback.
+3. Run `npm run build && npm run smoke`; if you touched themes add `npm run verify:themes`, if you touched font sizes or weights add `npm run verify:type`, if you touched `lib/dateTime.ts` add `npm run verify:datetime`, and if you touched `shared/quickAddParse.ts` / `shared/retention.ts` / `shared/mcpClients.ts` run the seconds-fast `npm run verify:pure` first for quick feedback.
 4. For visual results, rebuild with the harness first via `POLARIS_HARNESS=1 npm run build` (production builds strip the screenshot code — shooting without it silently produces nothing), then `POLARIS_SHOT=<mode> npx electron .` to capture into the repo root (mode list in the collapsed block below); afterwards run `npm run build` once to restore the production state. Add `--user-data-dir` when verifying to avoid rewriting the theme in your real profile directory. For English-UI screenshots add `POLARIS_LOCALE=en` (first-launch seeds and capture selectors follow the language); they are archived in `screenshots/en/` and referenced by `README.en.md`.
 5. Release: bump the version in `package.json` → commit and create an annotated tag → **push main and the tag first** (otherwise electron-builder may race and create the tag on an old HEAD) → set `GH_TOKEN` and run `npm run release:win`. After publishing, verify the Release has all three assets: `Polaris-Setup-<version>.exe`, `.blockmap`, `latest.yml` (electron-builder occasionally drops uploads silently — patch missing ones with `gh release upload --clobber`); if the Release sits in DRAFT, promote it with `gh release edit --draft=false`.
 
@@ -390,12 +391,13 @@ Build artifacts:
 
 ## Testing
 
-The repo has no unit-test framework like vitest/jest and no lint script. Automated checks are the smoke tests, theme verification, date-time verification, and the fast pure-function verification:
+The repo has no unit-test framework like vitest/jest and no lint script. Automated checks are the smoke tests, theme verification, type-scale verification, date-time verification, and the fast pure-function verification:
 
 ```bash
 npm run build
 npm run smoke
 npm run verify:themes
+npm run verify:type
 npm run verify:datetime
 npm run verify:pure
 npm run check:brands

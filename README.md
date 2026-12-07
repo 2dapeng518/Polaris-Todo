@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.55.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.56.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -76,8 +76,8 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
   「时间」这一行可以设计划开始和结束（结束不早于开始，改一头另一头跟着保时长），也可以标全天。全天只看日期、忽略钟点，取消全天后时间恢复显示。备注是富文本：工具栏嵌在正文框顶部，标题、加粗、斜体、下划线、删除线、高亮、待办清单、列表、引用、代码、链接都有入口。第一个按钮是沉浸书写，整窗放大、工具栏钉底，Esc 退出。粘贴进来的内容会经 DOMPurify 消毒，CSV 导出时自动剥掉格式标签。
 - **附件**：详情里可以直接拖文件进来、粘贴截图，或者点「添加附件」多选。图片显示成缩略图，点开是带文件名和体积的灯箱；其他文件显示文件名和体积，点击用系统默认程序打开。单文件 20 MB，单任务最多 20 个。文件存在数据目录的 `attachments/` 下，跟着「数据存放位置」一起搬，任务彻底删除（或回收站到期）时一起清掉。重复任务的下一次不继承附件；完整 ZIP 备份与自动备份包含附件，CSV / ICS 导出和旧版 JSON 备份不含附件文件。
 - **子任务**：详情底部一列轻量步骤，回车连着加，逐行勾选、行内改名、删除立刻落库。任务行上显示「2/5」这样的进度。子任务只有标题和完成态，父任务的完成状态和它不联动。
-- **提醒**：到点会在右下角弹一个自己画的提醒窗，调度按最近一条提醒时间精确定时（不再靠 30 秒轮询），可以完成，也可以稍后 10 分钟。应用没开着时错过的提醒，下次启动补弹。
-- **重复任务**：每天、工作日、每周、每月、每年。完成当前这条时，它保留为已完成，同时生成下一次。推进方式可选「按到期日」或「按完成日」：前者从原到期日往后推，后者以完成那一刻为锚，提前完成和逾期完成都从完成那天重新起算。提醒按相对截止的偏移继承，子任务复制过去并全部重置为未完成，标签跟着带过去。
+- **提醒**：到点会在右下角弹一个自己画的提醒窗，调度按最近一条提醒时间精确定时（不再靠 30 秒轮询），可以完成，也可以稍后 10 分钟。应用没开着时错过的提醒，下次启动补弹。有截止的任务不会被提醒改变视图；没有截止、只设提醒的任务按提醒时间进入今天 / 即将到来，单独成「仅提醒」组，不标逾期，今天进度也计入。
+- **重复任务**：每天、工作日、每周、每月、每年。完成当前这条时，它保留为已完成，同时生成下一次。推进方式可选「按到期日」或「按完成日」：前者从原到期日往后推，后者以完成那一刻为锚，提前完成和逾期完成都从完成那天重新起算。提醒按相对截止的偏移继承（新的提醒时刻已过去就不再补弹），子任务复制过去并全部重置为未完成，标签跟着带过去。
 - **删除有后悔药**：删掉后底部留 6 秒「撤销」（悬停或聚焦时暂停计时），`Ctrl Z` 也行。软删除进回收站保留 30 天，能单条恢复；「彻底删除」和「清空回收站」都有二次确认，到期自动清除。
 - **多选与批量删除**：按住任务约半秒进入多选并选中它（也可以 `Ctrl` / `⌘` 点选），`Shift` 点选一段，`Ctrl A` 全选当前视图，`Esc` 退出；页脚批量条可一次删除选中项，撤销一次恢复整批。回收站同样支持多选「彻底删除」，确认框会写明条数。
 - **写失败不会悄悄吞掉**：保存、勾选、删除、撤销或读取失败时，底部会出现错误提示，并把没落库的改动回滚。下次读写成功提示自动消失，也可以手动关掉。
@@ -329,6 +329,7 @@ npm run dev
 | `npm run build` | 构建到 `out/` |
 | `npm run smoke` | 启动真实应用跑冒烟测试（需先 `npm run build`） |
 | `npm run verify:themes` | 主题对比度与注册表不变量校验 |
+| `npm run verify:type` | 字阶不变量校验（14 档 `--type-*`、只有 400/500/600 三档字重） |
 | `npm run verify:datetime` | 日期时间纯函数不变量校验（「今天」不落过去等） |
 | `npm run verify:pure` | 快速添加解析 + 回收站保留期 + MCP 客户端配置真值表校验（纯 Node，不启动 Electron） |
 | `npm run preview` | 预览生产构建 |
@@ -365,7 +366,7 @@ build/         应用图标与安装包资源
 
 1. 改代码，用 `npm run dev` 看交互。
 2. 跑 `npm run typecheck`。
-3. 跑 `npm run build && npm run smoke`。动过主题再加 `npm run verify:themes`，动过 `lib/dateTime.ts` 加 `npm run verify:datetime`，动过 `shared/quickAddParse.ts` / `shared/retention.ts` / `shared/mcpClients.ts` 先跑秒级的 `npm run verify:pure` 拿快速反馈。
+3. 跑 `npm run build && npm run smoke`。动过主题再加 `npm run verify:themes`，动过字号/字重加 `npm run verify:type`，动过 `lib/dateTime.ts` 加 `npm run verify:datetime`，动过 `shared/quickAddParse.ts` / `shared/retention.ts` / `shared/mcpClients.ts` 先跑秒级的 `npm run verify:pure` 拿快速反馈。
 4. 要看视觉结果时，先 `POLARIS_HARNESS=1 npm run build` 带 harness 重建（生产构建会把截图代码剥掉，直接截会静默无产出），再 `POLARIS_SHOT=<mode> npx electron .` 把截图写到仓库根目录（模式清单在下面的折叠块里）。截完跑一次 `npm run build` 恢复生产态。验证时记得加 `--user-data-dir` 隔离，别把真实配置目录的主题改掉了。英文截图加 `POLARIS_LOCALE=en`（首启种子和截图选择器都跟着语言走），归档在 `screenshots/en/`，给 `README.en.md` 用。
 5. 发布：递增 `package.json` 版本 → 提交并打附注 tag → **先 push main 和 tag**（不然 electron-builder 可能把 tag 建在旧 HEAD 上）→ 设好 `GH_TOKEN` 跑 `npm run release:win`。发完核对 Release 的三件套齐不齐：`Polaris-Setup-<版本>.exe`、`.blockmap`、`latest.yml`（electron-builder 偶尔会静默漏传，缺哪个用 `gh release upload --clobber` 补）；Release 停在 DRAFT 就用 `gh release edit --draft=false` 转正。
 
@@ -385,12 +386,13 @@ build/         应用图标与安装包资源
 
 ## 测试
 
-仓库没有 vitest/jest 之类的单元测试框架，也没有 lint 脚本。自动化检查就是冒烟测试加三个校验脚本：
+仓库没有 vitest/jest 之类的单元测试框架，也没有 lint 脚本。自动化检查就是冒烟测试加四个校验脚本：
 
 ```bash
 npm run build
 npm run smoke
 npm run verify:themes
+npm run verify:type
 npm run verify:datetime
 npm run verify:pure
 npm run check:brands

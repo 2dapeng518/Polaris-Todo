@@ -59,8 +59,8 @@ function themeTokens(selector) {
 }
 const rootSet = themeTokens(':root')
 // 结构性 / 派生 token 不要求各主题重复定义：派生层（accent-wash 等）随 --accent-rgb
-// 走，测度与控件档位与主题无关。颜色 token 仍必须 6 套齐全。
-const structural = /^(space|radius|font|ease|titlebar|sidebar-width|control|content|shell|accent-(wash|soft|line))/
+// 走，测度、控件档位与字阶与主题无关。颜色 token 仍必须 6 套齐全。
+const structural = /^(space|radius|font|type|ease|titlebar|sidebar-width|control|content|shell|accent-(wash|soft|line))/
 const colorKeys = [...rootSet].filter(k => !structural.test(k))
 const sel = { dark: ':root', light: '[data-theme="light"]', dusk: '[data-theme="dusk"]', sand: '[data-theme="sand"]', sky: '[data-theme="sky"]', green: '[data-theme="green"]' }
 for (const id of THEME_ORDER) {

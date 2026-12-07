@@ -34,31 +34,30 @@ export function defaultReminderAt(task: Task): string {
 }
 
 /**
- * 快捷截止：今天 18:00 → 今天 20:00 → 明天 09:00 里第一个还留足 15 分钟提前量
- * 的槽位。传入 currentDueAt 时跳过与当前截止同一分钟的槽位——按钮永远表示
- * 「往后推一格」，不会点了等于没点；确实没有更晚的槽位时返回 null，调用方
- * 隐藏按钮。
+ * 快捷截止：今天 18:00 → 今天 20:00 → 明天 09:00 里第一个**晚于当前截止**、
+ * 且留足 15 分钟提前量的槽位。传入 currentDueAt 时只向后推，绝不会把远期
+ * 截止往前提；当前截止已经晚于所有固定槽位时返回 null，调用方隐藏按钮。
  */
 export function quickDuePreset(t: Translate): Preset
 export function quickDuePreset(t: Translate, currentDueAt: string | null): Preset | null
 export function quickDuePreset(t: Translate, currentDueAt?: string | null): Preset | null {
   const now = Date.now()
   const minLead = 15 * 60 * 1000
+  const currentMs = currentDueAt !== undefined && currentDueAt !== null ? new Date(currentDueAt).getTime() : null
+  const hasCurrent = currentMs !== null && Number.isFinite(currentMs)
 
   const candidates: Preset[] = [
     { label: t('detail.todayAt', { time: '18:00' }), value: todayAt(18, 0) },
     { label: t('detail.tonightAt', { time: '20:00' }), value: todayAt(20, 0) },
     { label: t('detail.tomorrowAt', { time: '09:00' }), value: tomorrowAt(9, 0) }
-  ].filter((preset) => new Date(preset.value).getTime() >= now + minLead)
+  ].filter((preset) => {
+    const value = new Date(preset.value).getTime()
+    if (value < now + minLead) return false
+    if (hasCurrent && value <= currentMs) return false
+    return true
+  })
 
-  // 明天 09:00 恒晚于 now + 15 分钟，candidates 不会为空。
-  const currentMinute = currentDueAt
-    ? Math.floor(new Date(currentDueAt).getTime() / 60000)
-    : null
-  const isCurrent = (value: string) =>
-    currentMinute !== null && Math.floor(new Date(value).getTime() / 60000) === currentMinute
-
-  return candidates.find((preset) => !isCurrent(preset.value)) ?? null
+  return candidates[0] ?? null
 }
 
 export function duePresets(t: Translate): Preset[] {

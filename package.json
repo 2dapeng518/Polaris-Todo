@@ -1,7 +1,7 @@
 {
   "name": "polaris-todo",
   "productName": "Polaris",
-  "version": "0.55.0",
+  "version": "0.56.0",
   "description": "Polaris — a premium local-first to-do app for Windows 11",
   "main": "./out/main/index.js",
   "license": "MIT",
@@ -25,6 +25,7 @@
     "make:icon": "node scripts/make-app-icon.mjs",
     "smoke": "node scripts/smoke.mjs",
     "verify:themes": "node scripts/verify-theme-contrast.mjs && node scripts/verify-theme-registry.mjs",
+    "verify:type": "node scripts/verify-typography.mjs",
     "verify:datetime": "node scripts/verify-datetime.mjs",
     "verify:pure": "node scripts/verify-pure.mjs",
     "check:brands": "node scripts/check-brand-terms.mjs",

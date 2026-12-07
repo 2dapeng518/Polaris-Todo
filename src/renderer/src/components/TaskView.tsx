@@ -25,7 +25,7 @@ import { TrashItem } from './TrashItem'
 import { TaskSortMenu, TaskViewSettingsMenu } from './TaskViewMenus'
 import { compareTasksForView } from '../lib/taskSort'
 import { useViewPrefsStore } from '../stores/useViewPrefsStore'
-import { formatHeaderDate, isTodayOrOverdue, isUpcoming } from '../lib/dates'
+import { formatHeaderDate, taskTimeBucket } from '../lib/dates'
 
 const VIEW_TITLES: Record<AppView, MessageKey> = {
   today: 'nav.view.today',
@@ -148,6 +148,7 @@ export function TaskView() {
   const [bulkPurgeOpen, setBulkPurgeOpen] = useState(false)
   // 待办 / 无期限两个分组也可折叠：组件内状态，与已完成区同一套交互。
   const [todoCollapsed, setTodoCollapsed] = useState(false)
+  const [reminderOnlyCollapsed, setReminderOnlyCollapsed] = useState(false)
   const [noDueCollapsed, setNoDueCollapsed] = useState(false)
   // 排序与显示开关是持久化的视图偏好（localStorage，不进数据库）。
   const sortKey = useViewPrefsStore((state) => state.sortKey)
@@ -232,7 +233,7 @@ export function TaskView() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [selectedTaskId, paletteOpen, trashConfirm, quickAddKeys])
 
-  const { visible, scheduled, noDue, completed, totalToday, doneToday } = useMemo(() => {
+  const { visible, scheduled, reminderOnly, noDue, completed, totalToday, doneToday } = useMemo(() => {
     // 项目与标签筛选互斥（store 保证），双条件叠加让语义自洽。
     const inProject = (task: Task) =>
       (!projectFilter || task.projectId === projectFilter) &&
@@ -241,9 +242,11 @@ export function TaskView() {
     const active = tasks.filter((task) => !task.completed && inProject(task))
     const completedTasks = tasks.filter((task) => task.completed && inProject(task))
 
-    const todayActive = tasks.filter((task) => !task.completed && isTodayOrOverdue(task.dueAt))
+    const todayActive = tasks.filter(
+      (task) => !task.completed && taskTimeBucket(task) === 'today'
+    )
     const todayDone = tasks.filter(
-      (task) => task.completed && task.dueAt && isTodayOrOverdue(task.dueAt)
+      (task) => task.completed && taskTimeBucket(task) === 'today'
     )
 
     let filtered: Task[]
@@ -252,9 +255,9 @@ export function TaskView() {
     } else if (view === 'completed') {
       filtered = []
     } else if (view === 'today') {
-      filtered = active.filter((task) => isTodayOrOverdue(task.dueAt))
+      filtered = active.filter((task) => taskTimeBucket(task) === 'today')
     } else if (view === 'upcoming') {
-      filtered = active.filter((task) => isUpcoming(task.dueAt))
+      filtered = active.filter((task) => taskTimeBucket(task) === 'upcoming')
     } else {
       filtered = active
     }
@@ -263,9 +266,9 @@ export function TaskView() {
       view === 'trash'
         ? []
         : view === 'today'
-          ? completedTasks.filter((task) => task.dueAt && isTodayOrOverdue(task.dueAt))
+          ? completedTasks.filter((task) => taskTimeBucket(task) === 'today')
           : view === 'upcoming'
-            ? completedTasks.filter((task) => task.dueAt && isUpcoming(task.dueAt))
+            ? completedTasks.filter((task) => taskTimeBucket(task) === 'upcoming')
             : completedTasks
 
     // 已完成区按完成时间倒序：刚勾掉的任务总在最上面。DB 的全局顺序按截止
@@ -277,17 +280,40 @@ export function TaskView() {
     // 无截止任务单独成组：它们没有时间轴，混在按日期推进的行里会打断阅读
     // 顺序。回收站不拆——删除时间才是它的轴；「无期限单独分组」关闭时它们
     // 留在主列表末尾（只是不分组），不丢任务。
+    //
+    // 今天/即将到来例外：只设提醒、没有截止的任务按提醒时间归入对应视图，
+    // 单独成「仅提醒」组；它们不参与无期限分组，也不产生逾期语义。
+    const isTimeView = view === 'today' || view === 'upcoming'
+    const isReminderOnly = (task: Task) => !task.dueAt && Boolean(task.remindAt)
+    const reminderOnlyRaw = isTimeView ? filtered.filter(isReminderOnly) : []
     const noDueRaw =
-      view === 'trash' || !showNoDue ? [] : filtered.filter((task) => !task.dueAt)
-    const scheduledRaw = noDueRaw.length > 0 ? filtered.filter((task) => task.dueAt) : filtered
+      view === 'trash' || isTimeView || !showNoDue
+        ? []
+        : filtered.filter((task) => !task.dueAt)
+    const scheduledRaw = isTimeView
+      ? filtered.filter((task) => task.dueAt)
+      : noDueRaw.length > 0
+        ? filtered.filter((task) => task.dueAt)
+        : filtered
 
     // 排序只作用于未完成区；回收站保持删除顺序。
     const ordered = (list: Task[]): Task[] =>
       view === 'trash' ? list : [...list].sort((a, b) => compareTasksForView(a, b, sortKey))
+    // 仅提醒组按提醒时间升序；同一时刻再走视图排序（优先级/创建时间）。
+    const orderedReminderOnly = (list: Task[]): Task[] =>
+      [...list].sort((a, b) => {
+        const at = (value: string | null): number => {
+          const ms = value ? new Date(value).getTime() : Number.NaN
+          return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY
+        }
+        const diff = at(a.remindAt) - at(b.remindAt)
+        return diff || compareTasksForView(a, b, sortKey)
+      })
 
     return {
       visible: filtered,
       scheduled: ordered(scheduledRaw),
+      reminderOnly: orderedReminderOnly(reminderOnlyRaw),
       noDue: ordered(noDueRaw),
       completed: completedForView,
       totalToday: todayActive.length + todayDone.length,
@@ -302,8 +328,8 @@ export function TaskView() {
   // 多选：当前视图活动任务的顺序（Shift 范围选择用）。切视图/筛选清空选择；
   // 首次进入多选时收起详情，避免批量条与详情面板同时占着屏幕。
   const selectableIds = useMemo(
-    () => [...scheduled, ...noDue].map((task) => task.id),
-    [scheduled, noDue]
+    () => [...scheduled, ...reminderOnly, ...noDue].map((task) => task.id),
+    [scheduled, reminderOnly, noDue]
   )
   useEffect(() => {
     clearSelection()
@@ -577,6 +603,31 @@ export function TaskView() {
                       )
                     )}
                   </AnimatePresence>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {reminderOnly.length > 0 && (
+              <section className="task-section reminder-only-section" data-reminder-only>
+                <button
+                  type="button"
+                  className="section-label section-toggle"
+                  aria-expanded={!reminderOnlyCollapsed}
+                  aria-controls="reminder-only-task-list"
+                  onClick={() => setReminderOnlyCollapsed((value) => !value)}
+                >
+                  <ChevronRight size={12} className="section-chevron" aria-hidden="true" />
+                  <span>{t('views.section.reminderOnly')}</span>
+                  <span className="section-count">{reminderOnly.length}</span>
+                </button>
+                <div className="task-list" id="reminder-only-task-list" hidden={reminderOnlyCollapsed}>
+                  {!reminderOnlyCollapsed && (
+                    <AnimatePresence initial={false}>
+                      {reminderOnly.map((task) => (
+                        <TaskItem key={task.id} task={task} />
+                      ))}
+                    </AnimatePresence>
                   )}
                 </div>
               </section>

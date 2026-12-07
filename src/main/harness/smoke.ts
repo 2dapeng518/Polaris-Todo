@@ -1138,9 +1138,15 @@ export async function runSmokeTest(): Promise<void> {
       }
 
       // A completed recurring instance keeps its stamp; the spawned one has none.
+      // 提醒按相对截止的偏移继承，10 天提前量也要带过去（旧实现有 7 天上限，
+      // 会静默丢掉远期提醒）。截止放到 30 天后，避免提醒在测试期间真的弹窗。
+      const recurDue = new Date(Date.now() + 30 * 86400000);
+      recurDue.setHours(10, 0, 0, 0);
+      const recurLeadMs = 10 * 86400000;
       const recur = await window.polaris.tasks.create({
         title: '冒烟数据 重复',
-        dueAt: sameInstant,
+        dueAt: recurDue.toISOString(),
+        remindAt: new Date(recurDue.getTime() - recurLeadMs).toISOString(),
         recurrenceRule: 'FREQ=DAILY'
       });
       dataIds.push(recur.id);
@@ -1150,12 +1156,23 @@ export async function runSmokeTest(): Promise<void> {
         (t) => t.title === '冒烟数据 重复' && t.id !== recur.id
       );
       for (const t of spawnedList) dataIds.push(t.id);
+      const spawnedDueMs = spawnedList[0]?.dueAt ? new Date(spawnedList[0].dueAt).getTime() : null;
+      const spawnedReminderKept =
+        spawnedDueMs !== null &&
+        spawnedList[0].remindAt === new Date(spawnedDueMs - recurLeadMs).toISOString();
       const recurrenceStamps =
         typeof recurDone.completedAt === 'string' &&
         spawnedList.length === 1 &&
         spawnedList[0].completedAt === null &&
-        spawnedList[0].completed === false;
-      if (!recurrenceStamps) console.error('RECURRENCE_STAMP_FAIL', JSON.stringify(spawnedList.length));
+        spawnedList[0].completed === false &&
+        spawnedReminderKept;
+      if (!recurrenceStamps) {
+        console.error('RECURRENCE_STAMP_FAIL', JSON.stringify({
+          count: spawnedList.length,
+          remindAt: spawnedList[0]?.remindAt,
+          dueAt: spawnedList[0]?.dueAt
+        }));
+      }
 
       // ---------- deletedAt field chain ----------
       // 照 completedAt 链：新建为空 → 软删后 listDeleted 读到 ISO 盖章 →
@@ -2810,6 +2827,73 @@ export async function runSmokeTest(): Promise<void> {
         )
       }
       await waitForCondition(() => !getReminderWindow(), 4000, 100)
+    }
+
+    // 仅提醒任务的时间视图归属：没有截止、只有提醒的任务按提醒时间进入
+    // 今天/即将到来，单独成「仅提醒」组；有截止的任务仍按截止分桶，不重复。
+    // 今天那条的提醒设在未来 10 分钟（并留 3 分钟余量），避免测试期间真弹窗。
+    let reminderOnlyBuckets = false
+    try {
+      const bucket = await mainWindow?.webContents.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        const now = new Date();
+        const endToday = new Date(now); endToday.setHours(23, 59, 0, 0);
+        const futureToday = new Date(Math.min(now.getTime() + 10 * 60 * 1000, endToday.getTime()));
+        const canTestToday = futureToday.getTime() - now.getTime() >= 3 * 60 * 1000;
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0, 0, 0);
+        const todayDue = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0, 0);
+        const ids = {};
+        if (canTestToday) {
+          ids.todayReminder = (await window.polaris.tasks.create({ title: '冒烟仅提醒今天', remindAt: futureToday.toISOString() })).id;
+        }
+        ids.futureReminder = (await window.polaris.tasks.create({ title: '冒烟仅提醒未来', remindAt: tomorrow.toISOString() })).id;
+        ids.dueAndReminder = (await window.polaris.tasks.create({ title: '冒烟提醒有截止', dueAt: todayDue.toISOString(), remindAt: tomorrow.toISOString() })).id;
+        window.dispatchEvent(new Event('focus'));
+        await sleep(400);
+        const pickNav = (re) => [...document.querySelectorAll('.nav-item')].find((el) => re.test(el.textContent));
+        pickNav(/今天|Today/)?.click();
+        await sleep(300);
+        let todayCount = 0;
+        let todayMeta = '';
+        let todayOk = true;
+        if (canTestToday) {
+          const todayRow = await waitFor(() => document.querySelector('[data-task-id="' + ids.todayReminder + '"]'));
+          const todaySection = document.querySelector('[data-reminder-only]');
+          todayCount = todaySection ? Number(todaySection.querySelector('.section-count')?.textContent?.trim() ?? -1) : -1;
+          const todayInReminderSection = Boolean(todayRow && todaySection && todaySection.contains(todayRow));
+          const futureAbsentToday = !document.querySelector('[data-task-id="' + ids.futureReminder + '"]');
+          const dueRow = document.querySelector('[data-task-id="' + ids.dueAndReminder + '"]');
+          const dueNotInReminderSection = Boolean(dueRow && todaySection && !todaySection.contains(dueRow));
+          todayMeta = todayRow?.querySelector('.meta-reminder')?.textContent?.trim() ?? '';
+          const todayNotOverdue = Boolean(todayRow) && !todayRow.querySelector('.meta-overdue') && !todayRow.textContent.includes('已逾期') && !todayRow.textContent.includes('Overdue');
+          todayOk = Boolean(todayInReminderSection && todayCount >= 1 && futureAbsentToday && dueNotInReminderSection && todayMeta.length > 0 && todayNotOverdue);
+        }
+        pickNav(/即将到来|Upcoming/)?.click();
+        await sleep(300);
+        const upRow = await waitFor(() => document.querySelector('[data-task-id="' + ids.futureReminder + '"]'));
+        const upSection = document.querySelector('[data-reminder-only]');
+        const upCount = upSection ? Number(upSection.querySelector('.section-count')?.textContent?.trim() ?? -1) : -1;
+        const upInReminderSection = Boolean(upRow && upSection && upSection.contains(upRow));
+        // 切视图有退场动画：今天那条可能还在 DOM 里播 exit，等它真的卸载。
+        const todayAbsentUpcoming = await waitFor(() => !document.querySelector('[data-task-id="' + (ids.todayReminder ?? '') + '"]'));
+        const upcomingOk = Boolean(upInReminderSection && upCount >= 1 && todayAbsentUpcoming);
+        return { canTestToday, todayOk, upcomingOk, todayCount, upCount, todayMeta };
+      })()`)
+      reminderOnlyBuckets = Boolean(bucket?.todayOk && bucket?.upcomingOk)
+      if (!reminderOnlyBuckets) console.error('REMINDER_ONLY_BUCKETS_FAIL', JSON.stringify(bucket))
+    } catch (error) {
+      console.error('REMINDER_ONLY_BUCKETS_ERROR', error)
+    } finally {
+      await mainWindow?.webContents.executeJavaScript(`(async () => {
+        const titles = ['冒烟仅提醒今天', '冒烟仅提醒未来', '冒烟提醒有截止'];
+        for (const t of await window.polaris.tasks.list()) {
+          if (titles.includes(t.title)) {
+            await window.polaris.tasks.remove(t.id);
+            await window.polaris.tasks.deleteForever(t.id);
+          }
+        }
+        window.dispatchEvent(new Event('focus'));
+      })()`)
     }
 
     const originalSize = mainWindow?.getSize() ?? [1280, 800]
@@ -4551,6 +4635,23 @@ export async function runSmokeTest(): Promise<void> {
         const alldayChip = [...document.querySelectorAll('[data-allday-day="' + todayKey + '"] .timegrid-allday-chip')].some((el) => el.textContent.includes('冒烟套件全天'));
         if (!(cols === 7 && block && alldayChip)) throw new Error('week view missing parts: cols=' + cols + ' block=' + block + ' allday=' + alldayChip);
 
+        step = 'multiweek-view';
+        // 同一天 5 条：旧实现硬封顶 3 行会显示 3 + +2；多周格子足够高，
+        // 应该按实际可用高度全部铺开（这是用户报障的回归点）。
+        for (let i = 0; i < 3; i++) {
+          const extra = await window.polaris.tasks.create({ title: '冒烟多周 ' + i, dueAt: new Date(y, m, d, 12 + i, 0, 0, 0).toISOString() });
+          ids.push(extra.id);
+        }
+        window.dispatchEvent(new Event('focus'));
+        await sleep(400);
+        document.querySelector('[data-calendar-mode-tab="multiweek"]')?.click();
+        if (!(await waitFor(() => document.querySelector('[data-multiweek]')))) throw new Error('multiweek missing');
+        const multiweekCell = await waitFor(() => document.querySelector('[data-multiweek] [data-date="' + todayKey + '"]'));
+        const multiweekChips = multiweekCell ? multiweekCell.querySelectorAll('.calendar-chip').length : 0;
+        const multiweekMore = multiweekCell?.querySelector('.calendar-more')?.textContent ?? '';
+        const multiweekOk = multiweekChips >= 5 && !multiweekMore;
+        if (!multiweekOk) throw new Error('multiweek hid chips: count=' + multiweekChips + ' more=' + multiweekMore);
+
         step = 'list-view';
         document.querySelector('[data-calendar-mode-tab="list"]')?.click();
         if (!(await waitFor(() => document.querySelector('[data-calendar-list]')))) throw new Error('agenda missing');
@@ -4628,7 +4729,7 @@ export async function runSmokeTest(): Promise<void> {
         const rangeOk = Boolean(rangeTask.startAt && rangeTask.endAt && rangeTask.dueAt === rangeTask.startAt);
         if (!rangeOk) throw new Error('range fields missing: ' + JSON.stringify({ s: rangeTask.startAt, e: rangeTask.endAt, d: rangeTask.dueAt }));
 
-        return { ok: Boolean(cols === 7 && block && alldayChip && groupHead >= 1 && yearOk && timeRow && stripOk && rangeOk), step };
+        return { ok: Boolean(cols === 7 && block && alldayChip && multiweekOk && groupHead >= 1 && yearOk && timeRow && stripOk && rangeOk), step };
       } catch (error) {
         return { ok: false, step, error: String(error) };
       } finally {
@@ -6084,16 +6185,16 @@ export async function runSmokeTest(): Promise<void> {
         }
       }
       largeListRenders = big?.renders === true
-      // 占位是内容盒估计（41.5px），padding 28 + 边框 2 由盒模型另加 →
-      // 屏外行整行占位 71.5px，与渲染行实测同高（±1.5 容忍分数缩放的
-      // 物理像素吸附）。farHeight 直接证明占位没有膨胀成 93.5px。
+      // 占位是内容盒估计（41.5px），padding 16 + 边框 2 由盒模型另加 →
+      // 屏外行整行占位 59.5px，与渲染行实测同高（±1.5 容忍分数缩放的
+      // 物理像素吸附）。farHeight 直接证明占位没有膨胀。
       largeListWindowed =
         big?.farOffscreen === true &&
         big?.farCv === 'auto' &&
         big?.farContain === 'auto 41.5px' &&
-        typeof big?.farHeight === 'number' && Math.abs(big.farHeight - 71.5) <= 1.5 &&
+        typeof big?.farHeight === 'number' && Math.abs(big.farHeight - 59.5) <= 1.5 &&
         big?.heightSane === true
-      largeListRowHeight = typeof big?.nearHeight === 'number' && Math.abs(big.nearHeight - 71.5) <= 1
+      largeListRowHeight = typeof big?.nearHeight === 'number' && Math.abs(big.nearHeight - 59.5) <= 1
       largeListAnchorStable = typeof big?.anchorDelta === 'number' && big.anchorDelta <= 200
       largeListBottomInteractive = big?.bottomInteractive === true
       // 落库走主进程直读 SQLite，不经渲染层 store 反算。
@@ -6106,10 +6207,10 @@ export async function runSmokeTest(): Promise<void> {
         (typeof big?.exitId === 'string' && getTask(big.exitId) === undefined)
       largeListCompactTier =
         compact?.compact === true &&
-        typeof compact?.nearHeight === 'number' && Math.abs(compact.nearHeight - 59.5) <= 1 &&
+        typeof compact?.nearHeight === 'number' && Math.abs(compact.nearHeight - 55.5) <= 1 &&
         compact?.farCv === 'auto' &&
         compact?.farContain === 'auto 41.5px' &&
-        typeof compact?.farHeight === 'number' && Math.abs(compact.farHeight - 59.5) <= 1.5 &&
+        typeof compact?.farHeight === 'number' && Math.abs(compact.farHeight - 55.5) <= 1.5 &&
         typeof compact?.scrollHeight === 'number' &&
         compact.scrollHeight > LARGE_SEED_COUNT * 55 && compact.scrollHeight < LARGE_SEED_COUNT * 75
       if (!largeListRenders || !largeListWindowed || !largeListRowHeight || !largeListAnchorStable ||
@@ -8603,7 +8704,8 @@ export async function runSmokeTest(): Promise<void> {
           parseLayoutNarrow,
           parseLayoutWide,
           reminderSurfaceTested,
-          reminderEyebrowWorks
+          reminderEyebrowWorks,
+          reminderOnlyBuckets
         })
     )
     app.exit(ok ? 0 : 1)

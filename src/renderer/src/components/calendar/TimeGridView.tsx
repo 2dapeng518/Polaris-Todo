@@ -781,7 +781,34 @@ function MultiWeekGrid({
   const projects = useTaskStore((state) => state.projects)
   const nowKey = dayKey(now)
   const anchorKey = dayKey(anchor)
-  const maxChips = 3
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  // 首帧先按 3 行渲染，useLayoutEffect 立刻按格子实际可用高度改写。
+  // 不再把「能放多少」写死成 3——多周格子比月格高得多，硬上限会让
+  // 明明放得下的任务都缩进 +N。
+  const [fitChips, setFitChips] = useState(3)
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    if (!grid) return
+    const measure = () => {
+      const chips = grid.querySelector<HTMLElement>('.multiweek-cell .calendar-chips')
+      const chip = grid.querySelector<HTMLElement>('.multiweek-cell .calendar-chip')
+      if (!chips || !chip) return
+      const chipHeight = chip.getBoundingClientRect().height
+      if (chipHeight <= 0) return
+      const gap = Number.parseFloat(getComputedStyle(chips).rowGap) || 0
+      // -0.5 是亚像素安全边：宁可少一行，也不要露出半截 chip。
+      const fit = Math.max(0, Math.floor((chips.clientHeight + gap - 0.5) / (chipHeight + gap)))
+      setFitChips(fit)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(grid)
+    // 字体晚于首帧落地时 chip 行高会变，盯住首个 chip 重新量。
+    const firstChip = grid.querySelector<HTMLElement>('.multiweek-cell .calendar-chip')
+    if (firstChip) observer.observe(firstChip)
+    return () => observer.disconnect()
+  }, [days, tasks, events])
   // 多周日格与月格同语言：项目浅底经 CSS 变量注入（hover 吃浓一档）。
   const chipTint = (task: Task): React.CSSProperties => {
     const color = task.projectId
@@ -824,15 +851,17 @@ function MultiWeekGrid({
           <span key={day}>{day}</span>
         ))}
       </div>
-      <div className="multiweek-grid" role="grid" aria-label={t('calendar.gridAria', { month: monthLabel(days[0], locale) })}>
+      <div ref={gridRef} className="multiweek-grid" role="grid" aria-label={t('calendar.gridAria', { month: monthLabel(days[0], locale) })}>
         {days.map((day) => {
           const key = dayKey(day)
           const items = byDay.get(key) ?? []
           const eventItems = eventsByDay.get(key) ?? []
-          const shown = items.slice(0, maxChips)
-          const shownEvents = eventItems.slice(0, Math.max(0, maxChips - shown.length))
-          const rest =
-            items.length - shown.length + (eventItems.length - shownEvents.length)
+          const total = items.length + eventItems.length
+          // 有剩余时留一行给 +N，保证它自己也在格子里，不会被 overflow 裁掉。
+          const shownCount = total > fitChips ? Math.max(0, fitChips - 1) : total
+          const shown = items.slice(0, shownCount)
+          const shownEvents = eventItems.slice(0, Math.max(0, shownCount - shown.length))
+          const rest = total - shown.length - shownEvents.length
           const isToday = key === nowKey
           const isAnchor = key === anchorKey
           return (

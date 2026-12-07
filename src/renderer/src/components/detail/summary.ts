@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict, isSameDay } from 'date-fns'
+import { format, formatDistanceStrict, isSameDay } from 'date-fns'
 import { zhCN, enUS } from 'date-fns/locale'
 import type { Task } from '@shared/types'
 import type { Locale, MessageKey } from '@shared/i18n'
@@ -12,13 +12,27 @@ export function priorityLabel(value: number, t: Translate): string {
   return t(`detail.priority.${value}` as MessageKey)
 }
 
-export function relativeTime(value: string | null, locale: Locale): string {
+/**
+ * 相对时间读数：未来说「还剩 3 小时」，而不是 date-fns 中文默认的
+ * 「3 小时内」——后者读作一个时间窗，不像倒计时。过去保持「3 小时前」。
+ * now 可注入，verify:pure 用它钉死文案。
+ */
+export function relativeTime(
+  value: string | null,
+  locale: Locale,
+  now: Date = new Date()
+): string {
   if (!value) return ''
   try {
-    return formatDistanceToNowStrict(new Date(value), {
-      locale: locale === 'en' ? enUS : zhCN,
-      addSuffix: true
-    })
+    const target = new Date(value)
+    if (Number.isNaN(target.getTime())) return ''
+    const options = { locale: locale === 'en' ? enUS : zhCN }
+    if (target.getTime() > now.getTime()) {
+      const distance = formatDistanceStrict(now, target, options)
+      return locale === 'en' ? `in ${distance}` : `还剩 ${distance}`
+    }
+    const distance = formatDistanceStrict(target, now, options)
+    return locale === 'en' ? `${distance} ago` : `${distance}前`
   } catch {
     return ''
   }
@@ -31,8 +45,10 @@ export function reminderSummary(task: Task, t: Translate, locale: Locale): strin
     (new Date(task.dueAt).getTime() - new Date(task.remindAt).getTime()) / 60000
   )
   if (minutes === 0) return t('detail.dueAt')
-  // Beyond the inheritance window a relative offset is meaningless to read.
+  // 超过一周的提前量用绝对时刻更直观；一周内按天/小时/分钟说人话。
   if (minutes > 7 * 24 * 60) return formatDue(task.remindAt, locale, { markOverdue: false })
+  if (minutes > 0 && minutes % (24 * 60) === 0)
+    return t('detail.advanceDays', { count: minutes / (24 * 60) })
   if (minutes > 0 && minutes % 60 === 0) return t('detail.advanceHours', { count: minutes / 60 })
   if (minutes > 0) return t('detail.advanceMinutes', { count: minutes })
   return formatDue(task.remindAt, locale, { markOverdue: false })

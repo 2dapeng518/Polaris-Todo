@@ -637,7 +637,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               }}
             >
               <CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" />
-              {quickDue.label}
+              {t('detail.postponeTo', { time: quickDue.label })}
             </button>
           )}
           <button
@@ -706,6 +706,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               }
               relative={task.dueAt ? relativeTime(task.dueAt, locale) : undefined}
               muted={!task.dueAt}
+              temporal
               expanded={popoverKind === 'due'}
               onOpen={(event) => openPopover('due', event)}
             />
@@ -713,6 +714,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               label={t('detail.time')}
               value={task.startAt || task.endAt ? timeSummary(task, t) : t('detail.addTime')}
               muted={!task.startAt && !task.endAt}
+              temporal
               expanded={popoverKind === 'time'}
               onOpen={(event) => openPopover('time', event)}
             />
@@ -721,6 +723,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               value={task.remindAt ? reminderSummary(task, t, locale) : t('detail.addReminder')}
               relative={task.remindAt ? relativeTime(task.remindAt, locale) : undefined}
               muted={!task.remindAt}
+              temporal
               expanded={popoverKind === 'reminder'}
               onOpen={(event) => openPopover('reminder', event)}
             />

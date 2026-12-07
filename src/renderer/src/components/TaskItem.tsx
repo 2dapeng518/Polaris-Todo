@@ -9,6 +9,7 @@ import { useSelectionStore } from '../stores/useSelectionStore'
 import { formatCompletedAt, formatDue, isOverdue } from '../lib/dates'
 import { useLongPressSelect } from '../lib/useLongPressSelect'
 import { useLocale, useT } from '../stores/useLocaleStore'
+import { reminderSummary } from './detail/summary'
 
 // memo：列表里任何一行的乐观更新都会替换 tasks 数组，但 store 只替换被改的
 // 那个任务对象，其余行引用不变——memo 让无关行跳过重渲染。
@@ -140,15 +141,21 @@ export const TaskItem = memo(function TaskItem({ task }: { task: Task }) {
               })}
             </span>
           )}
-          {task.remindAt && (
-            <span className="meta-reminder meta-time" title={t('views.item.reminderTitle')}>
+          {/* 已完成任务不会再触发提醒，这一行只会在已完成区里制造「还会响」的错觉。
+              未完成时用相对截止的提前量（提前 10 分钟 / 截止时），而不是把第二个
+              绝对时钟并排放在截止时间旁边；绝对时刻留在 title 里备查。 */}
+          {!task.completed && task.remindAt && (
+            <span
+              className="meta-reminder meta-time"
+              title={`${t('views.item.reminderTitle')} · ${formatDue(task.remindAt, locale, { markOverdue: false })}`}
+            >
               <Bell
                 size={10}
                 strokeWidth={1.8}
                 className="meta-reminder-icon"
                 aria-hidden="true"
               />
-              {formatDue(task.remindAt, locale, { markOverdue: false })}
+              {reminderSummary(task, t, locale)}
             </span>
           )}
           {project && (

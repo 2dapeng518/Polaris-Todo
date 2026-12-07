@@ -19,7 +19,8 @@ import { clampToMonth, dayKey, dayLabel, monthLabel, monthMatrix, weekdayLabelsS
 import { hexToRgba } from '../../lib/colors'
 import { isOverdue } from '../../lib/dates'
 
-const MAX_VISIBLE_CHIPS = 3
+/** 首帧占位行数；useLayoutEffect 会在 paint 前按格子实际高度改写。 */
+const INITIAL_VISIBLE_CHIPS = 3
 
 /** 事件条短文字：ICS 的 SUMMARY 常写成「休｜元旦」「班｜调休补班」，
  *  条内显示「休 元旦」「班 调休补班」；没有分隔符就原样。 */
@@ -89,10 +90,10 @@ export function MonthGrid({
   // 键盘焦点格用 :focus-visible 命中时的日期键：is-today 格聚焦时让位边框，
   // 避免 accent 边框 + accent 焦点环叠成双重点色边（同 .dp-day 的让位规则）。
   const [ringKey, setRingKey] = useState<string | null>(null)
-  // 月格高度随窗口/行数变化：固定 3 行在矮窗口会把第三行裁掉。这里按实际
-  // 可用高度量出能完整放下的 chip 行数（3 行封顶），剩余数量进日期行右侧
-  // 的 +N，保证永远没有半截 chip。
-  const [visibleChips, setVisibleChips] = useState(MAX_VISIBLE_CHIPS)
+  // 月格高度随窗口/行数变化：固定行数在矮窗口会裁掉最后一行，在高窗口又
+  // 会白白把放得下的任务塞进 +N。这里按实际可用高度量出能完整放下的 chip
+  // 行数（不设上限），剩余数量进日期行右侧的 +N，保证永远没有半截 chip。
+  const [visibleChips, setVisibleChips] = useState(INITIAL_VISIBLE_CHIPS)
   const focusRequest = useRef(false)
   const gridRef = useRef<HTMLDivElement | null>(null)
 
@@ -150,7 +151,7 @@ export function MonthGrid({
       // -0.5 是亚像素安全边：宁可少一行，也不要露出半截 chip；0.5 而非 1，
       // 是因为实测最后一行只差 0.8px 就能完整放下，留 1px 会误判少一行。
       const fit = Math.max(0, Math.floor((chips.clientHeight + gap - 0.5) / (chipHeight + gap)))
-      setVisibleChips(Math.min(MAX_VISIBLE_CHIPS, fit))
+      setVisibleChips(fit)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -160,7 +161,7 @@ export function MonthGrid({
     const firstChip = grid.querySelector<HTMLElement>('.calendar-chip')
     if (firstChip) observer.observe(firstChip)
     return () => observer.disconnect()
-  }, [month])
+  }, [month, byDay, eventsByDay])
 
   const onGridKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return

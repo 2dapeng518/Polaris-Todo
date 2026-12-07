@@ -43,6 +43,11 @@ const {
   isPreviewableImage,
   sanitizeAttachmentName
 } = await import('../src/shared/attachments.ts')
+// 详情弹层的纯展示/预设助手：列表提醒 meta 与详情共用同一套相对量文案，
+// 快捷截止必须只向后推；两者都是无 DOM 的纯函数，放进秒级校验层。
+const { relativeTime, reminderSummary } = await import('../src/renderer/src/components/detail/summary.ts')
+const { quickDuePreset } = await import('../src/renderer/src/components/detail/presets.ts')
+const { taskTimeBucket } = await import('../src/renderer/src/lib/dates.ts')
 
 let fail = 0
 const assert = (cond, msg) => { if (!cond) { fail++; console.log('  FAIL ' + msg) } else console.log('  PASS ' + msg) }
@@ -1250,6 +1255,81 @@ console.log('\n=== 桌面小组件今日筛选 ===')
   assert(
     upcomingOrder === 'tomorrow,next-week',
     `接下来：只取未来未完成，按截止升序，limit 生效（实得 ${upcomingOrder}）`
+  )
+}
+
+// ---------- 时间视图归属 ----------
+{
+  console.log('=== 时间视图归属 ===')
+  const bucketNow = new Date(2026, 11, 7, 10, 0, 0)
+  const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute, 0, 0).toISOString()
+  assert(taskTimeBucket({ dueAt: at(7, 18), remindAt: null }, bucketNow) === 'today', '截止今天 → 今天')
+  assert(taskTimeBucket({ dueAt: at(6, 18), remindAt: null }, bucketNow) === 'today', '逾期截止 → 今天')
+  assert(taskTimeBucket({ dueAt: at(8, 9), remindAt: null }, bucketNow) === 'upcoming', '截止明天 → 即将到来')
+  assert(taskTimeBucket({ dueAt: null, remindAt: at(7, 18) }, bucketNow) === 'today', '仅提醒今天 → 今天')
+  assert(taskTimeBucket({ dueAt: null, remindAt: at(6, 18) }, bucketNow) === 'today', '仅提醒已过 → 今天')
+  assert(taskTimeBucket({ dueAt: null, remindAt: at(8, 9) }, bucketNow) === 'upcoming', '仅提醒明天 → 即将到来')
+  assert(taskTimeBucket({ dueAt: null, remindAt: null }, bucketNow) === 'none', '无截止无提醒 → none')
+  assert(taskTimeBucket({ dueAt: at(8, 9), remindAt: at(7, 18) }, bucketNow) === 'upcoming', '截止优先于提醒')
+  assert(taskTimeBucket({ dueAt: at(7, 18), remindAt: at(8, 9) }, bucketNow) === 'today', '有截止时提醒不改变归属')
+  assert(
+    taskTimeBucket({ dueAt: null, remindAt: new Date(2026, 11, 8, 0, 0, 0, 0).toISOString() }, bucketNow) === 'upcoming',
+    '明天 00:00 属于即将到来'
+  )
+  assert(
+    taskTimeBucket({ dueAt: null, remindAt: new Date(2026, 11, 7, 23, 59, 59, 999).toISOString() }, bucketNow) === 'today',
+    '今天 23:59:59 属于今天'
+  )
+}
+
+// ---------- 提醒摘要与快捷截止 ----------
+{
+  console.log('=== 提醒摘要与快捷截止 ===')
+  const t = (key, params) => (params && 'count' in params ? `${key}#${params.count}` : key)
+  const realNow = Date.now()
+  const due = new Date(realNow + 5 * 3600000).toISOString()
+  const minutesBefore = (n) => new Date(new Date(due).getTime() - n * 60000).toISOString()
+  assert(
+    reminderSummary({ dueAt: due, remindAt: minutesBefore(10) }, t, 'zh-CN') === 'detail.advanceMinutes#10',
+    '10 分钟提前量按分钟说'
+  )
+  assert(
+    reminderSummary({ dueAt: due, remindAt: due }, t, 'zh-CN') === 'detail.dueAt',
+    '同时刻提醒说截止时'
+  )
+  assert(
+    reminderSummary({ dueAt: due, remindAt: minutesBefore(3 * 24 * 60) }, t, 'zh-CN') === 'detail.advanceDays#3',
+    '3 天提前量按天说'
+  )
+  assert(
+    reminderSummary({ dueAt: due, remindAt: minutesBefore(90) }, t, 'zh-CN') === 'detail.advanceMinutes#90',
+    '90 分钟仍按分钟说'
+  )
+  assert(
+    !reminderSummary({ dueAt: due, remindAt: minutesBefore(10 * 24 * 60) }, t, 'zh-CN').startsWith('detail.'),
+    '超过一周退回绝对时刻'
+  )
+  assert(
+    !reminderSummary({ dueAt: null, remindAt: minutesBefore(10) }, t, 'zh-CN').startsWith('detail.'),
+    '无截止时用绝对时刻'
+  )
+
+  // 相对时间：未来用「还剩 3 小时」，不是 date-fns 中文默认的「3 小时内」。
+  const relNow = new Date(2026, 11, 7, 10, 0, 0)
+  const inThreeHours = new Date(2026, 11, 7, 13, 0, 0).toISOString()
+  const pastThreeHours = new Date(2026, 11, 7, 7, 0, 0).toISOString()
+  assert(relativeTime(inThreeHours, 'zh-CN', relNow) === '还剩 3 小时', '未来说明还剩多久')
+  assert(relativeTime(inThreeHours, 'en', relNow) === 'in 3 hours', 'English future uses "in"')
+  assert(relativeTime(pastThreeHours, 'zh-CN', relNow) === '3 小时前', '过去说多久以前')
+
+  const label = (key) => key
+  const farDue = new Date(realNow + 7 * 86400000).toISOString()
+  assert(quickDuePreset(label, farDue) === null, '远期截止没有更晚的快捷槽位时不显示按钮')
+  const nearDue = new Date(realNow + 30 * 60000).toISOString()
+  const near = quickDuePreset(label, nearDue)
+  assert(
+    Boolean(near) && new Date(near.value).getTime() > new Date(nearDue).getTime(),
+    '快捷截止永远晚于当前截止'
   )
 }
 

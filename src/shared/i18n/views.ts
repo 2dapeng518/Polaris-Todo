@@ -13,6 +13,7 @@ export const views = {
   'views.section.trash': '已删除',
   'views.section.todo': '待办',
   'views.section.noDue': '无期限',
+  'views.section.reminderOnly': '仅提醒',
   'views.sort.open': '排序',
   'views.sort.due': '截止时间',
   'views.sort.priority': '优先级',
