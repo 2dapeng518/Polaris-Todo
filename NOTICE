@@ -1,7 +1,7 @@
 Polaris — 第三方组件与素材声明
 
-本文件由 scripts/make-notice.mjs 生成（Polaris v0.44.0）。
-采集范围：生产依赖闭包（npm ls --omit=dev --all），共 45 个组件。
+本文件由 scripts/make-notice.mjs 生成（Polaris v0.55.0）。
+采集范围：生产依赖闭包（npm ls --omit=dev --all），共 47 个组件。
 Polaris 以 NSIS 安装包分发，下列组件与字体随包再分发，
 按其许可要求在此保留版权声明与许可指引。许可原文见同目录 licenses/。
 
@@ -66,6 +66,11 @@ ISC    许可原文：licenses/ISC.txt
 MIT    许可原文：licenses/MIT.txt
 ────────────────────────────────────────────────────────────────
 
+  @koromix/koffi-win32-x64 3.4.1
+    Copyright (c) Niels Martignène <niels.martignene@protonmail.com> (https://koromix.dev/)
+    注：包内未附许可原文，licenses/ 收录的是标准 MIT 许可文本；版权行依 package.json 的 license 与 author 字段构造。
+    https://koffi.dev/
+
   @phosphor-icons/react 2.1.10
     Copyright (c) 2020 Phosphor Icons
     https://phosphoricons.com
@@ -120,6 +125,10 @@ MIT    许可原文：licenses/MIT.txt
 
   jsonfile 6.2.1
     Copyright (c) 2012-2015, JP Richardson <jprichardson@gmail.com>
+
+  koffi 3.4.1
+    Copyright (C) 2026  Niels Martignène <niels.martignene@protonmail.com>
+    https://koffi.dev/
 
   lazy-val 1.0.5
     Copyright (c) Vladimir Krivosheev

@@ -33,6 +33,7 @@ const { isUnsafeArchivePath } = await import('../src/shared/backupPaths.ts')
 const { MCP_CLIENT_TEMPLATES, MCP_SERVER_KEY, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
 const { parseIcs } = await import('../src/shared/icsImport.ts')
 const { expandCalendarEvents } = await import('../src/shared/calendarEvents.ts')
+const { isWidgetTaskOverdue, selectUpcomingWidgetTasks, selectWidgetTasks, widgetDayProgress } = await import('../src/shared/widgetData.ts')
 const {
   ATTACHMENT_MAX_BYTES,
   attachmentExtension,
@@ -1184,6 +1185,72 @@ console.log('=== ICS 导入与只读展开真值表 ===')
     new Date(2026, 10, 27, 0, 0, 0)
   )
   assert(outside.length === 0, '窗口外单次事件不展开')
+}
+
+console.log('\n=== 桌面小组件今日筛选 ===')
+{
+  const widgetNow = new Date(2026, 10, 12, 10, 30, 0)
+  const at = (day, hour, minute = 0) => new Date(2026, 10, day, hour, minute, 0).toISOString()
+  const make = (id, dueAt, extra = {}) => ({
+    id,
+    title: id,
+    completed: false,
+    dueAt,
+    allDay: false,
+    priority: 0,
+    projectId: null,
+    deletedAt: null,
+    ...extra
+  })
+  const tasks = [
+    make('overdue', at(11, 9)),
+    make('allday', at(12, 0), { allDay: true }),
+    make('timed', at(12, 9)),
+    make('evening-low', at(12, 18)),
+    make('evening-high', at(12, 18), { priority: 3 }),
+    make('late', new Date(2026, 10, 12, 23, 59, 59, 999).toISOString()),
+    make('tomorrow', at(13, 9)),
+    make('no-due', null),
+    make('completed', at(12, 9), { completed: true }),
+    make('deleted', at(12, 9), { deletedAt: at(12, 8) })
+  ]
+  const picked = selectWidgetTasks(tasks, widgetNow)
+  const order = picked.map((task) => task.id).join(',')
+  assert(
+    order === 'overdue,allday,timed,evening-high,evening-low,late',
+    `今日口径：逾期在前、按截止升序、同刻优先级降序（实得 ${order}）`
+  )
+  assert(picked.length === 6, `排除明天/无截止/已完成/已删除（实得 ${picked.length}）`)
+  assert(isWidgetTaskOverdue(tasks[2], widgetNow) === true, '有时刻的任务过了时刻算逾期')
+  assert(isWidgetTaskOverdue(tasks[1], widgetNow) === false, '全天任务当天不算逾期')
+  assert(
+    isWidgetTaskOverdue(make('yesterday-allday', at(11, 0), { allDay: true }), widgetNow) === true,
+    '全天任务跨天算逾期'
+  )
+  assert(isWidgetTaskOverdue(tasks[6], widgetNow) === false, '未来任务不算逾期')
+  assert(isWidgetTaskOverdue(tasks[7], widgetNow) === false, '无截止不算逾期')
+  const tomorrowMidnight = make('midnight', new Date(2026, 10, 13, 0, 0, 0, 0).toISOString())
+  assert(selectWidgetTasks([tomorrowMidnight], widgetNow).length === 0, '明天 00:00 不进入今天')
+
+  const progress = widgetDayProgress(tasks, widgetNow)
+  assert(
+    progress.done === 1 && progress.total === 7,
+    `今日进度：7 条今天/逾期里完成 1 条（实得 ${progress.done}/${progress.total}）`
+  )
+  const upcoming = selectUpcomingWidgetTasks(
+    [
+      ...tasks,
+      make('next-week', at(15, 9)),
+      make('next-week-done', at(15, 9), { completed: true })
+    ],
+    widgetNow,
+    2
+  )
+  const upcomingOrder = upcoming.map((task) => task.id).join(',')
+  assert(
+    upcomingOrder === 'tomorrow,next-week',
+    `接下来：只取未来未完成，按截止升序，limit 生效（实得 ${upcomingOrder}）`
+  )
 }
 
 console.log('\n' + (fail === 0 ? '纯函数真值表全部成立 ✓' : fail + ' 项失败 ✗'))

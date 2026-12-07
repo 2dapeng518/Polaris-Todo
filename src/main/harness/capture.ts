@@ -10,6 +10,7 @@ import { THEME_ORDER } from '../../shared/themes'
 import { checkRemindersNow, dismissReminder, getReminderWindow } from '../reminders'
 import { setMcpEnabled } from '../mcp'
 import { getCurrentLocale } from '../locale'
+import { getWidgetState, getWidgetWindow, setWidgetEnabled } from '../widgetWindow'
 import type { SettingsSection } from '../../shared/settings'
 import { harnessContext } from './context'
 import { settledFrames } from './util'
@@ -475,6 +476,73 @@ export async function captureDemo(mode: string): Promise<void> {
   console.log('POLARIS_SHOT_NAV', navText)
 
   try {
+    if (mode === 'widget') {
+      // 小组件截图：清掉首启示例任务，只留三行真实密度（项目/今天/逾期），
+      // 再启用真实窗口，等渲染层报告 data-widget-ready 后截卡片本身。
+      // 透明窗 capturePage 得到的是带 alpha 的卡片，不包含壁纸；桌面层是否
+      // 挂上由 state 日志核对。
+      await mainWindow.webContents.executeJavaScript(`(async () => {
+        const existing = await window.polaris.tasks.list();
+        for (const task of existing) {
+          try {
+            await window.polaris.tasks.remove(task.id);
+            await window.polaris.tasks.deleteForever(task.id);
+          } catch {}
+        }
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0, 0);
+        const morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0, 0, 0);
+        const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 9, 0, 0, 0);
+        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0, 0, 0);
+        const dayAfter = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 9, 0, 0, 0);
+        const projects = await window.polaris.projects.list();
+        const projectId = projects.length > 0 ? projects[0].id : null;
+        await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Submit the weekly report' : '提交周报')}, dueAt: today.toISOString(), projectId });
+        await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Pay the rent' : '交房租')}, dueAt: today.toISOString() });
+        await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Reply to the waiting email' : '回复积压的邮件')}, dueAt: yesterday.toISOString() });
+        const completed = await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Clear the inbox' : '整理收件箱')}, dueAt: morning.toISOString() });
+        await window.polaris.tasks.toggle(completed.id, true);
+        await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Prep the weekly meeting' : '准备周会')}, dueAt: tomorrow.toISOString() });
+        await window.polaris.tasks.create({ title: ${JSON.stringify(shotEn() ? 'Plan next week' : '整理下周计划')}, dueAt: dayAfter.toISOString() });
+      })()`)
+      await mainWindow.webContents.executeJavaScript(
+        `window.__polarisSetTheme && window.__polarisSetTheme('dark')`
+      )
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      const first = await setWidgetEnabled(true)
+      let state = first
+      for (let i = 0; i < 80 && !state.visible; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        state = getWidgetState()
+      }
+      console.log('POLARIS_WIDGET_STATE', JSON.stringify(state))
+      const widget = getWidgetWindow()
+      if (widget) {
+        await widget.webContents.executeJavaScript(`(async () => {
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          for (let i = 0; i < 100; i++) {
+            const shell = document.querySelector('.widget-shell');
+            if (shell && shell.getAttribute('data-widget-ready') === '1' && document.querySelectorAll('.widget-task').length > 0) return true;
+            await sleep(50);
+          }
+          return false;
+        })()`)
+        await settledFrames(widget.webContents)
+        // 指针停在卡片上会把第一行照成 hover 态；先移到卡外再拍。
+        widget.webContents.sendInputEvent({ type: 'mouseMove', x: 4, y: 4 })
+        await new Promise((resolve) => setTimeout(resolve, 120))
+        const image = await widget.webContents.capturePage()
+        const target = shotEn()
+          ? join(process.cwd(), 'screenshots', 'en', 'widget-dark.png')
+          : join(process.cwd(), 'screenshots', 'widget-dark.png')
+        await writeFile(target, image.toPNG())
+      }
+      await setWidgetEnabled(false)
+      app.quit()
+      return
+    }
+
     if (mode === 'welcome') {
       // 首启欢迎页截图：主进程在 POLARIS_SHOT=welcome 下返回未完成，
       // 主窗口会挂出欢迎浮层；等它出现再拍，不碰主题。

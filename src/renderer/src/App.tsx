@@ -65,6 +65,22 @@ export default function App() {
     }
   }, [])
 
+  // 桌面小组件点任务行：切到「今天」并选中该任务，详情栏随之展开。
+  // 与上面的日历定位同为固定字符串脚本入口，不接受任意表达式。
+  useEffect(() => {
+    const target = window as typeof window & {
+      __polarisSelectTask?: (id: string) => void
+    }
+    target.__polarisSelectTask = (id: string): void => {
+      if (!id) return
+      useTaskStore.getState().setView('today')
+      void useTaskStore.getState().selectTask(id)
+    }
+    return () => {
+      delete target.__polarisSelectTask
+    }
+  }, [])
+
   // focus 刷新走修订号门控（迁移 7 触发器 + data:revision 探针）：号没变就
   // 跳过全量重拉，频繁 alt-tab 不再让 tasks 数组整体换引用、全员重渲染。
   // 号变了（含 MCP/导入等外部写入）仍全量 load()+loadTrash()，可见性不降级。

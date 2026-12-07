@@ -20,7 +20,10 @@ export function ThemeSync() {
     const startViewTransition = (
       document as Document & { startViewTransition?: (update: () => void) => unknown }
     ).startViewTransition
-    if (mounted.current && startViewTransition && !reduceMotion) {
+    // 小组件是透明子窗口：View Transitions 会先拍一张不透明的根快照，
+    // 切主题时在圆角外闪一帧底色，直接同步应用主题。
+    const isWidgetWindow = document.documentElement.dataset.window === 'widget'
+    if (mounted.current && startViewTransition && !reduceMotion && !isWidgetWindow) {
       startViewTransition.call(document, apply)
     } else {
       apply()

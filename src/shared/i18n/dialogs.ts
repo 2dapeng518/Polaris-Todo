@@ -34,6 +34,7 @@ export const dialogs = {
   'palette.tasks': '任务',
   'palette.newTask': '新建任务',
   'palette.newProject': '新建项目',
+  'palette.toggleWidget': '显示/隐藏桌面小组件',
   'palette.switchTheme': '切换到 {theme}',
   'palette.theme': '主题：{theme}',
   'palette.current': '当前',

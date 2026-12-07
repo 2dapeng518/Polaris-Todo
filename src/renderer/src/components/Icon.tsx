@@ -43,6 +43,7 @@ import {
   ListNumbers as PhListNumbers,
   MagnifyingGlass as PhMagnifyingGlass,
   Minus as PhMinus,
+  Monitor as PhMonitor,
   Moon as PhMoon,
   Palette as PhPalette,
   Paperclip as PhPaperclip,
@@ -164,6 +165,7 @@ export const ListTodo = makeIcon(PhRows)
 export const Maximize2 = makeIcon(PhArrowsOutSimple)
 export const Minimize2 = makeIcon(PhArrowsInSimple)
 export const Minus = makeIcon(PhMinus)
+export const Monitor = makeIcon(PhMonitor)
 export const Moon = makeIcon(PhMoon)
 export const MoreHorizontal = makeIcon(PhDotsThree)
 export const Palette = makeIcon(PhPalette)

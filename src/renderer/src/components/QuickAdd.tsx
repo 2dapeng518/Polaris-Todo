@@ -125,6 +125,12 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
 
   // 四个字段弹层共用一套锚定 / 外点 / 滚动收起逻辑（与详情弹层、主题菜单同源）。
   const closePanel = useCallback(() => setPanel(null), [])
+  // 标签「保存」与右上角 × 收起后把焦点还给主输入框，用户可以接着写任务；
+  // 否则面板卸载后焦点落回 body，键盘流会断一拍。
+  const closePanelAndFocusInput = useCallback(() => {
+    setPanel(null)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }, [inputRef])
   const { place: panelPlace, popoverRef } = useAnchoredPopover({
     active: panel !== null,
     anchorRef: panelAnchorRef,
@@ -267,7 +273,10 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     commitText(trimmed.length === 0 ? token : `${trimmed} ${token}`, trimmed.length)
   }
 
-  const removeToken = (chipId: 'due' | 'priority' | 'project'): void => {
+  const removeToken = (
+    chipId: 'due' | 'priority' | 'project',
+    options?: { keepPanelOpen?: boolean }
+  ): void => {
     const element = inputRef.current
     const current = element?.value ?? raw
     const fresh = parseQuickAdd(current, { now: readNow(), projects, dismissed, locale })
@@ -276,6 +285,14 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     const start = Math.min(...chip.spans.map((span) => span.start))
     const end = Math.max(...chip.spans.map((span) => span.end))
     const next = `${current.slice(0, start)}${current.slice(end)}`.trim()
+    if (options?.keepPanelOpen) {
+      // 只更新文本与解析态，不收面板：日期选择器的「清除」还要继续挑日子。
+      setRaw(next)
+      setParseText(next)
+      setDismissed((prev) => pruneDismissed(next, prev))
+      setNote(null)
+      return
+    }
     commitText(next, Math.min(start, next.length))
   }
 
@@ -352,9 +369,8 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
       if (draftEpochRef.current !== epoch) return
       setPendingTagIds((ids) => (ids.includes(tag.id) ? ids : [...ids, tag.id]))
       setTagDraft((current) => (current.trim() === name ? '' : current))
-      requestAnimationFrame(() => {
-        popoverRef.current?.querySelector<HTMLInputElement>('.qa-tag-input')?.focus()
-      })
+      // 保存即完成创建：标签已建库并贴到草稿，面板收起，不再需要底部的「完成」。
+      closePanelAndFocusInput()
     } catch (error) {
       console.error('Failed to create tag:', error)
     }
@@ -394,10 +410,18 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
     }))
   }, [draftDue, fallbackDue, now, locale, t])
 
-  // 「清除」：删掉文本里已经解析出的日期片段（没有就只关面板），不动其它文字。
+  // 「清除」= 取消选择器里的草稿日期 + 删掉文本里已解析的日期片段，但**保持面板
+  // 打开**，方便继续挑另一个日子。只删文本或只清草稿都会留下「面板关了但日期
+  // 还在」的错觉；清完焦点落回日期网格，键盘也能接着选。
   const clearDue = (): void => {
-    setPanel(null)
-    removeToken('due')
+    setDraftDue(null)
+    removeToken('due', { keepPanelOpen: true })
+    requestAnimationFrame(() => {
+      const grid = popoverRef.current?.querySelector<HTMLElement>(
+        '.dp-grid [data-popover-focus="true"]'
+      )
+      grid?.focus()
+    })
   }
 
 
@@ -654,12 +678,21 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
             type="button"
             className="qa-icon-btn"
             data-qa-panel-trigger
-            aria-label={t('detail.tags')}
+            aria-label={
+              pendingTagIds.length > 0
+                ? `${t('detail.tags')} · ${pendingTagIds.length}`
+                : t('detail.tags')
+            }
             aria-haspopup="dialog"
             aria-expanded={panel === 'tags'}
             onClick={(event) => togglePanel('tags', event)}
           >
             <Tag size={16} aria-hidden="true" />
+            {pendingTagIds.length > 0 && (
+              <span className="qa-icon-count" aria-hidden="true">
+                {pendingTagIds.length}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -791,7 +824,7 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           <div className="detail-popover-actions">
             <button
               type="button"
-              className="detail-popover-action"
+              className="detail-popover-action detail-popover-primary"
               onClick={() => applyDue(draftDue ?? fallbackDue)}
             >
               {t('common.confirm')}
@@ -799,7 +832,9 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
             <button
               type="button"
               className="detail-popover-action"
-              disabled={!hasDueChip}
+              // 只选了草稿日期（还没点确定）时也要能清除；只有「文本无日期且
+              // 没点过任何日子」才禁用。
+              disabled={!hasDueChip && !draftDue}
               onClick={clearDue}
             >
               {t('quickAdd.clearDue')}
@@ -844,7 +879,18 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
           aria-label={t('detail.tags')}
           onKeyDown={onPanelKeyDown}
         >
-          <div className="qa-menu-label">{t('detail.tags')}</div>
+          <div className="qa-menu-head">
+            <div className="qa-menu-label">{t('detail.tags')}</div>
+            <button
+              type="button"
+              className="qa-menu-close"
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              onClick={closePanelAndFocusInput}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
           <div className="qa-tag-create">
             <input
               className="qa-tag-input"
@@ -893,11 +939,6 @@ export function QuickAdd({ inputRef }: QuickAddProps) {
               </button>
             )
           })}
-          <div className="detail-popover-actions">
-            <button type="button" className="detail-popover-action" onClick={closePanel}>
-              {t('common.done')}
-            </button>
-          </div>
         </div>
       )}
 

@@ -348,6 +348,7 @@ export type AppView = 'today' | 'upcoming' | 'calendar' | 'all' | 'completed' | 
 
 import type { AppTheme } from './themes'
 import type { Locale } from './i18n'
+import type { WidgetSize } from './widgetSettings'
 
 export type { AppTheme }
 
@@ -355,6 +356,18 @@ export type AutoStartState = {
   enabled: boolean
   supported: boolean
   error?: string
+}
+
+/** 桌面小组件的运行态：enabled 是用户意愿（meta），其余是主进程当前事实。 */
+export type WidgetState = {
+  enabled: boolean
+  visible: boolean
+  /** 已成功挂到桌面层（Progman 子窗口）。 */
+  attached: boolean
+  /** 桌面层不可用时的降级浮窗；此时窗口置顶，可能遮挡其他程序。 */
+  fallback: boolean
+  /** 当前尺寸档位；高度跟档位走，宽度固定 360 DIP。 */
+  size: WidgetSize
 }
 
 /** 全局热键的期望状态与实际注册状态分开：组合键被别的程序占用时，
@@ -572,6 +585,27 @@ export type PolarisApi = {
     completeOnboarding: () => Promise<void>
     /** 打开主窗口日历并定位到指定日期所在月（设置页订阅源「在日历中查看」）。 */
     openCalendarAt: (dateIso: string) => Promise<void>
+    /** 只唤起主窗口（桌面小组件的「打开 Polaris」）。 */
+    showMain: () => Promise<void>
+    /** 叫出主窗口并聚焦快速添加输入框（小组件的「添加任务」）。 */
+    showQuickAdd: () => Promise<void>
+  }
+  widget: {
+    /** 读运行态：用户开关 + 窗口是否可见 / 已贴桌面 / 已降级浮窗 / 尺寸档。 */
+    getState: () => Promise<WidgetState>
+    /** 启用即建窗贴桌面，关闭即销毁；状态写 meta（不进备份）。 */
+    setEnabled: (enabled: boolean) => Promise<WidgetState>
+    toggle: () => Promise<WidgetState>
+    /** 切换尺寸档位；已建窗时原生改窗口高度，位置尽量保持底边不动。 */
+    setSize: (size: WidgetSize) => Promise<WidgetState>
+    /** 拖动由主进程接管：渲染层只报按下/松开，位置轮询在主进程。 */
+    dragStart: () => void
+    dragEnd: () => void
+    /** 底边拖拽改高度：主进程轮询光标，松手吸附到最近档位。 */
+    resizeStart: () => void
+    resizeEnd: () => void
+    /** 点任务行：唤起主窗并定位到该任务。 */
+    openTask: (id: string) => Promise<void>
   }
   calendar: {
     listSources: () => Promise<CalendarSource[]>

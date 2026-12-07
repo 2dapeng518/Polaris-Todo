@@ -75,6 +75,7 @@ import {
 import { getCurrentTheme, themeBackgroundColor } from '../theme'
 import { checkRemindersNow, dismissReminder, getReminderWindow } from '../reminders'
 import { getTrayMenuLabels } from '../tray'
+import { getWidgetState, getWidgetWindow, setWidgetEnabled, setWidgetSize } from '../widgetWindow'
 import { CSV_EXPORT_HEADERS, csvExportFromBackup, formatCsvDue } from '../../shared/csvExport'
 import { icsExportFromBackup } from '../../shared/icsExport'
 import { SAMPLE_TASKS } from '../../shared/sampleTasks'
@@ -3542,22 +3543,32 @@ export async function runSmokeTest(): Promise<void> {
         const save = await waitFor(() => document.querySelector('.qa-tag-save:not(:disabled)'));
         if (!save) throw new Error('save button stayed disabled');
         save.click();
-        step = 'checked';
+        step = 'closed';
+        // 保存即完成创建：面板应收起，不再需要底部的「完成」。
+        const closed = await waitFor(() => !document.querySelector('.qa-tag-input'));
+        if (!closed) throw new Error('tag panel did not close after save');
+        step = 'persisted';
+        const created = (await window.polaris.tags.list()).find((t) => t.name === '冒烟快添标签');
+        if (!created) throw new Error('tag not persisted');
+        step = 'badge';
+        // 面板收起后，工具条角标要能看到已贴的标签数（新反馈通道）。
+        const badge = Number(document.querySelector('.qa-icon-count')?.textContent ?? '0');
+        if (!(badge >= 1)) throw new Error('tag count badge missing');
+        // 重新打开面板确认新标签已贴到草稿（pendingTagIds）并显示为选中。
+        step = 'reattached';
+        trigger.click();
         const row = await waitFor(() =>
           [...document.querySelectorAll('.qa-menu-row')].find(
             (el) => el.textContent.includes('冒烟快添标签') && el.getAttribute('aria-pressed') === 'true'
           )
         );
         if (!row) throw new Error('created tag not attached to draft');
-        step = 'persisted';
-        const created = (await window.polaris.tags.list()).find((t) => t.name === '冒烟快添标签');
-        if (!created) throw new Error('tag not persisted');
-        return { ok: true, step };
+        return { ok: true, step, badge };
       } catch (error) {
         return { ok: false, step, error: String(error) };
       } finally {
         // 收面板 → Escape 清草稿（pendingTagIds 一并复位）→ 删测试标签。
-        document.querySelector('.detail-popover-action')?.click();
+        document.querySelector('.qa-menu-close, .detail-popover-action')?.click();
         const qaInput = document.querySelector('.quick-add input');
         if (qaInput) {
           qaInput.focus();
@@ -3571,6 +3582,89 @@ export async function runSmokeTest(): Promise<void> {
     })()`)
     const qaTagWorks = qaTagResult?.ok === true
     if (!qaTagWorks) console.error('QA_TAG_FAIL', JSON.stringify(qaTagResult))
+
+// 快速添加日期面板：只选了草稿日期、还没点确定时，「清除」也必须可点；
+  // 清除只取消选中/删文本日期，面板保持打开，方便继续挑日子。
+    const qaDueClearResult = await mainWindow?.webContents.executeJavaScript(`(async () => {
+      ${pageHelpers}
+      let step = 'seed';
+      const input = document.querySelector('.quick-add input');
+      const setInput = (node, value) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(node, value);
+        node.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const trigger = document.querySelectorAll('.quick-add-toolbar [data-qa-panel-trigger]')[0];
+      try {
+        if (!input || !trigger) throw new Error('quick-add input or due trigger missing');
+        setInput(input, '开会');
+        await sleep(200);
+        step = 'open';
+        trigger.click();
+        const panel = await waitFor(() => document.querySelector('.detail-popover.qa-due-popover'));
+        if (!panel) throw new Error('due panel missing');
+        step = 'pick';
+        const days = [...panel.querySelectorAll('.dp-day:not(.is-outside)')];
+        const target = days.find((day) => !day.classList.contains('is-selected')) ?? days[0];
+        if (!target) throw new Error('no day cell');
+        target.click();
+        await sleep(180);
+        step = 'clear-enabled';
+        const clear = panel.querySelectorAll('.detail-popover-actions button')[1];
+        if (!clear) throw new Error('clear button missing');
+        if (clear.disabled) throw new Error('clear stayed disabled after picking a day');
+        step = 'clear';
+        clear.click();
+        await sleep(180);
+        step = 'panel-stays';
+        // 清除只取消选中，面板保持打开，方便继续挑日子。
+        if (!document.querySelector('.detail-popover.qa-due-popover')) {
+          throw new Error('due panel closed after clear');
+        }
+        if (panel.querySelector('.dp-day.is-selected')) {
+          throw new Error('selected day remained after clear');
+        }
+        const clearAfter = panel.querySelectorAll('.detail-popover-actions button')[1];
+        if (!clearAfter || !clearAfter.disabled) {
+          throw new Error('clear should be disabled after clearing');
+        }
+        step = 'input-untouched';
+        if (input.value !== '开会') throw new Error('unexpected input: ' + input.value);
+
+        // 第二种路径：文本里已有日期片段，清除要删片段、清草稿，但面板仍开着。
+        step = 'close-for-token';
+        trigger.click();
+        await sleep(120);
+        setInput(input, '明天开会');
+        await sleep(180);
+        step = 'reopen-with-token';
+        trigger.click();
+        const panel2 = await waitFor(() => document.querySelector('.detail-popover.qa-due-popover'));
+        if (!panel2) throw new Error('due panel did not reopen');
+        const clear2 = panel2.querySelectorAll('.detail-popover-actions button')[1];
+        if (!clear2 || clear2.disabled) throw new Error('clear should be enabled with due token');
+        step = 'clear-token';
+        clear2.click();
+        await sleep(180);
+        if (!document.querySelector('.detail-popover.qa-due-popover')) {
+          throw new Error('due panel closed after clearing token');
+        }
+        if (input.value !== '开会') throw new Error('due token not removed: ' + input.value);
+        if (panel2.querySelector('.dp-day.is-selected')) throw new Error('stale day after token clear');
+        return { ok: true, step };
+      } catch (error) {
+        return { ok: false, step, error: String(error) };
+      } finally {
+        if (document.querySelector('.detail-popover.qa-due-popover')) {
+          trigger.click();
+          await sleep(100);
+        }
+        setInput(input, '');
+        await sleep(100);
+      }
+    })()`)
+    const qaDueClearWorks = qaDueClearResult?.ok === true
+    if (!qaDueClearWorks) console.error('QA_DUE_CLEAR_FAIL', JSON.stringify(qaDueClearResult))
 
     // 正文富文本：工具栏存在、B 真的把选区包成 <b>/<strong>、粘贴的
     // script/img/onerror 在落库前被消毒，普通富文本结构保留。
@@ -6829,12 +6923,15 @@ export async function runSmokeTest(): Promise<void> {
     try {
       const labels = getTrayMenuLabels()
       trayMenuEntries =
-        labels.length === 4 &&
+        labels.length === 5 &&
         labels[0] === '打开 Polaris' &&
         labels[1] === '设置' &&
         labels[2] === '检查更新' &&
-        labels[3] === '退出'
-      if (!trayMenuEntries) console.error('TRAY_MENU_FAIL', JSON.stringify(labels))
+        labels[3] === '显示桌面小组件' &&
+        labels[4] === '退出'
+      if (!trayMenuEntries) {
+        console.error('TRAY_MENU_FAIL', JSON.stringify({ labels }))
+      }
 
       // 通知图标必须来自 256px 专用图：32px 托盘图被系统放大到 48px 会糊。
       const noticeIconSize = getNotificationIcon()?.getSize()
@@ -6937,6 +7034,281 @@ export async function runSmokeTest(): Promise<void> {
       console.error('TRAY_MENU_ERROR', error)
     }
 
+    // 桌面小组件：真实建窗 → 挂 Progman → 渲染今日任务 → 勾选 → 关闭。
+    // 临时 profile 里加一条今日任务，断言完就硬删，不污染后面的计数。
+    let desktopWidgetWorks = false
+    try {
+      const now = new Date()
+      const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0, 0).toISOString()
+      const widgetTask = createTask({ title: '小组件冒烟任务', dueAt: due })
+      const enabledState = await setWidgetEnabled(true)
+      const becameVisible = await waitForCondition(() => getWidgetState().visible, 8000, 100)
+      const state = getWidgetState()
+      const attachOk =
+        process.platform === 'win32'
+          ? state.attached === true && state.fallback === false
+          : state.visible === true
+      const widget = getWidgetWindow()
+      // 尺寸档三条路：头部 ⋯ 菜单、双击标题栏循环、底边拖拽 handle 存在；
+  // 切换后都要真实反映到渲染层 window.innerHeight。
+  const compactViewport = { value: 0 }
+  let sizeWorks = false
+  if (widget) {
+    const menuOpened = Boolean(
+      await widget.webContents.executeJavaScript(`(async () => {
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const button = document.querySelectorAll('.widget-icon')[1];
+        button?.click();
+        for (let i = 0; i < 40; i++) {
+          if (document.querySelector('.widget-menu')) return true;
+          await sleep(50);
+        }
+        return false;
+      })()`)
+    )
+    const menuCompact = Boolean(
+      await widget.webContents.executeJavaScript(`(() => {
+        const item = document.querySelectorAll('.widget-menu-item')[0];
+        item?.click();
+        return Boolean(item);
+      })()`)
+    )
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const compactMenuState = getWidgetState()
+    compactViewport.value = Number(
+      await widget.webContents.executeJavaScript('window.innerHeight')
+    )
+
+    const menuStandard = Boolean(
+      await widget.webContents.executeJavaScript(`(async () => {
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        document.querySelectorAll('.widget-icon')[1]?.click();
+        for (let i = 0; i < 40; i++) {
+          const item = document.querySelectorAll('.widget-menu-item')[1];
+          if (item) {
+            item.click();
+            return true;
+          }
+          await sleep(50);
+        }
+        return false;
+      })()`)
+    )
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const standardMenuState = getWidgetState()
+
+    const doubleClick = () =>
+      widget.webContents.executeJavaScript(`(() => {
+        const header = document.querySelector('.widget-head');
+        header?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        return Boolean(header);
+      })()`)
+    const double1 = Boolean(await doubleClick())
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const spaciousState = getWidgetState()
+    const spaciousViewport = Number(
+      await widget.webContents.executeJavaScript('window.innerHeight')
+    )
+    const double2 = Boolean(await doubleClick())
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const compactDoubleState = getWidgetState()
+
+    await setWidgetSize('standard')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const finalSizeState = getWidgetState()
+    const resizeHandle = Boolean(
+      await widget.webContents.executeJavaScript(`Boolean(document.querySelector('.widget-resize'))`)
+    )
+    sizeWorks =
+      menuOpened &&
+      menuCompact &&
+      compactMenuState.size === 'compact' &&
+      compactViewport.value >= 280 &&
+      compactViewport.value <= 320 &&
+      menuStandard &&
+      standardMenuState.size === 'standard' &&
+      double1 &&
+      spaciousState.size === 'spacious' &&
+      spaciousViewport >= 600 &&
+      spaciousViewport <= 680 &&
+      double2 &&
+      compactDoubleState.size === 'compact' &&
+      finalSizeState.size === 'standard' &&
+      resizeHandle
+    if (!sizeWorks) {
+      console.error(
+        'DESKTOP_WIDGET_SIZE_FAIL',
+        JSON.stringify({
+          menuOpened,
+          menuCompact,
+          compactMenuState,
+          compactViewport: compactViewport.value,
+          menuStandard,
+          standardMenuState,
+          double1,
+          spaciousState,
+          spaciousViewport,
+          double2,
+          compactDoubleState,
+          finalSizeState,
+          resizeHandle
+        })
+      )
+    }
+  }
+  const content = widget
+        ? ((await widget.webContents.executeJavaScript(`(async () => {
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            for (let i = 0; i < 100; i++) {
+              const shell = document.querySelector('.widget-shell');
+              if (shell && shell.getAttribute('data-widget-ready') === '1') {
+                const rows = [...document.querySelectorAll('.widget-task')];
+                return {
+                  ready: true,
+                  count: rows.length,
+                  hasTitle: rows.some((row) => row.textContent.includes(${JSON.stringify('小组件冒烟任务')}))
+                };
+              }
+              await sleep(50);
+            }
+            return { ready: false, count: 0, hasTitle: false };
+          })()`)) as { ready: boolean; count: number; hasTitle: boolean })
+        : null
+
+      // 主题切换必须跟随，且透明窗不能被 app:set-theme 的全局刷底色涂实。
+      // getBackgroundColor() 会把透明窗归一成 #000000（不带 alpha），所以
+      // 用「切换前后不变 + 不等于 light 主题底色」来证明全局刷色跳过了 widget。
+      let widgetThemeWorks = false
+      if (widget) {
+        const widgetBgBefore = getWidgetWindow()?.getBackgroundColor().toLowerCase() ?? ''
+        await mainWindow?.webContents.executeJavaScript(
+          `window.__polarisSetTheme && window.__polarisSetTheme('light')`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        const widgetTheme = await widget.webContents.executeJavaScript(
+          `document.documentElement.dataset.theme`
+        )
+        const widgetBgAfter = getWidgetWindow()?.getBackgroundColor().toLowerCase() ?? ''
+        widgetThemeWorks =
+          widgetTheme === 'light' &&
+          widgetBgAfter === widgetBgBefore &&
+          widgetBgAfter !== themeBackgroundColor('light').toLowerCase()
+        if (!widgetThemeWorks) {
+          console.error(
+            'DESKTOP_WIDGET_THEME_FAIL',
+            JSON.stringify({ widgetTheme, widgetBgBefore, widgetBgAfter })
+          )
+        }
+        await mainWindow?.webContents.executeJavaScript(
+          `window.__polarisSetTheme && window.__polarisSetTheme('dark')`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+
+      // 「添加任务」：小组件右上角 + 叫出主窗并聚焦快速添加输入框。
+      let quickAddWorks = false
+      if (widget) {
+        await mainWindow?.webContents.executeJavaScript(
+          `[...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('今天'))?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        const clickedPlus = Boolean(
+          await widget.webContents.executeJavaScript(`(() => {
+            const button = document.querySelectorAll('.widget-icon')[0];
+            button?.click();
+            return Boolean(button);
+          })()`)
+        )
+        const focused = await waitForCondition(async () => {
+          if (!mainWindow) return false
+          return Boolean(
+            await mainWindow.webContents.executeJavaScript(
+              `document.activeElement === document.querySelector('.quick-add input')`
+            )
+          )
+        }, 3000, 100)
+        quickAddWorks = clickedPlus && focused
+      }
+
+      const clicked = widget
+        ? Boolean(
+            await widget.webContents.executeJavaScript(`(() => {
+              const row = [...document.querySelectorAll('.widget-task')].find((item) => item.textContent.includes(${JSON.stringify('小组件冒烟任务')}));
+              const check = row && row.querySelector('.widget-check');
+              if (!check) return false;
+              check.click();
+              return true;
+            })()`)
+          )
+        : false
+      const completed = await waitForCondition(() => getTask(widgetTask.id)?.completed === true, 5000, 100)
+      const closeFound = widget
+        ? Boolean(
+            await widget.webContents.executeJavaScript(`Boolean(
+              [...document.querySelectorAll('.widget-icon')].find((item) =>
+                (item.getAttribute('aria-label') || '').includes('关闭'))
+            )`)
+          )
+        : false
+      if (widget && closeFound) {
+        await widget.webContents
+          .executeJavaScript(`(() => {
+            const button = [...document.querySelectorAll('.widget-icon')].find((item) =>
+              (item.getAttribute('aria-label') || '').includes('关闭'));
+            button?.click();
+          })()`)
+          .catch(() => {
+            // 点击后窗口立刻销毁，脚本回执晚到属正常。
+          })
+      }
+      const disabled = await waitForCondition(
+        () => !getWidgetState().enabled && !getWidgetWindow(),
+        5000,
+        100
+      )
+      desktopWidgetWorks =
+        enabledState.enabled === true &&
+        becameVisible === true &&
+        attachOk &&
+        sizeWorks === true &&
+        content?.ready === true &&
+        content.count > 0 &&
+        content.hasTitle === true &&
+        widgetThemeWorks === true &&
+        quickAddWorks === true &&
+        clicked === true &&
+        completed === true &&
+        closeFound === true &&
+        disabled === true
+      if (!desktopWidgetWorks) {
+        console.error(
+          'DESKTOP_WIDGET_FAIL',
+          JSON.stringify({
+            enabledState,
+            becameVisible,
+            state,
+            sizeWorks,
+            compactViewport: compactViewport.value,
+            content,
+            widgetThemeWorks,
+            quickAddWorks,
+            clicked,
+            completed,
+            closeFound,
+            disabled
+          })
+        )
+      }
+      try {
+        deleteTask(widgetTask.id)
+        deleteTaskForever(widgetTask.id)
+      } catch {
+        // 临时 profile 即将丢弃；清理失败不改变断言结果。
+      }
+    } catch (error) {
+      console.error('DESKTOP_WIDGET_ERROR', error)
+    }
+
     // 界面语言切换：页面文案、<html lang>、托盘菜单三处必须同步。
     // 切到英文后等 React 重渲染落定再读；切回中文复原，避免影响后续断言。
     let languageSwitchWorks = false
@@ -6956,7 +7328,8 @@ export async function runSmokeTest(): Promise<void> {
           labels[0] === 'Open Polaris' &&
           labels[1] === 'Settings' &&
           labels[2] === 'Check for updates' &&
-          labels[3] === 'Quit'
+          labels[3] === 'Show desktop widget' &&
+          labels[4] === 'Quit'
         )
       }, 3000, 50)
       // 托盘已是英文 = 主进程权威 locale 已落地，这时开设置窗口，首帧语言
@@ -8024,6 +8397,7 @@ export async function runSmokeTest(): Promise<void> {
       settingsBackupNoShift: settingsBackupNoShift === true,
       trayToggleWorks: trayToggleWorks === true,
       trayMenuEntries: trayMenuEntries === true,
+      desktopWidgetWorks: desktopWidgetWorks === true,
       traySettingsOpens: traySettingsOpens === true,
       trayCheckFeedback: trayCheckFeedback === true,
       trayCheckFeedbackEn: trayCheckFeedbackEn === true,
@@ -8063,6 +8437,8 @@ export async function runSmokeTest(): Promise<void> {
       attachmentWorks: attachmentWorks === true,
       // 快速添加标签面板新建 + 宽屏详情栏拖动改宽。
       qaTagWorks: qaTagWorks === true,
+      // 快速添加日期面板：只选草稿日期时清除可用，且草稿/文本一起清。
+      qaDueClearWorks: qaDueClearWorks === true,
       richNotesWorks: richNotesWorks === true,
       immersiveWorks: immersiveWorks === true,
       detailResizeWorks: detailResizeWorks === true,
@@ -8162,6 +8538,7 @@ export async function runSmokeTest(): Promise<void> {
           settingsBackupNoShift,
           trayToggleWorks,
           trayMenuEntries,
+          desktopWidgetWorks,
           traySettingsOpens,
           trayCheckFeedback,
           trayCheckFeedbackEn,
@@ -8197,6 +8574,7 @@ export async function runSmokeTest(): Promise<void> {
           updateInstallGuard,
           tagUiWorks,
           qaTagWorks,
+          qaDueClearWorks,
           richNotesWorks,
           immersiveWorks,
           detailResizeWorks,

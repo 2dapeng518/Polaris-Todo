@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.54.1-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.55.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -104,7 +104,8 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 
 ### 桌面体验
 
-- **托盘**：关掉主窗口它驻留在系统托盘，提醒照常跑。托盘菜单就四项：打开 Polaris、设置、检查更新、退出。手动检查更新永远会给答复（气泡提示），只有真的发现更新才唤起主窗口。
+- **托盘**：关掉主窗口它驻留在系统托盘，提醒照常跑。托盘菜单五项：打开 Polaris、设置、检查更新、桌面小组件、退出。手动检查更新永远会给答复（气泡提示），只有真的发现更新才唤起主窗口。
+- **桌面小组件**：在托盘点「显示桌面小组件」（开启后这一项变成「隐藏桌面小组件」），或到 设置 → 常规 打开，桌面上会贴一张「今天」卡片：显示逾期和今天到期的任务，勾一下直接完成，点任务回到主窗口详情。头部有今日完成进度条与逾期计数，下面最多补三条「接下来」；卡片有三档高度（紧凑 / 标准 / 舒展），右上角 ⋯ 菜单或双击标题栏换档，拖动底边可调高度并在松手时吸附到最近档；右上角 + 叫出主窗口并聚焦快速添加。卡片挂在桌面壁纸层（Progman 子窗口），不覆盖任何程序窗口；按 `Win+D` 回到桌面就能看到。拖动标题栏换位置并记住，右上角 × 关闭即销毁，不常驻。桌面贴片不可用时自动降级为置顶浮窗，设置页会写明。
 - **快捷键可以改**：设置 →「快捷键」是一页键帽式的列表，一行一个快捷键，按键画成键帽，点右边的铅笔就能改。有全局快速添加（默认 `Ctrl Alt P`，在任何程序里按一下，Polaris 会跳回「今天」并聚焦输入框，可以关掉）、应用内新建 `N`、命令面板 `Ctrl K`、撤销 `Ctrl Z`，还有八个视图的 `Ctrl 1–8`（默认带 Ctrl 防误触，也能改回裸键）。改完立刻生效并记住。全局组合被别的程序占了的话，换一个空闲的当场就好。
 - **开机自启**：登录 Windows 后以 `--hidden` 悄悄启动到托盘。单实例，再启动一次会唤起已有窗口，不会开第二个。
 - **在线更新**：走 GitHub Releases，后台差量下载（blockmap）。下载时显示速度、已下载/总量和剩余时间——这一行有常驻占位，数值跳来跳去弹窗也不会抖。到 100% 后的校验间隙会显示「校验安装包」，更新说明按富文本渲染（DOMPurify 消毒过）。三个选择：跳过此版本、稍后、立即重启。点了重启会先显示「正在重启」再退进程，默认焦点在「稍后」上，手滑按 Enter 也不会重启。
@@ -129,6 +130,10 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 | 设置窗口 | 命令面板 |
 |---|---|
 | ![设置窗口](screenshots/settings.png) | ![命令面板](screenshots/palette.png) |
+
+<div align="center">
+<img src="screenshots/widget-dark.png" alt="Polaris 桌面小组件 · 夜阑主题" width="320" />
+</div>
 
 ## 主题
 

@@ -26,8 +26,10 @@ import type {
   UpdateProjectInput,
   UpdateState,
   UpdateSubtaskInput,
-  UpdateTaskInput
+  UpdateTaskInput,
+  WidgetState
 } from '../shared/types'
+import type { WidgetSize } from '../shared/widgetSettings'
 import type { Locale } from '../shared/i18n'
 
 const api: PolarisApi = {
@@ -154,7 +156,30 @@ const api: PolarisApi = {
     getOnboarding: (): Promise<boolean> => ipcRenderer.invoke('app:get-onboarding'),
     completeOnboarding: (): Promise<void> => ipcRenderer.invoke('app:complete-onboarding'),
     openCalendarAt: (dateIso: string): Promise<void> =>
-      ipcRenderer.invoke('app:open-calendar-at', dateIso)
+      ipcRenderer.invoke('app:open-calendar-at', dateIso),
+    showMain: (): Promise<void> => ipcRenderer.invoke('app:show-main'),
+    showQuickAdd: (): Promise<void> => ipcRenderer.invoke('app:show-quick-add')
+  },
+  widget: {
+    getState: (): Promise<WidgetState> => ipcRenderer.invoke('widget:get-state'),
+    setEnabled: (enabled: boolean): Promise<WidgetState> =>
+      ipcRenderer.invoke('widget:set-enabled', enabled),
+    toggle: (): Promise<WidgetState> => ipcRenderer.invoke('widget:toggle'),
+    setSize: (size: WidgetSize): Promise<WidgetState> =>
+      ipcRenderer.invoke('widget:set-size', size),
+    dragStart: (): void => {
+      ipcRenderer.send('widget:drag-start')
+    },
+    dragEnd: (): void => {
+      ipcRenderer.send('widget:drag-end')
+    },
+    resizeStart: (): void => {
+      ipcRenderer.send('widget:resize-start')
+    },
+    resizeEnd: (): void => {
+      ipcRenderer.send('widget:resize-end')
+    },
+    openTask: (id: string): Promise<void> => ipcRenderer.invoke('widget:open-task', id)
   },
   update: {
     getState: (): Promise<UpdateState> => ipcRenderer.invoke('update:get-state'),

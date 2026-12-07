@@ -77,6 +77,23 @@ import { startCalendarRefreshScheduler } from './calendarSources'
 import { ensureSampleAttachments } from './sampleAttachments'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
+import {
+  getWidgetState,
+  initWidgetWindow,
+  isWidgetBrowserWindow,
+  isWidgetWebContents,
+  prepareWidgetForQuit,
+  restoreWidgetIfEnabled,
+  setWidgetEnabled,
+  setWidgetSize,
+  startWidgetDrag,
+  endWidgetDrag,
+  startWidgetResize,
+  endWidgetResize,
+  suspendWidgetForSession,
+  toggleWidget
+} from './widgetWindow'
+import { isWidgetSize } from '../shared/widgetSettings'
 
 // 持久化日志尽早初始化：文件落 userData/logs/main.log（electron-log 默认路径），
 // 单文件 1MB 上限，写满轮转为 main.old.log（默认保留一份旧档，最多占 ~2MB）。
@@ -437,6 +454,10 @@ function createWindow(): void {
       // 设置窗口是主窗口的子窗口：主窗口进托盘时它一并收起，不独自留在屏幕上。
       closeSettingsWindow()
       mainWindow?.hide()
+    } else if (!isQuitting) {
+      // 「关窗即退出」是用户明确选的：小组件不能把进程留在后台。
+      // 只销毁窗口、保留开关，下次启动仍按偏好恢复。
+      suspendWidgetForSession()
     }
   })
 
@@ -615,6 +636,8 @@ app.whenReady().then(() => {
   removeTaskAttachmentDirs(purgeExpiredDeleted(new Date().toISOString()))
   initAppTheme()
   initAppLocale()
+  // 小组件只在 meta 里记「用户想不想要」，窗口等主窗口首帧后再建（见下方 restore）。
+  initWidgetWindow()
   // 首启种子（initDatabase）可能刚插了示例附件任务：补一个真实的小文件，
   // 让附件区在第一次打开时就有内容。老库没有该任务时是 no-op。
   ensureSampleAttachments(getCurrentLocale())
@@ -640,6 +663,53 @@ app.whenReady().then(() => {
     return window.webContents.executeJavaScript(script).catch(() => {})
   })
 
+  // 桌面小组件：窗口生命周期与桌面层原生调用都在 widgetWindow.ts，
+  // 这里只做 IPC 边界（app 级通道，按现有约定手检载荷）。
+  ipcMain.handle('widget:get-state', () => getWidgetState())
+
+  ipcMain.handle('widget:set-enabled', (_event, value: unknown) => {
+    if (typeof value !== 'boolean') return getWidgetState()
+    return setWidgetEnabled(value)
+  })
+
+  ipcMain.handle('widget:toggle', () => toggleWidget())
+
+  ipcMain.handle('widget:set-size', (_event, value: unknown) => {
+    if (!isWidgetSize(value)) return getWidgetState()
+    return setWidgetSize(value)
+  })
+
+  ipcMain.on('widget:drag-start', (event) => {
+    if (isWidgetWebContents(event.sender)) startWidgetDrag()
+  })
+
+  ipcMain.on('widget:drag-end', (event) => {
+    if (isWidgetWebContents(event.sender)) endWidgetDrag()
+  })
+
+  ipcMain.on('widget:resize-start', (event) => {
+    if (isWidgetWebContents(event.sender)) startWidgetResize()
+  })
+
+  ipcMain.on('widget:resize-end', (event) => {
+    if (isWidgetWebContents(event.sender)) endWidgetResize()
+  })
+
+  ipcMain.handle('widget:open-task', (_event, id: unknown) => {
+    if (typeof id !== 'string' || id.length === 0) return
+    // 与全局热键/日历定位同一条唤起路径：等页面可执行再派发固定脚本。
+    const script = `window.__polarisSelectTask && window.__polarisSelectTask(${JSON.stringify(id)})`
+    return revealAndDispatch(script)
+  })
+
+  // 小组件底部的「打开 Polaris」：只唤起主窗口，不切页不弹设置。
+  ipcMain.handle('app:show-main', () => showMainWindow())
+
+  // 小组件的「添加任务」：叫出主窗并聚焦快速添加输入框（与全局热键同一事件）。
+  ipcMain.handle('app:show-quick-add', () =>
+    revealAndDispatch(`window.dispatchEvent(new CustomEvent('polaris:quick-add'))`)
+  )
+
   ipcMain.handle('app:set-locale', (event, locale: string) => {
     if (locale !== 'zh-CN' && locale !== 'en') return getCurrentLocale()
     // 只有主窗口与设置窗口拥有全局语言；提醒窗口回传自身同步值时不回写。
@@ -657,6 +727,8 @@ app.whenReady().then(() => {
     setCurrentTheme(theme)
 
     for (const window of BrowserWindow.getAllWindows()) {
+      // 小组件是透明窗：涂主题底色会把圆角外的壁纸盖掉，必须跳过。
+      if (isWidgetBrowserWindow(window)) continue
       window.setBackgroundColor(themeBackgroundColor(theme))
     }
 
@@ -1086,8 +1158,14 @@ app.whenReady().then(() => {
     onOpen: showMainWindow,
     onOpenSettings: () => void revealSettings(),
     onCheckUpdates: () => void checkUpdatesFromTray(),
+    onToggleWidget: () => {
+      void toggleWidget()
+    },
+    isWidgetEnabled: () => getWidgetState().enabled,
     onQuit: () => app.quit()
   })
+  // 上次退出时开着小组件：等主窗口首帧后再贴回桌面，不抢启动链。
+  restoreWidgetIfEnabled()
   startReminderScheduler()
   // 日历订阅：启动后延迟一次 + 每 30 分钟检查到期 URL 源。没有 URL 源时
   // 整个应用仍然零请求；渲染层只在打开日历时读事件缓存。
@@ -1180,6 +1258,9 @@ app.on('before-quit', () => {
   isQuitting = true
   // 放行设置窗口的 close 拦截，让它随退出真正销毁（平时关闭只是隐藏复用）。
   prepareSettingsWindowForQuit()
+  // 先停小组件的重建看门狗并销毁子窗口，避免退出时 Explorer 的父窗口
+  // 链式销毁再触发重建。
+  prepareWidgetForQuit()
 })
 
 app.on('will-quit', () => {

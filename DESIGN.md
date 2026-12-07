@@ -253,10 +253,12 @@ Polaris 是一天中最安静的那个点。它借夜空的沉着与好纸的清
 
 ### Buttons
 - **Shape:** 8px 圆角（`--radius-control`），28px 高。
-- **Primary:** 信号青实底 + on-signal 文字，`0 12px` 内边距，12px/600 字重；悬停用 `filter: brightness(1.06)` 提亮，不用换色。
-- **Secondary / Ghost:** 透明底 + `--text-secondary` 文字，悬停时出现 `--hover` 表面，1px 可见边框只用于需要界定的场合。
-- **Focus:** 焦点环颜色必须与所在表面不同色；信号色实底按钮的焦点环用 `on-accent` 并内缩（`outline-offset: -3px`），避免环压在按钮外缘显得像第二层边框。
-- **Disabled:** 只降透明度（0.4），不改色相。
+- **Primary (main surface):** 信号青实底 + on-signal 文字，`0 12px` 内边距，12px/600 字重；悬停用 `filter: brightness(1.06)` 提亮，不用换色。主表面只留一个实心主按钮（如快速添加的「添加」）。
+- **Popover primary:** 紧凑浮层里的提交（标签「保存」、日期「确定」）用 accent tint：`rgba(accent, .14)` 底 + `rgba(accent, .4)` 描边 + `--accent` 文字，悬停加深到 `.22`；不在小卡里压实心深色块。与矩阵编辑的「保存」同一语言。
+- **Popover close:** 多选浮层（标签）的退出用标题行右上角 ×，不再在底部放「完成」；「保存」本身是提交，保存后自动收起。只选已有标签时点 × / 外侧 / Esc 收起，选择已即时生效。
+- **Secondary / Ghost:** 透明底 + `--text-secondary` 文字，悬停时出现 `--hover` 表面，1px 可见边框只用于需要界定的场合；浮层里的清除 / 取消走这一档。
+- **Focus:** 焦点环颜色必须与所在表面不同色；信号色实底按钮的焦点环用 `on-accent` 并内缩（`outline-offset: -3px`），避免环压在按钮外缘显得像第二层边框。Tint 按钮用默认 accent 外环。
+- **Disabled:** 文字按钮用 `--surface-2`（次要按钮用透明底）+ `--text-tertiary`，`cursor: not-allowed`，**不整颗降 opacity**——整颗透明度会把实心底色和文字一起稀释，白字落在浅薄荷上几乎不可读。只有纯图标控件才允许用 opacity 表达禁用。
 
 ### Chips / Tags
 - **Style:** 透明或表面色底、1px 常规边框、999px 胶囊（唯一允许胶囊的元素）、11px/600 标签字。
@@ -271,10 +273,19 @@ Polaris 是一天中最安静的那个点。它借夜空的沉着与好纸的清
 - **Shadow Strategy:** `--shadow-1`（见 Elevation & Depth）。
 - **Internal Padding:** 16–24px（`--space-md` / `--space-lg`）。
 
+### Desktop Widget / 桌面小组件
+- **Window:** 宽 360 DIP，三档高度 300 / 460 / 640（紧凑 / 标准 / 舒展）；不做自由缩放，改档位时保持底边不动；底边 8px 拖拽带可在两档之间预览，松手吸附到最近档位（顶边不动）。
+- **Card:** 14px 圆角 + `--surface-1` 实色；因为背景是不可控的壁纸，**这是唯一允许 1px `--line-strong` 边界的卡片**，帮助从桌面 wallpaper 上分离；阴影用 `0 10px 26px rgba(var(--shadow-rgb), .42)`，不用玻璃/模糊。
+- **Header:** 拖动区，`cursor: grab`；日期 11.5px `--text-tertiary`，「今天」21px display + accent 计数；下方 3px 进度条（`--ring-track` / `--accent`）；右侧四个 28px 图标：添加任务 / 尺寸菜单 / 打开 Polaris / 关闭。双击标题栏在紧凑 → 标准 → 舒展间循环。
+- **Rows:** 13px 标题 + 11px 元信息；逾期只染 due 文案（`--danger`），标题不染红；项目用 6px 色点 + 名称；勾选是 18px 圆形按钮，hover 才显示对勾。今天之后最多三条「接下来」，用小号分段标签隔开，行样式与今天一致。
+- **Footer:** 左侧「完成 x/y · 逾期 n」，右侧 accent 文字「打开 Polaris」；不再重复头部计数。
+- **Empty / Error:** 空态两句（状态 + 邀请）+ 「添加任务」tint 按钮（叫出主窗并聚焦快速添加）；失败只给一句 `--danger` 文案 + 重试按钮，不做常驻状态灯或「已同步」提示。
+
 ### Inputs / Fields
 - **Style:** 快速添加是「无边框输入 + 实色容器」——输入框本身透明、0 边框，容器纯 `--panel-bg` + 14px 圆角 + `--shadow-2`；搜索框与工具按钮用 4% tint 底、无边框。
 - **Focus:** 容器不换边框，加一圈 12% accent 的柔光晕并保持阴影，不使用硬描边。
 - **Error:** 破坏性文案用 `--danger`，配合文字说明，不单独用红框。
+- **Date popover:** 「确定」把选择器草稿写入文本并收起；「清除」同时清掉草稿和文本里的日期片段，只有两者都不存在时才禁用，清完**保持面板打开**、焦点回日期网格，方便继续挑另一个日子。
 
 ### Navigation
 - **Style:** 36px 高、8px 圆角、10px 内边距、13px 正文；默认 `--text-secondary`。
@@ -291,7 +302,7 @@ Polaris 是一天中最安静的那个点。它借夜空的沉着与好纸的清
 一块 420px 宽、居中的无面板空态：星标 32px → 状态句 16px/600 → 行动句 13px → 可选按钮；无面、无线、无影（实现口径，`.empty-state`）。空屏不是留白事故，是一个有落点的邀请。
 
 ### Iconography
-单一图标库：**Phosphor**（MIT，线性风格为主），不与其他图标库或 emoji 混用。图标默认继承 `--text-secondary`；活动导航图标与提醒铃用信号青。完成勾选是唯一允许的自绘描边动效。图标尺寸随文字（行内 12–14px、导航 16px、空状态 20px）；图标按钮必须有可访问名，装饰图标 `aria-hidden="true"`。
+单一图标库：**Phosphor**（MIT，线性风格为主），不与其他图标库或 emoji 混用。图标默认继承 `--text-secondary`；活动导航图标与提醒铃用信号青。完成勾选是唯一允许的自绘描边动效。图标尺寸随文字（行内 12–14px、导航 16px、空状态 20px）；图标按钮必须有可访问名，装饰图标 `aria-hidden="true"`。打开面板的工具栏图标（日历/标签/优先级等）用 `--accent-wash` 底 + `--accent` 图标，其余图标保持中性。
 
 ## Do's and Don'ts
 

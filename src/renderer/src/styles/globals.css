@@ -1100,7 +1100,11 @@ textarea {
 }
 
 .project-form-actions button:disabled {
-  opacity: 0.4;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .sidebar-spacer {
@@ -1761,7 +1765,12 @@ textarea {
 }
 
 .quick-add-submit:disabled {
-  opacity: 0.4;
+  /* 禁用态不用整颗 opacity：深青被稀释成浅薄荷后，白字对比度会掉到
+     几乎不可读。中性表面 + 三级文字既明确不可点，又保留可读性。 */
+  background: var(--surface-2);
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .quick-add input {
@@ -1804,6 +1813,7 @@ textarea {
 }
 
 .qa-icon-btn {
+  position: relative;
   display: grid;
   place-items: center;
   width: 28px;
@@ -1819,14 +1829,35 @@ textarea {
     background 0.16s;
 }
 
+/* 标签没有文本 token 语法，选中数量用工具条角标反馈；面板收起后也能看见
+   已贴了几枚标签。 */
+.qa-icon-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .qa-icon-btn:hover {
   background: var(--hover);
   color: var(--text);
 }
 
 .qa-icon-btn[aria-expanded='true'] {
-  background: var(--hover-strong);
-  color: var(--text);
+  /* 打开面板的图标给一点信号色：工具栏本身保持安静，激活态才用 accent wash。 */
+  background: var(--accent-wash);
+  color: var(--accent);
 }
 
 /* 选择器：复用 detail-popover 的浮层词汇，但高度放开到一屏内，避免内层滚动。 */
@@ -1879,10 +1910,6 @@ textarea {
 
 .qa-quick-pick:disabled {
   opacity: 0.35;
-}
-
-.detail-popover-action:disabled {
-  opacity: 0.4;
 }
 
 /* 字段菜单：优先级旗标行 + 项目子菜单，沿用参考图的分区写法。
@@ -1940,18 +1967,71 @@ textarea {
   flex: none;
   height: 28px;
   padding: 0 10px;
-  border: 0;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
   border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
+  /* 浮层内的提交：accent tint + accent 文字，不在小卡里压实心深色块。 */
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   cursor: default;
-  transition: opacity 0.16s;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+
+.qa-tag-save:hover:not(:disabled) {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.22);
 }
 
 .qa-tag-save:disabled {
-  opacity: 0.4;
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* 标签弹层的收尾动作：不带实底，只用 accent 文字 + 对勾给一个轻量的
+   完成信号；这样「保存」仍是唯一的填充按钮，完成不会和它抢主次。 */
+.qa-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.qa-menu-head .qa-menu-label {
+  padding-right: 0;
+}
+
+.qa-menu-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  transition:
+    background 0.16s var(--ease-out),
+    color 0.16s var(--ease-out);
+}
+
+.qa-menu-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.qa-menu-close:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
 }
 
 .qa-flag-row {
@@ -2802,7 +2882,11 @@ textarea {
 }
 
 .trash-empty-trigger:disabled {
-  opacity: 0.4;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 /* ---------- task detail ---------- */
@@ -7216,6 +7300,39 @@ button.calendar-daynum:hover {
   color: var(--text);
 }
 
+/* 浮层内的提交动作：accent tint + accent 文字，和矩阵编辑的「保存」同一层级。
+   实心信号青留给主表面上的「添加」，小卡里不压深色块。 */
+.detail-popover-primary {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.detail-popover-primary:hover {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.22);
+  color: var(--accent);
+  filter: none;
+}
+
+/* 禁用态统一走中性表面 + 三级文字：整颗按钮降 opacity 会把实心底色和
+   文字一起稀释，白字落在浅薄荷上几乎不可读。 */
+.detail-popover-action:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.detail-popover-primary:disabled {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text-tertiary);
+  filter: none;
+}
+
 .detail-popover-danger {
   border-color: rgba(var(--danger-rgb), 0.3);
   background: rgba(var(--danger-rgb), 0.08);
@@ -9312,7 +9429,11 @@ button.calendar-daynum:hover {
 }
 
 .backup-btn:disabled {
-  opacity: 0.4;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-tertiary);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 /* 正在执行的那一颗保持可读：其余按钮灰掉，主动作仍显示「正在导出…」。 */
@@ -10324,6 +10445,47 @@ button.calendar-daynum:hover {
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
   font-weight: 600;
+}
+
+/* 设置页的小尺寸分段控件（桌面小组件尺寸档）：和备份周期 chips 同语言，
+   但不占满整行，放在 SettingsRow 的右侧控件位。 */
+.settings-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.settings-segmented-item {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+
+.settings-segmented-item:hover {
+  background: var(--hover);
+}
+
+.settings-segmented-item.is-active {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.settings-segmented-item:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
 }
 
 /* 备份空间：用量条宽度随配额/用量变化做 360ms 过渡；滑块拖动时拇指放大，
@@ -11521,4 +11683,487 @@ button.calendar-daynum:hover {
     animation-delay: 0s !important;
     transition-delay: 0s !important;
   }
+}
+/* ── 桌面小组件（#/widget） ─────────────────────────────────────────────
+   独立透明窗：html/body 必须透明，卡片的圆角与阴影由 CSS 画，窗口本身
+   只留 8px 阴影余量。拖拽由主进程接管（不用 -webkit-app-region），
+   所以头部只设 cursor，不设 app-region。 */
+html[data-window='widget'],
+html[data-window='widget'] body {
+  background: transparent;
+}
+
+html[data-window='widget'] body {
+  overflow: hidden;
+}
+
+.widget-shell {
+  position: relative;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+  background: transparent;
+}
+
+.widget-card {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-1);
+  box-shadow: 0 10px 26px rgba(var(--shadow-rgb), 0.42);
+  color: var(--text);
+}
+
+.widget-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 10px 16px;
+  cursor: grab;
+  flex: none;
+}
+
+.widget-head:active {
+  cursor: grabbing;
+}
+
+.widget-head-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.widget-eyebrow {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.01em;
+}
+
+.widget-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.widget-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.widget-count {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-count-unit {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+
+.widget-progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ring-track);
+}
+
+.widget-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 200ms var(--ease-out);
+}
+
+.widget-section-label {
+  margin: 8px 8px 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.widget-actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.widget-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.widget-icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.widget-icon:active {
+  background: var(--hover-strong);
+}
+
+.widget-icon:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.widget-menu {
+  position: absolute;
+  top: 48px;
+  right: 8px;
+  z-index: 20;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-2);
+}
+
+.widget-menu-title {
+  padding: 4px 8px 6px;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.widget-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.widget-menu-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.widget-menu-item.is-active {
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.widget-menu-item:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+
+/* 底边 8px 拖拽带落在卡片外的透明余量里，不挡 footer 的按钮。 */
+.widget-resize {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.widget-resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 26px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.16s var(--ease-out);
+}
+
+.widget-resize:hover::after,
+.widget-resize:active::after {
+  opacity: 1;
+}
+
+.widget-rule {
+  height: 1px;
+  margin: 0 14px;
+  background: var(--line);
+  flex: none;
+}
+
+.widget-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.widget-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.widget-task {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+}
+
+.widget-task:hover {
+  background: var(--hover);
+}
+
+.widget-check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--check-border);
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  transition:
+    background 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+
+.widget-check:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.widget-check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.widget-check:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+.widget-task-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.widget-task-main:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+.widget-task-title {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.widget-task-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.widget-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 45%;
+}
+
+.widget-project-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.widget-project-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-due {
+  white-space: nowrap;
+}
+
+.widget-due.is-overdue {
+  color: var(--danger);
+}
+
+.widget-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 20px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+
+.widget-empty-title {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.widget-empty-hint {
+  font-size: 11.5px;
+}
+
+.widget-empty-action {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border-radius: var(--radius-control);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.16s var(--ease-out),
+    border-color 0.16s var(--ease-out);
+}
+
+.widget-empty-action:hover {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.22);
+}
+
+.widget-empty-action:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.widget-empty-error {
+  gap: 10px;
+  color: var(--danger);
+}
+
+.widget-retry {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.widget-retry:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.widget-retry:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
+.widget-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.widget-foot-meta {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-open {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.widget-open:hover {
+  background: var(--accent-wash);
+}
+
+.widget-open:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
 }

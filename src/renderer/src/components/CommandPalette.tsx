@@ -15,6 +15,7 @@ import {
   Circle,
   FolderPlus,
   ListTodo,
+  Monitor,
   Moon,
   Plus,
   Search,
@@ -138,6 +139,16 @@ export function CommandPalette() {
         run: () => {
           close()
           window.dispatchEvent(new CustomEvent('polaris:new-project'))
+        }
+      },
+      {
+        kind: 'command',
+        id: 'toggle-widget',
+        label: t('palette.toggleWidget'),
+        icon: Monitor,
+        run: () => {
+          close()
+          void window.polaris.widget.toggle()
         }
       },
       {
