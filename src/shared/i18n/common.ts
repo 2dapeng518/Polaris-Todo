@@ -25,6 +25,7 @@ export const common = {
   'welcome.themeHint': '之后可在「设置 → 外观」里随时更换。',
   'welcome.skip': '跳过',
   'welcome.start': '开始使用',
+  'welcome.restore': '换电脑或重装过？从备份恢复',
   'errors.save': '保存失败，改动未写入本地数据库',
   'errors.load': '读取本地数据失败',
   // DB 层守卫（createTask/updateTask）：抛出前按当前界面语言翻译。

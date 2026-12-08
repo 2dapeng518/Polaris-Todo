@@ -41,6 +41,17 @@ export function WelcomeOverlay() {
     setState('done')
   }
 
+  // 「从备份恢复」：先按完成欢迎页处理（收起浮层），再直接打开设置的
+  // 「数据与备份」页——那里有「导入备份」。打开失败也不把用户留在浮层里。
+  const restoreFromBackup = async () => {
+    await finish()
+    try {
+      await window.polaris.app.openSettings('data')
+    } catch {
+      // ignore
+    }
+  }
+
   useFocusTrap(panelRef, state === 'show', startRef)
   useOverlayClose(state === 'show', () => void finish())
 
@@ -87,6 +98,11 @@ export function WelcomeOverlay() {
             {t('welcome.start')}
           </button>
         </div>
+        {/* 换电脑 / 重装后的恢复入口：按钮组下方一行安静的文字链接，不抢
+            「开始使用」的戏；点它同样算完成欢迎页。 */}
+        <button type="button" className="welcome-restore" onClick={() => void restoreFromBackup()}>
+          {t('welcome.restore')}
+        </button>
       </motion.div>
     </motion.div>
   )

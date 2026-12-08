@@ -9457,15 +9457,22 @@ button.calendar-daynum:hover {
   scrollbar-gutter: stable;
 }
 
+/* 每行分两行：上行是时间（完整显示——挑备份靠它）+ 大小 + 三个动作，下行是
+   内容预览。预览文案比原来的「含附件」长得多，挤在一行会把时间截成省略号。 */
 .auto-backup-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto auto;
+  grid-template-areas:
+    "when size actions"
+    "scope scope actions";
+  column-gap: 10px;
+  row-gap: 4px;
   align-items: center;
-  gap: 8px;
   font-size: var(--type-compact);
 }
 
 .auto-backup-when {
-  flex: 1;
+  grid-area: when;
   min-width: 0;
   color: var(--text-secondary);
   font-family: var(--font-mono);
@@ -9476,14 +9483,16 @@ button.calendar-daynum:hover {
 }
 
 .auto-backup-size {
+  grid-area: size;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   font-size: var(--type-sm);
 }
 
-/* 旧 JSON 与完整 ZIP 同列表：明确标出哪份含附件，避免导入后才发现缺失。 */
+/* 内容预览（任务数 / 附件数）；读不到清单的旧备份退回「含附件 / 旧版」标签。 */
 .auto-backup-scope {
-  flex: none;
+  grid-area: scope;
+  justify-self: start;
   padding: 1px 6px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -9493,6 +9502,7 @@ button.calendar-daynum:hover {
 }
 
 .auto-backup-row-actions {
+  grid-area: actions;
   display: inline-flex;
   gap: 6px;
 }
@@ -10042,10 +10052,21 @@ button.calendar-daynum:hover {
   font-size: var(--type-sm);
 }
 
+/* 路径行：路径在前、「复制」按钮紧随其后。路径可省略（min-width: 0），
+   按钮不缩；按钮比文字行高出几像素，用负外边距抵掉，卡高不随之变化。 */
+.settings-dataloc-pathline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
 .settings-dataloc-copy {
   display: grid;
+  flex: none;
   place-items: center;
   width: 24px;
+  margin: -2px 0;
   padding: 0;
 }
 
@@ -10293,6 +10314,27 @@ button.calendar-daynum:hover {
   text-wrap: pretty;
 }
 
+/* 确认框的附加内容：说明下方的一行（导入备份时「同时恢复应用设置」的勾选框）。 */
+.confirm-extra {
+  margin-top: 10px;
+}
+
+.confirm-option {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  cursor: default;
+}
+
+/* 勾选框跟着主题信号色走（系统默认是蓝色，会抢戏）；与首行文字对齐。 */
+.confirm-option input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
@@ -10442,6 +10484,26 @@ button.calendar-daynum:hover {
   filter: brightness(1.06);
 }
 
+/* 欢迎页底部的「从备份恢复」：按钮组下方一道细线，线上是居中的一行文字
+   链接——换电脑或重装的人才用得上，安静地待在角落，不抢主按钮的戏。 */
+.welcome-restore {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-sm);
+  text-align: left;
+  cursor: default;
+}
+
+.welcome-restore:hover {
+  color: var(--accent);
+}
+
 /* ---------- 自动备份管理对话框 ---------- */
 
 /* 复用 confirm-overlay/panel 浮层语言，加宽放
@@ -10461,26 +10523,36 @@ button.calendar-daynum:hover {
   font-weight: 600;
 }
 
-/* 周期 chips：与主题色样同族的选择语言，即点即存（meta），无弹层。
-   选中态走 accent 淡底 + accent 文字，不是色块填充——安静分层。
-   住在自动备份卡内，与状态行之间一道分隔线。 */
-.backup-interval-row {
-  display: flex;
+/* 自动备份卡的下半部是一个三列网格：标签列 / 控件列 / 读数列，周期、用量、
+   配额三行共用。用量条与配额滑块同住控件列，所以等长且左右对齐；读数列的
+   宽度取两行读数里较宽的一条，两行读数的右缘因此对齐。周期行与状态行之间
+   一道分隔线。 */
+.backup-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 8px;
   align-items: center;
-  gap: 10px;
-  padding: 10px 0 8px;
+  padding: 10px 0 2px;
   border-top: 1px solid var(--line);
 }
 
-.backup-interval-label {
-  flex: none;
+/* 标签列：三行同一种尺寸语言（type-compact / secondary），都不带图标——
+   三行文字的左缘才能对齐。 */
+.backup-interval-label,
+.backup-space-title,
+.backup-quota-label {
   color: var(--text-secondary);
   font-size: var(--type-compact);
+  white-space: nowrap;
 }
 
+/* 周期 chips：与主题色样同族的选择语言，即点即存（meta），无弹层。
+   选中态走 accent 淡底 + accent 文字，不是色块填充——安静分层。
+   横跨控件列与读数列，右缘贴齐卡片内容区。 */
 .backup-interval-chips {
   display: flex;
-  flex: 1;
+  grid-column: 2 / -1;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line);
@@ -10556,94 +10628,54 @@ button.calendar-daynum:hover {
   outline-offset: 1px;
 }
 
-/* 备份空间：用量条宽度随配额/用量变化做 360ms 过渡；滑块拖动时拇指放大，
-   达到 80% 转 warning、100% 转 danger。 */
+/* 备份空间行：行本身只做状态钩子（布局交给上面的网格）。用量条宽度随配额 /
+   用量变化做 360ms 过渡；达到 80% 转 warning、100% 转 danger，读数整句跟着
+   染色（完整的状态说明在 title 里）。 */
 .backup-space {
-  --bk-ink: var(--accent);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 0 4px;
+  display: contents;
 }
 
-.backup-space.is-warning {
-  --bk-ink: var(--warning);
-}
-
-.backup-space.is-limit {
-  --bk-ink: var(--danger);
-}
-
-.backup-space-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.backup-space-title {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: var(--type-compact);
-}
-
-.backup-space-flag {
-  margin-left: 2px;
-  color: var(--warning);
-  font-size: var(--type-sm);
-}
-
-.backup-space-flag::before {
-  margin-right: 4px;
-  color: var(--text-tertiary);
-  content: '·';
-}
-
-.backup-space.is-limit .backup-space-flag {
-  color: var(--danger);
-}
-
-.backup-space-percent {
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--type-subhead);
-  line-height: 22px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.backup-space.is-warning .backup-space-percent {
-  color: var(--warning);
-}
-
-.backup-space.is-limit .backup-space-percent {
-  color: var(--danger);
-}
-
-.backup-space.is-unlimited .backup-space-percent {
-  color: var(--text-secondary);
-  font-size: var(--type-body-sm);
-}
-
+/* 用量读数：住在读数列、右对齐——右缘和下一行的配额读数对齐。 */
 .backup-space-amount {
-  overflow: hidden;
-  margin-left: 4px;
+  justify-self: end;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   font-size: var(--type-sm);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.backup-space.is-warning .backup-space-amount {
+  color: var(--warning);
+}
+
+.backup-space.is-limit .backup-space-amount {
+  color: var(--danger);
+}
+
+/* 用量条：只读的「示态」轨。平涂 --ring-track（与进度环轨道同一语言），
+   不再用 inset 阴影造边——那条灰边会让它和下面的滑块细轨撞成「双轨」。 */
 .backup-space-track {
+  position: relative;
   height: 8px;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--line-strong);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--ring-track);
+}
+
+/* 80% 刻度：标出「到这里会变黄」的阈值。刻度画在填充之上，空轨和填过 80%
+   之后都看得见；不限配额时没有占比可言，刻度随之收起。 */
+.backup-space-track::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 1px;
+  background: color-mix(in srgb, var(--text-tertiary) 45%, transparent);
+  content: '';
+}
+
+[data-backup-usage-state='unlimited'] .backup-space-track::after {
+  content: none;
 }
 
 .backup-space-used {
@@ -10671,41 +10703,21 @@ button.calendar-daynum:hover {
   background: var(--danger);
 }
 
-.backup-space-quota {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+/* 备份卡底部的手动备份行：紧接在三行网格之后，补一道上分隔线，和上面的
+   自动备份部分隔开（.settings-row + .settings-row 的分隔线规则管不到它）。 */
+.settings-row.backup-manual-row {
+  border-top: 1px solid var(--line);
 }
 
-.backup-space-quota-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.backup-space-quota-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
+/* 配额行：标签 + 滑块 + 读数。行本身只做分组（display: contents），滑块占满
+   控件列——与上一行的用量条等长。 */
 .backup-quota-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.backup-quota-label {
-  flex: none;
-  color: var(--text-secondary);
-  font-size: var(--type-sm);
+  display: contents;
 }
 
 .backup-quota-slider {
-  flex: 1;
-  min-width: 80px;
+  width: 100%;
+  min-width: 0;
   height: 20px;
   margin: 0;
   padding: 0;
@@ -10714,10 +10726,17 @@ button.calendar-daynum:hover {
   cursor: default;
 }
 
+/* 滑块轨道：拇指左侧一段 accent 填充、右侧 --line——「可拖动控件」的读感。
+   --quota-fill 由内联样式按拇指位置给出。填充恒为 accent，不随用量变色
+   （80% warning / 100% limit 的状态只在上面的用量条上说，两条分工明确）。 */
 .backup-quota-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: var(--line);
+  background: linear-gradient(
+    to right,
+    var(--accent) 0 var(--quota-fill, 0%),
+    var(--line) var(--quota-fill, 0%) 100%
+  );
 }
 
 .backup-quota-slider::-webkit-slider-thumb {
@@ -10729,7 +10748,7 @@ button.calendar-daynum:hover {
   background: var(--accent);
   box-shadow: 0 0 0 1px var(--line-strong);
   appearance: none;
-  transition: transform 0.14s var(--ease-out), background-color 0.2s var(--ease-out);
+  transition: transform 0.14s var(--ease-out);
 }
 
 .backup-quota-slider:active::-webkit-slider-thumb {
@@ -10740,17 +10759,20 @@ button.calendar-daynum:hover {
   opacity: 0.45;
 }
 
-.backup-space.is-warning .backup-quota-slider::-webkit-slider-thumb {
-  background: var(--warning);
-}
-
-.backup-space.is-limit .backup-quota-slider::-webkit-slider-thumb {
-  background: var(--danger);
+/* 配额读数：住在读数列，「∞ 无限制」开关在前、数值在后，整体右对齐——数值的
+   右缘与上一行的用量读数对齐。数值宽度由占宽槽钉死（最宽候选 200 GB），
+   切到无限制时数值留空，开关不横移。 */
+.backup-quota-readout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .backup-quota-value {
-  flex: none;
-  min-width: 48px;
+  display: inline-block;
+  min-width: 0;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--type-compact);
@@ -10758,17 +10780,60 @@ button.calendar-daynum:hover {
   white-space: nowrap;
 }
 
+/* 占宽文案槽：grid 同格叠放全部候选串，外层宽度恒等于最宽的一条；
+   只切 visibility 不切 display，可见文本换字不挪动左右邻居。 */
+.label-stack {
+  display: inline-grid;
+}
+
+.label-stack-item {
+  grid-area: 1 / 1;
+  min-width: 0;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.label-stack-item.is-on {
+  visibility: visible;
+}
+
+/* 卡片底部常驻反馈槽：一行高度永远占住，文案进槽/清空都不改变卡高；
+   超长单行省略，完整文案在 title（与关于页更新行同一语言）。 */
+.backup-feedback {
+  min-height: 18px;
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backup-feedback.is-error {
+  color: var(--danger);
+}
+
+/* 「∞ 无限制」是开关不是说明文字：描边胶囊 + 24px 控件档，选中态 accent 淡底。
+   透明无边框时它会读成滑块行的尾注，和读数糊在一起。前面的 ∞ 走图标库
+   （Phosphor Infinity），不用 emoji——emoji 由系统字体上色，不跟主题走。 */
 .backup-quota-unlimited {
+  display: inline-flex;
   flex: none;
-  padding: 2px 8px;
-  border: none;
-  border-radius: 999px;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--type-sm);
+  white-space: nowrap;
   cursor: default;
   transition:
     background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
     color 160ms var(--ease-out);
 }
 
@@ -10777,7 +10842,13 @@ button.calendar-daynum:hover {
   color: var(--text);
 }
 
+.backup-quota-unlimited .phosphor-icon {
+  flex: none;
+}
+
+/* 选中态只换颜色不加粗字重：字重一变胶囊就变宽，右对齐的读数列会跟着横移。 */
 .backup-quota-unlimited.is-active {
+  border-color: rgba(var(--accent-rgb), 0.35);
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
 }
@@ -10790,6 +10861,29 @@ button.calendar-daynum:hover {
 
 .backup-dialog-empty {
   padding: 8px 0;
+}
+
+/* 一键清理行：用量读数在左、清理按钮在右；只在用量超过配额八成时出现。 */
+.backup-dialog-cleanup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.backup-dialog-usage {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-sm);
+}
+
+/* 自动备份失败提示：单行省略、全文进 title——替掉副标题而不改变卡高。 */
+.auto-backup-failure {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 反馈槽常驻占位（默认合并语义说明，导入/另存为结果替换进槽）：

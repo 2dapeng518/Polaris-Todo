@@ -269,13 +269,28 @@ export type BackupAttachment = {
  *  备份——导入后等下一次刷新即可重建。 */
 export type BackupCalendarSource = Omit<CalendarSource, 'lastCheckedAt' | 'lastError'>
 
+/** v8 起备份带应用设置（白名单，见 BackupSettings）；导入时由用户选择是否恢复。
+ *  纯视图偏好（排序、日历模式等）住在渲染层 localStorage，不在这里。 */
+export type BackupSettings = {
+  theme?: AppTheme
+  locale?: Locale
+  /** 应用内快捷键的覆盖表（只含改过的项），键是注册表里的动作 id。 */
+  shortcuts?: Record<string, string>
+  closeToTray?: boolean
+  globalHotkey?: { enabled: boolean; accelerator?: string }
+  autoBackupIntervalHours?: number
+  autoBackupQuotaBytes?: number
+  widget?: { enabled: boolean; size?: WidgetSize }
+}
+
 /** schemaVersion 4 added the task time window (startAt/endAt/allDay). Imports
  *  still accept versions 1–3, where those fields are absent and mean "unset".
  *  schemaVersion 5 adds attachment metadata; the files travel beside it.
  *  schemaVersion 6 adds the recurrence anchor (due | completion).
- *  schemaVersion 7 adds calendar subscription configs (events re-fetch on sync). */
+ *  schemaVersion 7 adds calendar subscription configs (events re-fetch on sync).
+ *  schemaVersion 8 adds app settings (restored only when the user opts in). */
 export type BackupData = {
-  schemaVersion: 7
+  schemaVersion: 8
   app: 'polaris'
   exportedAt: string
   projects: Project[]
@@ -286,6 +301,19 @@ export type BackupData = {
   attachments: BackupAttachment[]
   /** v7 起带订阅源配置；旧备份没有这个字段，缺省即「没有订阅」。 */
   calendarSources: BackupCalendarSource[]
+  /** v8 起带应用设置；旧备份没有这个字段。 */
+  settings?: BackupSettings
+}
+
+/** 备份内容预览：只读清单（不解压附件），供导入前确认与备份列表展示。 */
+export type BackupSummary = {
+  schemaVersion: number
+  /** 清单里的导出时刻；旧备份缺字段时为 null。 */
+  exportedAt: string | null
+  taskCount: number
+  projectCount: number
+  attachmentCount: number
+  hasSettings: boolean
 }
 
 /** One row of the task_tags join table. */
@@ -312,7 +340,46 @@ export type ImportResult = {
   attachmentsImported?: number
   attachmentsSkipped?: number
   attachmentsMissing?: number
+  /** 导入时勾选了「同时恢复应用设置」且备份里带有设置：返回经主进程校验的
+   *  设置，由发起导入的渲染层逐项套用（设置窗口拥有全局设置）。 */
+  settings?: BackupSettings
   error?: string
+}
+
+/** 导入 / 导出的进度：done 与 total 按条目或字节计，由 phase 说明；
+ *  结束时一定有一次 done === total。 */
+export type BackupProgress = {
+  phase: 'export' | 'import'
+  done: number
+  total: number
+}
+
+/** data:pick-backup（选择备份文件）的返回：取消时 canceled 为 true；选中后
+ *  先读清单给出预览，读不了的文件带 error（已翻译）。 */
+export type BackupPickResult =
+  | { canceled: true }
+  | { canceled: false; path: string; summary?: BackupSummary; error?: string }
+
+/** backups:inspect 的返回：失败时 summary 缺席，error 为已翻译的原因。 */
+export type BackupInspectResult = {
+  ok: boolean
+  summary?: BackupSummary
+  error?: string
+}
+
+/** backups:cleanup 的返回：deleted 为 0 表示没有可清理的（或配额不限）。 */
+export type AutoBackupCleanupResult = {
+  ok: boolean
+  deleted: number
+  freedBytes: number
+  error?: string
+}
+
+/** 自动备份最近一次失败的记录（成功写入后清除），随 backups:list 返回。 */
+export type AutoBackupFailure = {
+  message: string
+  /** ISO UTC 时刻。 */
+  at: string
 }
 
 /** 自动备份列表的一行：只有文件元数据，主进程不解析 JSON——
@@ -323,10 +390,12 @@ export type AutoBackupItem = {
   sizeBytes: number
 }
 
-/** backups:list 的返回形状：失败时 items 缺席，错误原文进 error。 */
+/** backups:list 的返回形状：失败时 items 缺席，错误原文进 error。
+ *  lastFailure 是自动备份最近一次失败的记录，没有失败过时为 null。 */
 export type AutoBackupListResult = {
   ok: boolean
   items?: AutoBackupItem[]
+  lastFailure?: AutoBackupFailure | null
   error?: string
 }
 
@@ -343,6 +412,12 @@ export type AutoBackupDeleteResult = {
   deleted: boolean
   error?: string
 }
+
+/** backups:run-now（立即备份）的返回形状：quota = 已达空间配额、这一份没有写；
+ *  error = 写入失败，带原因原文。成功时带回新备份的文件名与字节数。 */
+export type AutoBackupRunResult =
+  | { ok: true; name: string; sizeBytes: number }
+  | { ok: false; reason: 'quota' | 'error'; error?: string }
 
 export type AppView = 'today' | 'upcoming' | 'calendar' | 'all' | 'completed' | 'stats' | 'matrix' | 'trash'
 
@@ -502,7 +577,12 @@ export type PolarisApi = {
      *  与上次同步盖章不同才全量重拉，无变化时省掉整表 IPC。 */
     getRevision: () => Promise<number>
     export: () => Promise<ExportResult>
-    import: () => Promise<ImportResult>
+    /** 选择备份文件：原生打开对话框后只读清单给出预览，取消时不导入。
+     *  以前的「选完即导入」拆成两步，用户先看清里面有什么再决定。 */
+    pickBackup: () => Promise<BackupPickResult>
+    /** 导入选好的备份文件（只新增、不覆盖）。includeSettings 为真且备份带有
+     *  应用设置时，返回值里带 settings，由调用方逐项套用。 */
+    importBackup: (path: string, options?: { includeSettings?: boolean }) => Promise<ImportResult>
     exportCsv: () => Promise<ExportResult>
     /** 导出 RFC 5545 日历（.ics）：有日期的活任务 → VEVENT（全量单向出口）。 */
     exportIcs: () => Promise<ExportResult>
@@ -510,9 +590,16 @@ export type PolarisApi = {
   backups: {
     /** 列出 userData/backups 下的自动备份（新→旧），只读元数据不解析内容。 */
     list: () => Promise<AutoBackupListResult>
-    /** 按文件名导入一份自动备份：与 data.import 完全同语义（按 ID 合并，
+    /** 按文件名导入一份自动备份：与 data.importBackup 完全同语义（按 ID 合并，
      *  已存在的行跳过，绝不覆盖当前数据）。非法文件名在主进程直接拒绝。 */
-    import: (name: string) => Promise<ImportResult>
+    import: (name: string, options?: { includeSettings?: boolean }) => Promise<ImportResult>
+    /** 只读一份备份的清单，给出任务数 / 附件数等预览，不解压附件。 */
+    inspect: (name: string) => Promise<BackupInspectResult>
+    /** 一键清理：从最旧的一份开始删，直到用量降到配额的八成以内；
+     *  最新的一份永远保留。 */
+    cleanup: () => Promise<AutoBackupCleanupResult>
+    /** 订阅导入 / 导出进度；返回取消订阅的函数。 */
+    onProgress: (listener: (progress: BackupProgress) => void) => () => void
     /** 把一份自动备份另存到用户选择的位置；取消时 saved 为 false。 */
     saveAs: (name: string) => Promise<ExportResult>
     /** 用系统文件管理器打开 userData 目录；harness 构建下恒为未打开。 */
@@ -528,6 +615,9 @@ export type PolarisApi = {
     getQuota: () => Promise<number>
     /** 设置自动备份空间软配额（字节；0 = 不限），返回落库后的生效值。 */
     setQuota: (bytes: number) => Promise<number>
+    /** 立即写一份完整备份到自动备份目录：不看周期（关着也能手动留一份），
+     *  但与自动备份同受空间配额约束；保留份数规则相同。 */
+    runNow: () => Promise<AutoBackupRunResult>
   }
   dataLocation: {
     /** 只读快照：当前数据目录 / 默认目录 / 待确认 offer / 启动回退错误。 */

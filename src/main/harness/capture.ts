@@ -13,8 +13,8 @@ import { getCurrentLocale } from '../locale'
 import { getWidgetState, getWidgetWindow, setWidgetEnabled } from '../widgetWindow'
 import type { SettingsSection } from '../../shared/settings'
 import { harnessContext } from './context'
-import { settledFrames } from './util'
-import { closeSettingsAndSettle, openSettingsFor } from './settings'
+import { settledFrames, waitForCondition } from './util'
+import { closeSettingsAndSettle, openSettingsFor, showSettingsSection } from './settings'
 
 // 截图脚本按文本找元素：中英文界面都要命中，候选词并列（中文在前，冒烟不受影响）。
 function findByText(selector: string, candidates: string[]): string {
@@ -76,6 +76,63 @@ async function captureSettingsScreenshot(filename: string, section: SettingsSect
   } finally {
     await closeSettingsAndSettle()
     if (mcpShot) setMcpEnabled(false)
+  }
+}
+
+// 备份列表面板的截图模式（settings-data-backups / light- 前缀变体）：造两份备份、
+// 把配额压到最小，让「清理旧备份」入口与内容预览出现，拍下列表；再点第一行的
+// 「导入」，拍下导入前的预览确认。拍完恢复配额、删掉造出来的备份。
+async function captureBackupDialogShots(base: string): Promise<void> {
+  const { mainWindow } = harnessContext()
+  if (!mainWindow) return
+  const settings = await openSettingsFor('data')
+  if (!settings) return
+  const contents = settings.webContents
+  try {
+    await contents.executeJavaScript(`(async () => {
+      await window.polaris.backups.runNow();
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      await window.polaris.backups.runNow();
+      await window.polaris.backups.setQuota(1);
+    })()`)
+    // 重新进一次数据页：卡片按 1 字节配额重算清理计划后才出现清理入口。
+    await showSettingsSection('appearance')
+    await showSettingsSection('data')
+    await contents.executeJavaScript(`document.querySelector('.auto-backup-manage')?.click()`)
+    await waitForCondition(
+      () =>
+        contents.executeJavaScript(
+          `Boolean(document.querySelector('.backup-dialog-cleanup')) &&
+           [...document.querySelectorAll('.auto-backup-scope')].every((el) => el.textContent.includes('个任务'))`
+        ),
+      8000
+    )
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await writeFile(join(process.cwd(), `${base}-list.png`), (await contents.capturePage()).toPNG())
+    await contents.executeJavaScript(`document.querySelector('.auto-backup-row button')?.click()`)
+    await waitForCondition(
+      () =>
+        contents.executeJavaScript(
+          `Boolean(document.querySelector('.confirm-panel:not(.backup-dialog-panel) .confirm-option'))`
+        ),
+      8000
+    )
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await writeFile(
+      join(process.cwd(), `${base}-confirm.png`),
+      (await contents.capturePage()).toPNG()
+    )
+  } finally {
+    await contents
+      .executeJavaScript(`(async () => {
+        await window.polaris.backups.setQuota(30 * 1024 * 1024 * 1024);
+        const listed = await window.polaris.backups.list();
+        if (listed.ok && listed.items) {
+          for (const item of listed.items) await window.polaris.backups.delete(item.name);
+        }
+      })()`)
+      .catch(() => {})
+    await closeSettingsAndSettle()
   }
 }
 
@@ -687,6 +744,8 @@ export async function captureDemo(mode: string): Promise<void> {
         await captureReminderScreenshot('screenshot-light-reminder.png')
       } else if (mode === 'light-reminder-detail') {
         await captureReminderDetailScreenshot('screenshot-light-reminder-detail.png')
+      } else if (mode === 'light-settings-data-backups') {
+        await captureBackupDialogShots('screenshot-light-settings-data-backups')
       } else if (SETTINGS_SHOTS[mode.slice(6)]) {
         await captureSettingsScreenshot(`screenshot-light-${mode.slice(6)}.png`, SETTINGS_SHOTS[mode.slice(6)])
       } else if (mode === 'light-hotkey') {
@@ -741,6 +800,8 @@ export async function captureDemo(mode: string): Promise<void> {
       await captureReminderScreenshot('screenshot-reminder.png')
     } else if (mode === 'reminder-detail') {
       await captureReminderDetailScreenshot('screenshot-reminder-detail.png')
+    } else if (mode === 'settings-data-backups') {
+      await captureBackupDialogShots('screenshot-settings-data-backups')
     } else if (SETTINGS_SHOTS[mode]) {
       await captureSettingsScreenshot(`screenshot-${mode}.png`, SETTINGS_SHOTS[mode])
     } else if (mode === 'sidebar-collapsed') {

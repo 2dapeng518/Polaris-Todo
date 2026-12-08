@@ -30,6 +30,7 @@ const { CSV_EXPORT_HEADERS, buildCsvExport, csvExportFromBackup, csvField, forma
 const { buildIcsExport, icsDate, icsEscape, icsExportFromBackup, icsFold, icsInstant } = await import('../src/shared/icsExport.ts')
 const { isAutoBackupFileName } = await import('../src/shared/backupNames.ts')
 const { isUnsafeArchivePath } = await import('../src/shared/backupPaths.ts')
+const { BACKUP_CLEANUP_TARGET_RATIO, planBackupCleanup, shouldSkipAutoBackup } = await import('../src/shared/backupPolicy.ts')
 const { MCP_CLIENT_TEMPLATES, MCP_SERVER_KEY, maskMcpTokenForDisplay } = await import('../src/shared/mcpClients.ts')
 const { parseIcs } = await import('../src/shared/icsImport.ts')
 const { expandCalendarEvents } = await import('../src/shared/calendarEvents.ts')
@@ -1331,6 +1332,46 @@ console.log('\n=== 桌面小组件今日筛选 ===')
     Boolean(near) && new Date(near.value).getTime() > new Date(nearDue).getTime(),
     '快捷截止永远晚于当前截止'
   )
+}
+
+console.log('\n=== 备份策略真值表（空库不写自动备份 / 一键清理计划） ===')
+{
+  const skip = (taskCount, projectCount, existingBackups) =>
+    shouldSkipAutoBackup({ taskCount, projectCount, existingBackups })
+  assert(skip(0, 0, 3) === true, '空库且已有旧备份：跳过自动备份（库损坏后从空库启动）')
+  assert(skip(0, 0, 0) === false, '空库且没有任何旧备份：照常写（全新库）')
+  assert(skip(5, 0, 9) === false, '有任务：照常写')
+  assert(skip(0, 2, 7) === false, '只有项目没有任务：照常写')
+  assert(skip(5, 2, 21) === false, '任务与项目都有：照常写')
+
+  assert(BACKUP_CLEANUP_TARGET_RATIO === 0.8, '清理落点是配额的八成（与用量条转黄阈值一致）')
+  const name = (day) => `polaris-auto-2026-11-${day}T00-00-00-000Z.zip`
+  // 四份共 80 字节；名字即时间戳，01 最旧、04 最新。
+  const items = [
+    { name: name('03'), sizeBytes: 20 },
+    { name: name('01'), sizeBytes: 30 },
+    { name: name('04'), sizeBytes: 10 },
+    { name: name('02'), sizeBytes: 20 }
+  ]
+  assert(
+    JSON.stringify(planBackupCleanup(items, 50)) === JSON.stringify([name('01'), name('02')]),
+    '配额 50（落点 40）：删最旧两份后剩 30 字节'
+  )
+  assert(
+    JSON.stringify(planBackupCleanup(items, 50, 0.5)) === JSON.stringify([name('01'), name('02'), name('03')]),
+    '落点可调：八成改五成（25）时要删三份'
+  )
+  assert(
+    JSON.stringify(planBackupCleanup(items, 1)) === JSON.stringify([name('01'), name('02'), name('03')]),
+    '配额再小也至少保留最新的一份'
+  )
+  assert(JSON.stringify(planBackupCleanup(items, 0)) === '[]', '配额不限：没有可清理的')
+  assert(JSON.stringify(planBackupCleanup(items, 1000)) === '[]', '用量本来就在落点以内：不删')
+  assert(
+    JSON.stringify(planBackupCleanup([{ name: name('01'), sizeBytes: 500 }], 1)) === '[]',
+    '只有一份：无论多大都不删'
+  )
+  assert(planBackupCleanup(items, 100) !== items, '计划不改动传入的列表')
 }
 
 console.log('\n' + (fail === 0 ? '纯函数真值表全部成立 ✓' : fail + ' 项失败 ✗'))

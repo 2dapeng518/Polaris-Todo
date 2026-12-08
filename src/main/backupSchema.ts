@@ -1,4 +1,51 @@
 import { z } from 'zod'
+import { isLocale, type Locale } from '../shared/i18n'
+import { isAppShortcutId, type AppShortcutId } from '../shared/shortcuts'
+import { isAppTheme, type AppTheme } from '../shared/themes'
+import { isWidgetSize, type WidgetSize } from '../shared/widgetSettings'
+import type { BackupSettings } from '../shared/types'
+
+/** 当前导出的备份格式版本；导入兼容 1 到这个数。 */
+export const LATEST_BACKUP_SCHEMA_VERSION = 8
+
+// v8 起带应用设置（白名单，未知键一律剥掉）。设置出错不应连累数据：整节解析
+// 失败就当作没有设置（.catch(undefined)），数据照常导入；每一项真正套用前，
+// 主进程各自的设置通道还会再校验一次，这里的校验只为不让明显非法的值进返回值。
+const backupSettingsObject = z.object({
+    theme: z.custom<AppTheme>((value) => isAppTheme(value)).optional(),
+    locale: z.custom<Locale>((value) => isLocale(value)).optional(),
+    shortcuts: z
+      .record(
+        z.custom<AppShortcutId>((value) => isAppShortcutId(value)),
+        z.string().min(1).max(40)
+      )
+      .optional(),
+    closeToTray: z.boolean().optional(),
+    globalHotkey: z
+      .object({
+        enabled: z.boolean(),
+        accelerator: z.string().min(1).max(40).optional()
+      })
+      .optional(),
+    autoBackupIntervalHours: z
+      .union([z.literal(0), z.literal(12), z.literal(24), z.literal(72), z.literal(168)])
+      .optional(),
+    autoBackupQuotaBytes: z.number().int().min(0).max(1024 ** 4).optional(),
+    widget: z
+      .object({
+        enabled: z.boolean(),
+        size: z.custom<WidgetSize>((value) => isWidgetSize(value)).optional()
+      })
+      .optional()
+  })
+// 旧备份没有 settings 这个键：先 optional 再解析，缺键与解析失败都按「没有设置」处理。
+const backupSettingsSchema = z
+  .unknown()
+  .optional()
+  .transform((value): BackupSettings | undefined => {
+    const parsed = backupSettingsObject.safeParse(value)
+    return parsed.success ? parsed.data : undefined
+  })
 
 // 备份文件整体校验：版本号/来源标识 + 项目/任务字段，重复任务必须带截止。
 // 校验通过才落库，非法文件整体拒绝，绝不部分写入。
@@ -92,7 +139,7 @@ const backupAttachmentSchema = z.object({
 
 export const backupSchema = z.object({
   // v1（无 subtasks）、v2（无 tags）、v3（无计划时间段）都继续可导入；v4 起带时间段，
-  // v5 起带附件元数据，v6 起带重复推进锚点，v7 起带日历订阅源配置。
+  // v5 起带附件元数据，v6 起带重复推进锚点，v7 起带日历订阅源配置，v8 起带应用设置。
   schemaVersion: z.union([
     z.literal(1),
     z.literal(2),
@@ -100,7 +147,8 @@ export const backupSchema = z.object({
     z.literal(4),
     z.literal(5),
     z.literal(6),
-    z.literal(7)
+    z.literal(7),
+    z.literal(LATEST_BACKUP_SCHEMA_VERSION)
   ]),
   app: z.literal('polaris'),
   exportedAt: z.string(),
@@ -114,7 +162,9 @@ export const backupSchema = z.object({
   // v5 起带附件元数据；v1–v4 与手工 JSON 都按「没有附件」处理。
   attachments: z.array(backupAttachmentSchema).optional().default([]),
   // v7 起带日历订阅源配置；旧备份缺省即「没有订阅」。
-  calendarSources: z.array(backupCalendarSourceSchema).optional().default([])
+  calendarSources: z.array(backupCalendarSourceSchema).optional().default([]),
+  // v8 起带应用设置；旧备份没有这个字段，解析失败的设置节按「没有设置」处理。
+  settings: backupSettingsSchema
 })
 
 export type BackupSchema = typeof backupSchema

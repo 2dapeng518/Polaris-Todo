@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import type { AutoBackupItem } from '@shared/types'
+import type { AutoBackupItem, BackupSummary } from '@shared/types'
+import { planBackupCleanup } from '@shared/backupPolicy'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useFocusTrap } from '../lib/useFocusTrap'
 import { useOverlayClose } from '../lib/useOverlayClose'
@@ -16,7 +17,7 @@ export function formatBackupWhen(mtimeMs: number, locale: string): string {
 export function formatBackupSize(bytes: number): string {
   if (bytes <= 0) return '0 KB'
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes >= 1024 ** 2) return `${(bytes / (1024 ** 1024)).toFixed(1)} MB`
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
@@ -27,7 +28,15 @@ type BackupListDialogProps = {
   /** 导入/另存为/删除的反馈：与备份卡共用同一份状态，落对话框常驻槽可见。 */
   status: string | null
   error: string | null
+  /** 导入进行期间的进度文案；没有动作在进行时为 null。 */
+  progress: string | null
+  /** 内容预览（按文件名）：有则行上显示任务数与附件数，没有则退回格式标签。 */
+  summaries: Record<string, BackupSummary>
+  /** 空间配额（字节，0 = 不限）：用来预告一键清理会删几份。 */
+  quotaBytes: number
+  /** 点某一行的「导入」：先由页面弹出预览确认，确认后才真正写入。 */
   onImport: (name: string) => void
+  onCleanup: () => void
   onSaveAs: (name: string) => void
   onDelete: (name: string) => void
   onClose: () => void
@@ -45,7 +54,11 @@ export function BackupListDialog({
   busy,
   status,
   error,
+  progress,
+  summaries,
+  quotaBytes,
   onImport,
+  onCleanup,
   onSaveAs,
   onDelete,
   onClose
@@ -56,6 +69,7 @@ export function BackupListDialog({
   const closeRef = useRef<HTMLButtonElement>(null)
   const paletteOpen = useTaskStore((state) => state.paletteOpen)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [confirmCleanup, setConfirmCleanup] = useState(false)
 
   // 默认焦点落「关闭」：Enter 不会直接触发导入/删除。
   useFocusTrap(panelRef, !paletteOpen, closeRef)
@@ -68,9 +82,19 @@ export function BackupListDialog({
   }, [paletteOpen, onClose])
 
   const title = t('settings.autoBackupDialogTitle', { count: items?.length ?? 0 })
+  // 一键清理的计划与主进程用同一个纯函数：这里只用来预告会删几份、释放多少。
+  const cleanupPlan = useMemo(
+    () => (items ? planBackupCleanup(items, quotaBytes) : []),
+    [items, quotaBytes]
+  )
+  const usedBytes = items?.reduce((sum, item) => sum + item.sizeBytes, 0) ?? 0
+  const cleanupBytes = items?.reduce(
+    (sum, item) => (cleanupPlan.includes(item.name) ? sum + item.sizeBytes : sum),
+    0
+  ) ?? 0
   // 反馈槽常驻占位：默认落合并语义说明（单行 ellipsis + title 全文），
   // 导入/另存/删除/周期的结果替换进槽——对话框高度恒定，反馈不撑出第二段跳高。
-  const slotText = error ?? status ?? t('settings.autoBackupDesc')
+  const slotText = error ?? status ?? progress ?? t('settings.autoBackupDesc')
 
   return (
     <motion.div
@@ -110,44 +134,71 @@ export function BackupListDialog({
         {items !== null && items.length === 0 && (
           <div className="settings-hint backup-dialog-empty">{t('settings.autoBackupEmpty')}</div>
         )}
+        {/* 用量超过配额八成时才有可清理的：一行写明用量，并给出会删几份。 */}
+        {cleanupPlan.length > 0 && (
+          <div className="backup-dialog-cleanup" data-cleanup-plan={cleanupPlan.length}>
+            <span className="backup-dialog-usage">
+              {t('settings.autoBackupUsage', {
+                used: formatBackupSize(usedBytes),
+                quota: formatBackupSize(quotaBytes)
+              })}
+            </span>
+            <button
+              type="button"
+              className="backup-btn backup-btn--small backup-cleanup-btn"
+              disabled={busy}
+              onClick={() => setConfirmCleanup(true)}
+            >
+              {t('settings.autoBackupCleanupPlan', { count: cleanupPlan.length })}
+            </button>
+          </div>
+        )}
         {items !== null && items.length > 0 && (
           <ul className="auto-backup-list backup-dialog-list">
-            {items.map((item) => (
-              <li key={item.name} className="auto-backup-row" data-backup-name={item.name}>
-                <span className="auto-backup-when" title={item.name}>
-                  {formatBackupWhen(item.mtimeMs, locale)}
-                </span>
-                <span className="auto-backup-size">{formatBackupSize(item.sizeBytes)}</span>
-                <span className="auto-backup-scope">
-                  {item.name.endsWith('.zip')
-                    ? t('settings.autoBackupFull')
-                    : t('settings.autoBackupLegacy')}
-                </span>
-                <span className="auto-backup-row-actions">
-                  <button
-                    className="backup-btn backup-btn--small"
-                    disabled={busy}
-                    onClick={() => onImport(item.name)}
-                  >
-                    {t('settings.autoBackupImport')}
-                  </button>
-                  <button
-                    className="backup-btn backup-btn--small"
-                    disabled={busy}
-                    onClick={() => onSaveAs(item.name)}
-                  >
-                    {t('settings.autoBackupSaveAs')}
-                  </button>
-                  <button
-                    className="backup-btn backup-btn--small backup-btn--danger"
-                    disabled={busy}
-                    onClick={() => setConfirmDelete(item.name)}
-                  >
-                    {t('settings.autoBackupDelete')}
-                  </button>
-                </span>
-              </li>
-            ))}
+            {items.map((item) => {
+              const summary = summaries[item.name]
+              return (
+                <li key={item.name} className="auto-backup-row" data-backup-name={item.name}>
+                  <span className="auto-backup-when" title={item.name}>
+                    {formatBackupWhen(item.mtimeMs, locale)}
+                  </span>
+                  <span className="auto-backup-size">{formatBackupSize(item.sizeBytes)}</span>
+                  <span className="auto-backup-scope">
+                    {summary
+                      ? t('settings.backupSummary', {
+                          tasks: summary.taskCount,
+                          attachments: summary.attachmentCount
+                        })
+                      : item.name.endsWith('.zip')
+                        ? t('settings.autoBackupFull')
+                        : t('settings.autoBackupLegacy')}
+                  </span>
+                  <span className="auto-backup-row-actions">
+                    <button
+                      className="backup-btn backup-btn--small"
+                      disabled={busy}
+                      onClick={() => onImport(item.name)}
+                    >
+                      {t('settings.autoBackupImport')}
+                    </button>
+                    <button
+                      className="backup-btn backup-btn--small"
+                      disabled={busy}
+                      onClick={() => onSaveAs(item.name)}
+                    >
+                      {t('settings.autoBackupSaveAs')}
+                    </button>
+                    <button
+                      className="backup-btn backup-btn--small backup-btn--danger"
+                      disabled={busy}
+                      onClick={() => setConfirmDelete(item.name)}
+                    >
+                      {t('settings.autoBackupDelete')}
+                    </button>
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         )}
 
@@ -174,6 +225,21 @@ export function BackupListDialog({
               onDelete(confirmDelete)
             }}
             onClose={() => setConfirmDelete(null)}
+          />
+        )}
+
+        {confirmCleanup && cleanupPlan.length > 0 && (
+          <ConfirmDialog
+            message={t('settings.autoBackupCleanupConfirm', {
+              count: cleanupPlan.length,
+              size: formatBackupSize(cleanupBytes)
+            })}
+            confirmLabel={t('settings.autoBackupCleanup')}
+            onConfirm={() => {
+              setConfirmCleanup(false)
+              onCleanup()
+            }}
+            onClose={() => setConfirmCleanup(false)}
           />
         )}
       </motion.div>

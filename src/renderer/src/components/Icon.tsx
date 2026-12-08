@@ -41,6 +41,7 @@ import {
   Gear as PhGear,
   HardDrives as PhHardDrives,
   Highlighter as PhHighlighter,
+  Infinity as PhInfinity,
   Info as PhInfo,
   Keyboard as PhKeyboard,
   Link as PhLink,
@@ -173,6 +174,8 @@ export const Grid2x2 = makeIcon(PhSquaresFour)
 export const HardDrive = makeIcon(PhHardDrives)
 export const Heading2 = makeIcon(PhTextHTwo)
 export const Highlighter = makeIcon(PhHighlighter)
+// 不叫 Infinity：那会遮蔽模块里的全局同名常量。
+export const InfinityIcon = makeIcon(PhInfinity)
 export const Info = makeIcon(PhInfo)
 export const Italic = makeIcon(PhTextItalic)
 export const Keyboard = makeIcon(PhKeyboard)

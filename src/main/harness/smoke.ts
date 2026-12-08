@@ -5,8 +5,9 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, type NativeImage } from 'electron'
 import { join } from 'node:path'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { ZipFile } from 'yazl'
 import { randomUUID } from 'node:crypto'
 import {
   createCalendarSource,
@@ -40,7 +41,14 @@ import {
 import { refreshCalendarSource } from '../calendarSources'
 import { registerIpc, registerTaskCreate } from '../ipc'
 import { getAttachmentsDirectory, addAttachmentData, removeTaskAttachmentDirs } from '../attachments'
-import { importFullBackup, readBackupZip, writeBackupZip } from '../backup'
+import {
+  BackupReadError,
+  backupReadErrorMessage,
+  importFullBackup,
+  readBackupSummary,
+  readBackupZip,
+  writeBackupZip
+} from '../backup'
 import { request as httpRequest } from 'node:http'
 import { getMcpState, MCP_ENDPOINT, MCP_PORT, setMcpEnabled } from '../mcp'
 import {
@@ -190,8 +198,9 @@ export async function runSmokeTest(): Promise<void> {
     )
   }, 15000)
 
-  // 首启欢迎页（全新 profile）：先断言六主题与开始/跳过都在，点开始关掉，
-  // 再跑主链路；POLARIS_SMOKE 下 app:get-onboarding 固定返回未完成。
+  // 首启欢迎页（全新 profile）：先断言六主题、开始/跳过与底部的「从备份恢复」
+  // 都在，再点「从备份恢复」——浮层应收起，设置窗口直接开在「数据与备份」页；
+  // 然后跑主链路。POLARIS_SMOKE 下 app:get-onboarding 固定返回未完成。
   let welcomeWorks = false
   try {
     const welcome = await mainWindow.webContents.executeJavaScript(`(async () => {
@@ -211,7 +220,8 @@ export async function runSmokeTest(): Promise<void> {
       const start = panel.querySelector('.welcome-start');
       const skip = panel.querySelector('.welcome-skip');
       const lede = panel.querySelector('.welcome-lede')?.textContent ?? '';
-      start?.click();
+      const restore = panel.querySelector('.welcome-restore');
+      restore?.click();
       const closed = await waitFor(() => !document.querySelector('.welcome-panel'));
       return {
         shown: true,
@@ -219,17 +229,34 @@ export async function runSmokeTest(): Promise<void> {
         hasStart: Boolean(start),
         hasSkip: Boolean(skip),
         hasLede: lede.length > 0,
+        hasRestore: Boolean(restore),
         closed: Boolean(closed)
       };
     })()`)
+    // 「从备份恢复」点下去之后：设置窗口打开，并且停在数据与备份页。
+    const welcomeSettingsOpened = await waitForCondition(() => isSettingsWindowVisible(), 8000)
+    const welcomeSettingsPage = welcomeSettingsOpened
+      ? await getSettingsWindow()?.webContents.executeJavaScript(
+          `document.querySelector('.settings-page')?.getAttribute('data-settings-page') ?? ''`
+        )
+      : ''
+    await closeSettingsAndSettle()
     welcomeWorks =
       welcome?.shown === true &&
       welcome.themes === 6 &&
       welcome.hasStart === true &&
       welcome.hasSkip === true &&
       welcome.hasLede === true &&
-      welcome.closed === true
-    if (!welcomeWorks) console.error('WELCOME_FAIL', JSON.stringify(welcome))
+      welcome.hasRestore === true &&
+      welcome.closed === true &&
+      welcomeSettingsOpened === true &&
+      welcomeSettingsPage === 'data'
+    if (!welcomeWorks) {
+      console.error(
+        'WELCOME_FAIL',
+        JSON.stringify({ welcome, welcomeSettingsOpened, welcomeSettingsPage })
+      )
+    }
   } catch (error) {
     console.error('WELCOME_ERROR', error)
   }
@@ -5216,8 +5243,80 @@ export async function runSmokeTest(): Promise<void> {
     // 界面选中档）；路径穿越入参拒绝；openDataDir 在 harness 恒不真开资源
     // 管理器；「另存为」只断言存在——原生保存对话框无自动化，不点；
     // Esc 只关对话框、面板存活；开/关模态前后面板几何逐像素不变（零抖动）。
+    // 读备份的失败类别：版本更新的备份、不是备份的压缩包、清单损坏、缺清单、
+    // 根本不是压缩包——各自给出明确的类别与一句人话；预览对版本更新的备份
+    // 仍然给得出计数（真正导入时才按版本拒绝）。
+    let backupReadErrorsOk = false
+    const readErrorDir = await mkdtemp(join(tmpdir(), 'polaris-backup-read-'))
+    try {
+      const writeZipWith = async (file: string, entries: Record<string, string>): Promise<void> => {
+        await new Promise<void>((resolvePromise, rejectPromise) => {
+          const zip = new ZipFile()
+          const output = createWriteStream(file)
+          zip.on('error', rejectPromise)
+          output.on('error', rejectPromise)
+          output.on('close', () => resolvePromise())
+          zip.outputStream.pipe(output)
+          for (const [name, text] of Object.entries(entries)) zip.addBuffer(Buffer.from(text), name)
+          zip.end()
+        })
+      }
+      const manifestOf = (schemaVersion: number): string =>
+        JSON.stringify({
+          schemaVersion,
+          app: 'polaris',
+          exportedAt: '2026-11-19T02:00:00.000Z',
+          projects: [],
+          tasks: []
+        })
+      const newerPath = join(readErrorDir, 'newer.zip')
+      await writeZipWith(newerPath, { 'manifest.json': manifestOf(99) })
+      const invalidPath = join(readErrorDir, 'invalid.zip')
+      await writeZipWith(invalidPath, { 'manifest.json': JSON.stringify({ hello: 1 }) })
+      const corruptPath = join(readErrorDir, 'corrupt.zip')
+      await writeZipWith(corruptPath, { 'manifest.json': '{not json' })
+      const missingPath = join(readErrorDir, 'missing.zip')
+      await writeZipWith(missingPath, { 'attachments/a/b.png': 'x' })
+      const plainPath = join(readErrorDir, 'plain.zip')
+      await writeFile(plainPath, 'this is not a zip')
+      const codeOf = async (file: string): Promise<string> => {
+        try {
+          await readBackupZip(file)
+          return 'none'
+        } catch (error) {
+          return error instanceof BackupReadError ? error.code : `other:${String(error)}`
+        }
+      }
+      const codes = {
+        newer: await codeOf(newerPath),
+        invalid: await codeOf(invalidPath),
+        corrupt: await codeOf(corruptPath),
+        missing: await codeOf(missingPath),
+        plain: await codeOf(plainPath)
+      }
+      const newerSummary = await readBackupSummary(newerPath)
+      backupReadErrorsOk =
+        codes.newer === 'newerVersion' &&
+        codes.invalid === 'invalid' &&
+        codes.corrupt === 'corrupt' &&
+        codes.missing === 'missingManifest' &&
+        codes.plain === 'invalid' &&
+        newerSummary.schemaVersion === 99 &&
+        backupReadErrorMessage('zh-CN', 'newerVersion').includes('更新版本') &&
+        backupReadErrorMessage('en', 'newerVersion').includes('newer version')
+      if (!backupReadErrorsOk) console.error('BACKUP_READ_ERRORS_FAIL', JSON.stringify({ codes }))
+    } catch (error) {
+      console.error('BACKUP_READ_ERRORS_ERROR', error)
+    } finally {
+      await rm(readErrorDir, { recursive: true, force: true }).catch(() => {})
+    }
+
     let autoBackupListWorks = false
     let backupQuotaWorks = false
+    let quotaGridAligned = false
+    let backupRestoreWorks = false
+    let backupNowWorks = false
+    let dataPageLayout = false
     let quotaDefault: number | null = null
     let quotaSet: number | null = null
     const autoBackupFixtureName = 'polaris-auto-2026-11-19T02-00-00-000Z.json'
@@ -5225,6 +5324,46 @@ export async function runSmokeTest(): Promise<void> {
     let autoBackupFixtureId: string | null = null
     let autoBackupFixturePath: string | null = null
     let autoBackupFixture2Path: string | null = null
+    // 配额网格契约探针（在设置窗页面里执行）：周期 / 用量 / 配额三行共用
+    // 「标签 / 控件 / 读数」三列——用量条与滑块必须左右边缘逐像素对齐、控件列
+    // 不能被读数挤扁，两行读数右缘对齐，三行标签左缘对齐，开关里有图标库的 ∞。
+    type QuotaProbe = {
+      barsAligned?: boolean
+      controlWide?: boolean
+      readoutsAligned?: boolean
+      labelsAligned?: boolean
+      iconRendered?: boolean
+    }
+    const quotaProbeOk = (probe: QuotaProbe | null | undefined): boolean =>
+      probe?.barsAligned === true &&
+      probe?.controlWide === true &&
+      probe?.readoutsAligned === true &&
+      probe?.labelsAligned === true &&
+      probe?.iconRendered === true
+    const quotaProbeSource = `(() => {
+      const rectOf = (selector) => {
+        const el = document.querySelector(selector);
+        return el ? el.getBoundingClientRect() : null;
+      };
+      const edgeNear = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 1;
+      const usageRect = rectOf('.backup-space-track');
+      const sliderRect = rectOf('.backup-quota-slider');
+      const usageReadRect = rectOf('.backup-space-amount');
+      const quotaReadRect = rectOf('.backup-quota-value');
+      const labelRects = ['.backup-interval-label', '.backup-space-title', '.backup-quota-label'].map(rectOf);
+      return {
+        barsAligned:
+          edgeNear(usageRect && usageRect.left, sliderRect && sliderRect.left) &&
+          edgeNear(usageRect && usageRect.right, sliderRect && sliderRect.right),
+        controlWide: usageRect !== null && usageRect.width >= 120,
+        readoutsAligned: edgeNear(usageReadRect && usageReadRect.right, quotaReadRect && quotaReadRect.right),
+        labelsAligned:
+          labelRects.every((r) => r !== null) &&
+          edgeNear(labelRects[0] && labelRects[0].left, labelRects[1] && labelRects[1].left) &&
+          edgeNear(labelRects[0] && labelRects[0].left, labelRects[2] && labelRects[2].left),
+        iconRendered: Boolean(document.querySelector('.backup-quota-unlimited svg'))
+      };
+    })()`
     try {
       const fixtureTask = createTask({ title: '冒烟自动备份任务' })
       autoBackupFixtureId = fixtureTask.id
@@ -5268,12 +5407,137 @@ export async function runSmokeTest(): Promise<void> {
                 'limit'
             )
           );
+          // 滑块必须是带左填充的可拖控件：type=range + 拇指位置变量在位
+          // （双条分工契约：填充恒 accent，用量状态只走上面的用量条）。
+          const slider = document.querySelector('.backup-quota-slider');
           const quotaSliderOk = Boolean(
-            document.querySelector('.backup-quota-slider')?.getAttribute('type') === 'range'
+            slider?.getAttribute('type') === 'range' &&
+              slider instanceof HTMLElement &&
+              slider.style.getPropertyValue('--quota-fill') !== ''
           );
+          // 网格契约（默认窗宽）：用量条与滑块等长且左右对齐，两行读数右缘对齐。
+          const quotaGrid = ${quotaProbeSource};
+          // 数据页版式：三张卡各一枚反馈槽；复制按钮与路径同一行；用量条 80% 处有刻度。
+          const rectOf = (selector) => {
+            const el = document.querySelector(selector);
+            return el ? el.getBoundingClientRect() : null;
+          };
+          const pathRect = rectOf('.settings-dataloc-path');
+          const copyRect = rectOf('.settings-dataloc-copy');
+          const usageBarRect = rectOf('.backup-space-track');
+          const usageBarEl = document.querySelector('.backup-space-track');
+          const tickStyle = usageBarEl ? getComputedStyle(usageBarEl, '::after') : null;
+          const pageLayout = {
+            threeSlots: document.querySelectorAll('.backup-feedback').length === 3,
+            copyInline:
+              pathRect !== null &&
+              copyRect !== null &&
+              Math.abs((pathRect.top + pathRect.bottom) / 2 - (copyRect.top + copyRect.bottom) / 2) <= 2,
+            tickAt80:
+              tickStyle !== null &&
+              tickStyle.content === '""' &&
+              usageBarRect !== null &&
+              usageBarRect.width > 0 &&
+              Math.abs(parseFloat(tickStyle.left) / usageBarRect.width - 0.8) <= 0.02,
+            // 卡片归属：手动的「导出备份 / 导入备份」与自动备份同住一张卡；
+            // 「导出 CSV」不是备份，必须在另一张卡里。
+            manualWithAuto: (() => {
+              const autoCard = document.querySelector('.auto-backup-now')?.closest('.settings-card');
+              const manualCard = document.querySelector('.backup-manual-row')?.closest('.settings-card');
+              const csvButton = [...document.querySelectorAll('.settings-card button')].find((b) =>
+                (b.textContent ?? '').includes('导出 CSV')
+              );
+              const exportCard = csvButton ? csvButton.closest('.settings-card') : null;
+              return (
+                autoCard !== undefined &&
+                autoCard !== null &&
+                manualCard === autoCard &&
+                exportCard !== null &&
+                exportCard !== autoCard
+              );
+            })()
+          };
+          // 「立即备份」：此刻配额只有 1 字节、用量已经越线——主进程必须拒写并在卡底
+          // 说明原因，份数不变；放开配额再点一次，才真的写出一份新备份。界面里的
+          // 配额状态没动过，所以测完把主进程的值拨回 1 字节即可保持一致。
+          const backupCount = async () => {
+            const listed = await window.polaris.backups.list();
+            return listed.ok && listed.items ? listed.items.length : -1;
+          };
+          const waitBackupFeedback = (needle) =>
+            waitFor(() => {
+              const el = document.querySelector('[data-backup-feedback="autobackup"]');
+              const text = el ? el.textContent : '';
+              return text && text.includes(needle) ? text : null;
+            }).catch(() => null);
+          const countBefore = await backupCount();
+          // 进度由主进程推送（backup:progress）：订阅后记下全部事件，导出与导入
+          // 各自收尾时必须有一次 done === total。
+          const progressEvents = [];
+          const offProgress = window.polaris.backups.onProgress((progress) => progressEvents.push(progress));
+          document.querySelector('.auto-backup-now')?.click();
+          const quotaText = await waitBackupFeedback('已达空间配额');
+          const countAfterRefusal = await backupCount();
+          await window.polaris.backups.setQuota(0);
+          document.querySelector('.auto-backup-now')?.click();
+          const doneText = await waitBackupFeedback('已备份一份');
+          const countAfterRun = await backupCount();
+          const newest = await window.polaris.backups.list();
+          const backupNowName =
+            newest.ok && newest.items && newest.items[0] ? newest.items[0].name : null;
+          await window.polaris.backups.setQuota(1);
+          // 写出的这一份带应用设置（v8 清单）：只读清单的预览看得到；导入时勾选
+          // 才带回设置，不勾选就不带——设置只能由用户选择恢复。此刻库里可能一个
+          // 任务都没有（前面的断言各自清理了夹具），所以只核对计数是数字。
+          const inspectResult = backupNowName
+            ? await window.polaris.backups.inspect(backupNowName)
+            : null;
+          const inspectOk = Boolean(
+            inspectResult &&
+              inspectResult.ok &&
+              inspectResult.summary &&
+              inspectResult.summary.hasSettings === true &&
+              typeof inspectResult.summary.taskCount === 'number'
+          );
+          const importedWithSettings = backupNowName
+            ? await window.polaris.backups.import(backupNowName, { includeSettings: true })
+            : null;
+          const importedPlain = backupNowName
+            ? await window.polaris.backups.import(backupNowName, { includeSettings: false })
+            : null;
+          const settingsRoundTrip = Boolean(
+            importedWithSettings &&
+              importedWithSettings.ok &&
+              importedWithSettings.settings &&
+              typeof importedWithSettings.settings.theme === 'string' &&
+              typeof importedWithSettings.settings.locale === 'string' &&
+              importedPlain &&
+              importedPlain.ok &&
+              importedPlain.settings === undefined
+          );
+          offProgress();
+          const lastOf = (phase) => {
+            const events = progressEvents.filter((event) => event.phase === phase);
+            return events.length > 0 ? events[events.length - 1] : null;
+          };
+          const lastExport = lastOf('export');
+          const lastImport = lastOf('import');
+          const exportProgressOk =
+            lastExport !== null && lastExport.done === lastExport.total && lastExport.total > 0;
+          const importProgressOk =
+            lastImport !== null && lastImport.done === lastImport.total && lastImport.total > 0;
           // 周期 chips 已内联到自动备份卡：5 档即点即存——页面状态行 + meta 回读双确认。
           const chips = [...document.querySelectorAll('.backup-interval-chip')];
           const chipsOk = chips.length === 5;
+          // 零抖动快照：数据页外框 / 内容高度。四张卡的反馈槽常驻占高：
+          // 「备份周期已更新」落槽、开/关模态前后，页面高度必须全等。
+          const snap = () => ({
+            ph: document.querySelector('.settings-page').getBoundingClientRect().height,
+            sh: document.querySelector('.settings-page').scrollHeight
+          });
+          const eq = (a, b) => a.ph === b.ph && a.sh === b.sh;
+          const feedbackSlotsOk = document.querySelectorAll('.backup-feedback').length === 3;
+          const beforeChips = snap();
           // 全新 profile 没设置过周期：必须读回默认 24，界面选中的也是「每 24 小时」
           // （回归：缺失键曾被读成 0 = 关闭，自动备份静默停摆）。
           const intervalDefault = (await window.polaris.backups.getInterval()) === 24;
@@ -5284,12 +5548,8 @@ export async function runSmokeTest(): Promise<void> {
             const text = el ? el.textContent : '';
             return text && text.includes('备份周期已更新') ? true : null;
           });
+          const afterFeedback = snap();
           const intervalStored = (await window.polaris.backups.getInterval()) === 12;
-          // 零抖动快照：数据页外框 / 内容高度，开模态前后必须全等。
-          const snap = () => ({
-            ph: document.querySelector('.settings-page').getBoundingClientRect().height,
-            sh: document.querySelector('.settings-page').scrollHeight
-          });
           const before = snap();
           manage.click();
           const dialog = await waitFor(() => document.querySelector('.backup-dialog-panel'));
@@ -5304,10 +5564,34 @@ export async function runSmokeTest(): Promise<void> {
           // 是否还有更新的真实自动备份，断言排序语义本身）。
           const rowNames = [...dialog.querySelectorAll('.auto-backup-row')].map((r) => r.getAttribute('data-backup-name'));
           const sortedDesc = rowNames.length > 0 && rowNames.every((n, i) => i === 0 || rowNames[i - 1] >= n);
+          // 用量早已越过 1 字节配额：对话框顶部给出一键清理入口，并写明会删几份
+          // （除最新一份外都可删）。预览计数异步到位后，行上显示任务数与附件数。
+          const cleanupBar = dialog.querySelector('.backup-dialog-cleanup');
+          const cleanupPlanShown =
+            cleanupBar !== null &&
+            Number(cleanupBar.getAttribute('data-cleanup-plan')) === rowNames.length - 1;
+          const rowSummary = await waitFor(() => {
+            const scope = row.querySelector('.auto-backup-scope');
+            const text = scope ? scope.textContent : '';
+            return text && text.includes('个任务') ? text : null;
+          }).catch(() => null);
           const rowButtons = [...row.querySelectorAll('button')];
           const rowLabels = rowButtons.map((b) => b.textContent);
           const rowActionsOk = rowLabels.includes('导入') && rowLabels.includes('另存为') && rowLabels.includes('删除');
           rowButtons[0].click();
+          // 导入先弹预览确认（不是备份列表自己的那层面板）：写明任务数与附件数。
+          // 这份夹具是旧版 JSON、不带应用设置，所以没有勾选框。确认后才真正写入。
+          const importConfirm = await waitFor(() => {
+            const panel = document.querySelector('.confirm-panel:not(.backup-dialog-panel)');
+            return panel && panel.querySelector('.confirm-message') ? panel : null;
+          });
+          const importConfirmText = importConfirm
+            ? importConfirm.querySelector('.confirm-message').textContent
+            : '';
+          const importConfirmOk = Boolean(
+            importConfirm && importConfirmText.includes('个任务') && !importConfirm.querySelector('.confirm-option')
+          );
+          if (importConfirm) [...importConfirm.querySelectorAll('.confirm-actions button')].pop()?.click();
           // 反馈落对话框常驻槽（默认是合并语义说明，导入完成文案替换进槽）。
           const status = await waitFor(() => {
             const el = dialog.querySelector('.backup-dialog-slot');
@@ -5342,12 +5626,50 @@ export async function runSmokeTest(): Promise<void> {
             }
             await sleep(50);
           }
+          // 「∞ 无限制」开关：点一下进入无限制——滑块禁用、数值留空、开关高亮且
+          // 不横移；再点一下回到数值档。超时只记为子项失败，不中断后面的断言。
+          const unlimitedBtn = document.querySelector('.backup-quota-unlimited');
+          const unlimitedLeft = unlimitedBtn ? unlimitedBtn.getBoundingClientRect().left : null;
+          const unlimitedSet = (pressed) =>
+            waitFor(
+              () =>
+                document.querySelector('.backup-quota-unlimited')?.getAttribute('aria-pressed') === pressed
+                  ? true
+                  : null
+            ).catch(() => false);
+          unlimitedBtn?.click();
+          const unlimitedOn = Boolean(await unlimitedSet('true'));
+          const unlimitedSliderOff = document.querySelector('.backup-quota-slider')?.disabled === true;
+          const unlimitedValueBlank =
+            document.querySelector('.backup-quota-value .label-stack-item.is-on')?.textContent === '';
+          const unlimitedBtnAfter = document.querySelector('.backup-quota-unlimited');
+          const unlimitedStable =
+            unlimitedBtnAfter !== null &&
+            unlimitedLeft !== null &&
+            Math.abs(unlimitedBtnAfter.getBoundingClientRect().left - unlimitedLeft) <= 1;
+          unlimitedBtnAfter?.click();
+          const unlimitedOff = Boolean(await unlimitedSet('false'));
+          // 一键清理走 IPC：前面的开关测试已把配额拨回 30 GB，这里先压到 1 字节，
+          // 于是除最新一份（刚写出的那份）外都可删——最旧的夹具被删掉，最新的一份
+          // 保留，返回的份数与列表对得上。收尾的 finally 会把配额恢复默认。
+          await window.polaris.backups.setQuota(1);
+          const beforeCleanup = await window.polaris.backups.list();
+          const cleanup = await window.polaris.backups.cleanup();
+          const afterCleanup = await window.polaris.backups.list();
+          const cleanupBeforeCount = beforeCleanup.items ? beforeCleanup.items.length : 0;
+          const cleanupOk = Boolean(
+            cleanup.ok &&
+              cleanup.deleted > 0 &&
+              afterCleanup.ok &&
+              afterCleanup.items &&
+              afterCleanup.items.length === cleanupBeforeCount - cleanup.deleted &&
+              afterCleanup.items[0] &&
+              afterCleanup.items[0].name === backupNowName
+          );
           await sleep(300);
           const after = snap();
           const windowAlive = Boolean(document.querySelector('.settings-window'));
-          // 整页窗口里反馈行（导入完成/错误）合法地改变页面高度——旧「定高卡」
-          // 契约已随浮层退役；这里只钉「开/关模态本身不位移页面」。
-          const eq = (a, b) => a.ph === b.ph && a.sh === b.sh;
+          // 数据页四张卡底部都是常驻反馈槽：反馈出现/清空、开/关模态都不位移页面。
           return {
             opened: true, manage: true, dialog: true, row: true, rowActionsOk, status,
             sortedDesc, chipsOk, intervalDefault, intervalDefaultChip,
@@ -5360,6 +5682,35 @@ export async function runSmokeTest(): Promise<void> {
             windowAlive,
             quotaLimit,
             quotaSliderOk,
+            quotaGrid,
+            pageLayout,
+            restore: {
+              inspectOk,
+              settingsRoundTrip,
+              exportProgressOk,
+              importProgressOk,
+              rowSummary: Boolean(rowSummary),
+              importConfirmOk,
+              cleanupPlanShown,
+              cleanupOk
+            },
+            backupNow: {
+              countBefore,
+              quotaText,
+              countAfterRefusal,
+              doneText,
+              countAfterRun,
+              name: backupNowName
+            },
+            quotaUnlimited: {
+              on: unlimitedOn,
+              off: unlimitedOff,
+              sliderDisabled: unlimitedSliderOff,
+              valueBlank: unlimitedValueBlank,
+              stable: unlimitedStable
+            },
+            feedbackSlotsOk,
+            feedbackZeroShift: eq(beforeChips, afterFeedback),
             zeroShift: eq(before, during)
           };
         })()`)
@@ -5389,6 +5740,8 @@ export async function runSmokeTest(): Promise<void> {
           listResult?.openDirOpened === false &&
           listResult?.escClosed === true &&
           listResult?.windowAlive === true &&
+          listResult?.feedbackSlotsOk === true &&
+          listResult?.feedbackZeroShift === true &&
           listResult?.zeroShift === true;
         backupQuotaWorks =
           quotaDefault === 30 * 1024 * 1024 * 1024 &&
@@ -5404,6 +5757,119 @@ export async function runSmokeTest(): Promise<void> {
               quotaLimit: listResult?.quotaLimit,
               quotaSliderOk: listResult?.quotaSliderOk
             })
+          )
+        }
+        // 同一份网格契约在设置窗最窄档（720×620）下再量一次：读数列再宽，
+        // 两条也必须仍然等长、控件列不能被挤扁。量完把窗口恢复原尺寸。
+        // 失败记录的呈现：主进程在 meta 里记下「上次自动备份失败」后，列表接口把它
+        // 带回，卡头用警告色替掉副标题（单行，不改变卡高）；测完清掉记录。
+        setMeta('auto_backup_last_error', 'ENOSPC: no space left on device')
+        setMeta('auto_backup_last_error_at', new Date().toISOString())
+        const narrowRun = await withSettings('data', null, async (settings) => {
+          const [width, height] = settings.getSize()
+          settings.setSize(720, 620)
+          try {
+            await settledFrames(settings.webContents)
+            const probe = (await settings.webContents.executeJavaScript(
+              quotaProbeSource
+            )) as QuotaProbe | null
+            const failureView = (await settings.webContents.executeJavaScript(`(async () => {
+              let node = null;
+              for (let attempt = 0; attempt < 40 && !node; attempt += 1) {
+                node = document.querySelector('.auto-backup-failure');
+                if (!node) await new Promise((resolve) => setTimeout(resolve, 50));
+              }
+              const desc = node ? node.closest('.settings-row-desc') : null;
+              return {
+                text: node ? node.textContent : '',
+                alert: desc !== null && desc.getAttribute('role') === 'alert',
+                singleLine: node !== null && node.getBoundingClientRect().height < 24
+              };
+            })()`)) as { text: string; alert: boolean; singleLine: boolean } | null
+            return {
+              probe,
+              failureOk: Boolean(
+                failureView &&
+                  failureView.text.includes('上次自动备份失败') &&
+                  failureView.text.includes('no space left') &&
+                  failureView.alert &&
+                  failureView.singleLine
+              )
+            }
+          } finally {
+            settings.setSize(width, height)
+          }
+        })
+        setMeta('auto_backup_last_error', '')
+        setMeta('auto_backup_last_error_at', '')
+        const quotaGridNarrow = narrowRun?.probe ?? null
+        const backupFailureAlert = narrowRun?.failureOk === true
+        const quotaUnlimited = listResult?.quotaUnlimited
+        quotaGridAligned =
+          quotaProbeOk(listResult?.quotaGrid) &&
+          quotaProbeOk(quotaGridNarrow) &&
+          quotaUnlimited?.on === true &&
+          quotaUnlimited?.off === true &&
+          quotaUnlimited?.sliderDisabled === true &&
+          quotaUnlimited?.valueBlank === true &&
+          quotaUnlimited?.stable === true
+        if (!quotaGridAligned) {
+          console.error(
+            'BACKUP_QUOTA_GRID_FAIL',
+            JSON.stringify({
+              grid: listResult?.quotaGrid,
+              narrow: quotaGridNarrow,
+              unlimited: quotaUnlimited
+            })
+          )
+        }
+        // 立即备份：拒写不改份数；放行后多一份，且文件真的落在磁盘上（非空）。
+        // 这一份是冒烟自己写出来的，量完就删，不给后面的断言留下多余备份。
+        const backupNow = listResult?.backupNow
+        const backupNowPath =
+          typeof backupNow?.name === 'string'
+            ? join(app.getPath('userData'), 'backups', backupNow.name)
+            : null
+        const backupNowFile = backupNowPath
+          ? await stat(backupNowPath).catch(() => null)
+          : null
+        if (backupNowPath) await unlink(backupNowPath).catch(() => {})
+        backupNowWorks =
+          typeof backupNow?.quotaText === 'string' &&
+          backupNow?.countAfterRefusal === backupNow?.countBefore &&
+          typeof backupNow?.doneText === 'string' &&
+          backupNow?.countAfterRun === backupNow?.countBefore + 1 &&
+          backupNowFile !== null &&
+          backupNowFile.size > 0
+        dataPageLayout =
+          listResult?.pageLayout?.threeSlots === true &&
+          listResult?.pageLayout?.copyInline === true &&
+          listResult?.pageLayout?.tickAt80 === true &&
+          listResult?.pageLayout?.manualWithAuto === true
+        // 备份恢复链路：内容预览、应用设置随导入往返、导入 / 导出进度、导入前
+        // 确认、一键清理的入口与执行、失败记录在卡头的提示。
+        const restore = listResult?.restore
+        backupRestoreWorks =
+          restore?.inspectOk === true &&
+          restore?.settingsRoundTrip === true &&
+          restore?.exportProgressOk === true &&
+          restore?.importProgressOk === true &&
+          restore?.rowSummary === true &&
+          restore?.importConfirmOk === true &&
+          restore?.cleanupPlanShown === true &&
+          restore?.cleanupOk === true &&
+          backupReadErrorsOk &&
+          backupFailureAlert
+        if (!backupRestoreWorks) {
+          console.error(
+            'BACKUP_RESTORE_FAIL',
+            JSON.stringify({ restore, backupReadErrorsOk, backupFailureAlert })
+          )
+        }
+        if (!backupNowWorks || !dataPageLayout) {
+          console.error(
+            'DATA_PAGE_FAIL',
+            JSON.stringify({ backupNow, fileBytes: backupNowFile?.size, layout: listResult?.pageLayout })
           )
         }
         if (!autoBackupListWorks) console.error('AUTO_BACKUP_LIST_FAIL', JSON.stringify({ listResult, backInDb, fixture2Gone }))
@@ -5497,8 +5963,9 @@ export async function runSmokeTest(): Promise<void> {
         copiedBackup &&
         liveStillWorks
 
-      // ---- UI #1：pendingRestart 状态行替换文案；未自定义时不出现「恢复默认」。
-      //      literals 与 settings.dataLocation* zh 词典同步维护。 ----
+      // ---- UI #1：pendingRestart 状态行替换文案；「恢复默认」常驻渲染，
+      //      非自定义位置时禁用（按钮组零横移契约）。literals 与
+      //      settings.dataLocation* zh 词典同步维护。 ----
       let uiPending = false
       {
         // 设置是独立窗口：脚本在设置窗口的数据页里跑（withSettings 负责开/切/关）。
@@ -5508,12 +5975,14 @@ export async function runSmokeTest(): Promise<void> {
           if (!row) return { opened: false };
           const status = row.querySelector('.settings-dataloc-path');
           const buttons = [...row.querySelectorAll('button')];
+          const reset = buttons.find((b) => b.textContent === '恢复默认');
           return {
             opened: true,
             row: true,
             statusText: status ? status.textContent : '',
             hasChange: buttons.some((b) => b.textContent === '更改位置…'),
-            hasReset: buttons.some((b) => b.textContent === '恢复默认')
+            resetPresent: Boolean(reset),
+            resetDisabled: Boolean(reset && reset.disabled)
           };
         })()`)
         )
@@ -5521,7 +5990,8 @@ export async function runSmokeTest(): Promise<void> {
           pendingResult?.opened === true &&
           pendingResult.row === true &&
           pendingResult.hasChange === true &&
-          pendingResult.hasReset === false &&
+          pendingResult.resetPresent === true &&
+          pendingResult.resetDisabled === true &&
           typeof pendingResult.statusText === 'string' &&
           pendingResult.statusText.includes('重启后生效')
         if (!uiPending) console.error('DATA_LOCATION_UI_PENDING_FAIL', JSON.stringify(pendingResult))
@@ -6759,7 +7229,10 @@ export async function runSmokeTest(): Promise<void> {
     try {
       const ui = await withSettings('data', null, (settings) =>
         settings.webContents.executeJavaScript(`(() => {
-          const buttons = [...document.querySelectorAll('.backup-btn')].map((b) => b.textContent).filter(Boolean);
+          // 忙闲文案走占宽叠层，textContent 会串两个候选：名称优先读 aria-label。
+          const buttons = [...document.querySelectorAll('.backup-btn')]
+            .map((b) => b.getAttribute('aria-label') || b.textContent)
+            .filter(Boolean);
           const noSplit = !document.querySelector('.backup-btn-split');
           const noPop = !document.querySelector('.csv-help');
           return { found: true, buttons, noSplit, noPop };
@@ -8567,6 +9040,10 @@ export async function runSmokeTest(): Promise<void> {
       backupZipWorks: backupZipWorks === true,
       autoBackupListWorks: autoBackupListWorks === true,
       backupQuotaWorks: backupQuotaWorks === true,
+      quotaGridAligned: quotaGridAligned === true,
+      backupNowWorks: backupNowWorks === true,
+      backupRestoreWorks: backupRestoreWorks === true,
+      dataPageLayout: dataPageLayout === true,
       dataLocationWorks: dataLocationWorks === true,
       dbSyncStampWorks: dbSyncStampWorks === true,
       atomicWriteWorks: atomicWriteWorks === true,
@@ -8709,6 +9186,10 @@ export async function runSmokeTest(): Promise<void> {
           backupZipWorks,
           autoBackupListWorks,
           backupQuotaWorks,
+          quotaGridAligned,
+          backupNowWorks,
+          backupRestoreWorks,
+          dataPageLayout,
           dataLocationWorks,
           dbSyncStampWorks,
           atomicWriteWorks,

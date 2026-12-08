@@ -4,10 +4,20 @@ import { join, extname } from 'node:path'
 import { copyFile, mkdir, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { importFullBackup, readBackupJson, readBackupZip, writeBackupZip } from './backup'
+import {
+  BackupReadError,
+  backupReadErrorMessage,
+  importFullBackup,
+  readBackupJson,
+  readBackupSummary,
+  readBackupZip,
+  writeBackupZip
+} from './backup'
+import { planBackupCleanup, shouldSkipAutoBackup } from '../shared/backupPolicy'
 import { backupSchema } from './backupSchema'
 import { getAutoStartState, setAutoStartState } from './autostart'
 import {
+  countDataRows,
   exportBackup,
   getMeta,
   getWriteRevision,
@@ -62,7 +72,16 @@ import {
 import { getCurrentTheme, initAppTheme, setCurrentTheme, themeBackgroundColor } from './theme'
 import { getCurrentLocale, initAppLocale, setCurrentLocale } from './locale'
 import { translate, type Locale } from '../shared/i18n'
-import type { ImportResult } from '../shared/types'
+import type {
+  AutoBackupCleanupResult,
+  AutoBackupFailure,
+  AutoBackupRunResult,
+  BackupInspectResult,
+  BackupPickResult,
+  BackupProgress,
+  BackupSettings,
+  ImportResult
+} from '../shared/types'
 import { AUTO_BACKUP_PREFIX, isAutoBackupFileName } from '../shared/backupNames'
 import { defaultKeysFor, isAppShortcutId, isValidAppKeys, normalizeKeys } from '../shared/shortcuts'
 import { hasSplashWindow, openSplashWindow, revealMainWindow } from './splash'
@@ -240,6 +259,68 @@ function readAutoBackupIntervalHours(): number {
   return AUTO_BACKUP_INTERVAL_CHOICES.includes(raw) ? raw : 24
 }
 
+// 旧 JSON 备份与新 ZIP 一起参与「最近一份」判断与保留清理；文件名即时间戳，
+// 字典序即时间序。
+async function listAutoBackups(dir: string): Promise<string[]> {
+  return (await readdir(dir))
+    .filter((name) => name.startsWith(AUTO_BACKUP_PREFIX) && /\.(json|zip)$/.test(name))
+    .sort()
+}
+
+// 自动备份最近一次失败的记录（meta，成功写入后清除）。只写日志用户看不见：
+// 磁盘满、没权限、数据目录所在的盘断开时，卡片要能说出「上次没备上」。
+const AUTO_BACKUP_ERROR_META = 'auto_backup_last_error'
+const AUTO_BACKUP_ERROR_AT_META = 'auto_backup_last_error_at'
+
+function readAutoBackupFailure(): AutoBackupFailure | null {
+  const message = getMeta(AUTO_BACKUP_ERROR_META)
+  const at = getMeta(AUTO_BACKUP_ERROR_AT_META)
+  return message && at ? { message, at } : null
+}
+
+function clearAutoBackupFailure(): void {
+  setMeta(AUTO_BACKUP_ERROR_META, '')
+  setMeta(AUTO_BACKUP_ERROR_AT_META, '')
+}
+
+// 写一份完整 ZIP（含附件）并按保留份数清理，返回结构化结果供「立即备份」回报。
+// 软配额：达到上限只暂停新的备份，绝不偷偷删旧份；清理交给用户。
+async function writeAutoBackup(
+  dir: string,
+  onProgress?: (done: number, total: number) => void
+): Promise<AutoBackupRunResult> {
+  const quota = readAutoBackupQuotaBytes()
+  if (quota > 0) {
+    const usage = await autoBackupUsageBytes(dir)
+    if (usage >= quota) {
+      log.info('Polaris auto backup paused: quota reached', `${usage}/${quota} bytes`)
+      return { ok: false, reason: 'quota' }
+    }
+  }
+  // 文件名用 ISO 时间戳（冒号/点换成连字符，Windows 合法），字典序即时间序。
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const backupName = `${AUTO_BACKUP_PREFIX}${stamp}.zip`
+  const result = await writeBackupZip(join(dir, backupName), {
+    settings: collectAppSettings(),
+    onProgress
+  })
+  // 写成一次就清掉上次的失败记录：路径已经通了，卡片不必继续报旧账。
+  clearAutoBackupFailure()
+  // 里程碑留痕：备份写成才记一条，跳过（周期内已有）不记，不刷屏。
+  log.info(
+    'Polaris auto backup written:',
+    backupName,
+    `attachments=${result.attachments}`,
+    result.missing > 0 ? `missing=${result.missing}` : ''
+  )
+  const after = await listAutoBackups(dir)
+  for (const name of after.slice(0, Math.max(0, after.length - AUTO_BACKUP_KEEP))) {
+    await unlink(join(dir, name)).catch(() => {})
+  }
+  const sizeBytes = (await stat(join(dir, backupName))).size
+  return { ok: true, name: backupName, sizeBytes }
+}
+
 async function runAutoBackup(): Promise<void> {
   try {
     const intervalHours = readAutoBackupIntervalHours()
@@ -247,45 +328,37 @@ async function runAutoBackup(): Promise<void> {
     const dir = join(getDataDirectory(), 'backups')
     await mkdir(dir, { recursive: true })
     // 旧 JSON 备份继续参与「最近一份」判断与保留清理；新备份统一写 ZIP。
-    const listBackups = async (): Promise<string[]> =>
-      (await readdir(dir))
-        .filter((name) => name.startsWith(AUTO_BACKUP_PREFIX) && /\.(json|zip)$/.test(name))
-        .sort()
-    const existing = await listBackups()
+    const existing = await listAutoBackups(dir)
+    // 空库保护：库里一个任务和项目都没有、而磁盘上已有旧备份时不写——空备份
+    // 没有恢复价值，却会按保留份数把好备份一份份挤掉（库损坏后从空库启动就是
+    // 这个局面）。手动「立即备份」不受此限。
+    const rows = countDataRows()
+    if (
+      shouldSkipAutoBackup({
+        taskCount: rows.tasks,
+        projectCount: rows.projects,
+        existingBackups: existing.length
+      })
+    ) {
+      log.info('Polaris auto backup skipped: empty database, existing backups kept')
+      return
+    }
     const latest = existing[existing.length - 1]
     if (latest) {
       const info = await stat(join(dir, latest))
       if (Date.now() - info.mtimeMs < intervalHours * 60 * 60 * 1000) return
     }
-    // 软配额：达到上限只暂停新的自动备份，绝不偷偷删旧份；清理交给用户。
-    const quota = readAutoBackupQuotaBytes()
-    if (quota > 0) {
-      const usage = await autoBackupUsageBytes(dir)
-      if (usage >= quota) {
-        log.info(
-          'Polaris auto backup paused: quota reached',
-          `${usage}/${quota} bytes`
-        )
-        return
-      }
-    }
-    // 文件名用 ISO 时间戳（冒号/点换成连字符，Windows 合法），字典序即时间序。
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const backupName = `${AUTO_BACKUP_PREFIX}${stamp}.zip`
-    const result = await writeBackupZip(join(dir, backupName))
-    // 里程碑留痕：备份写成才记一条，跳过（周期内已有）不记，不刷屏。
-    log.info(
-      'Polaris auto backup written:',
-      backupName,
-      `attachments=${result.attachments}`,
-      result.missing > 0 ? `missing=${result.missing}` : ''
-    )
-    const after = await listBackups()
-    for (const name of after.slice(0, Math.max(0, after.length - AUTO_BACKUP_KEEP))) {
-      await unlink(join(dir, name)).catch(() => {})
-    }
+    await writeAutoBackup(dir)
   } catch (error) {
     log.error('Polaris auto backup failed:', error)
+    // 失败落进 meta 供界面提示。数据库本身写不进去时连记录都会失败，那就只能
+    // 留在日志里，不能让异常冒泡打断定时器。
+    try {
+      setMeta(AUTO_BACKUP_ERROR_META, String(error).slice(0, 300))
+      setMeta(AUTO_BACKUP_ERROR_AT_META, new Date().toISOString())
+    } catch {
+      // 记不下来就算了，日志里已有全文。
+    }
   }
 }
 
@@ -347,6 +420,28 @@ function readAppShortcutOverrides(): Record<string, string> {
     return out
   } catch {
     return {}
+  }
+}
+
+// 写进备份的应用设置（白名单）。只带「跟着人走」的偏好：主题、语言、快捷键、
+// 关窗行为、备份周期与配额、小组件开关与档位。不含 MCP 令牌这类机密，也不含
+// 数据目录指针、小组件窗口位置这些只对本机有意义的东西；视图偏好（排序、
+// 日历模式等）住在渲染层 localStorage，不在这里。
+function collectAppSettings(): BackupSettings {
+  const hotkey = getGlobalHotkeyState()
+  const widget = getWidgetState()
+  return {
+    theme: getCurrentTheme(),
+    locale: getCurrentLocale(),
+    shortcuts: readAppShortcutOverrides(),
+    closeToTray: closeToTrayEnabled(),
+    globalHotkey: {
+      enabled: hotkey.enabled,
+      ...(hotkey.accelerator ? { accelerator: hotkey.accelerator } : {})
+    },
+    autoBackupIntervalHours: readAutoBackupIntervalHours(),
+    autoBackupQuotaBytes: readAutoBackupQuotaBytes(),
+    widget: { enabled: widget.enabled, size: widget.size }
   }
 }
 
@@ -895,16 +990,26 @@ app.whenReady().then(() => {
   ipcMain.handle('data:revision', () => getWriteRevision())
 
   // 完整备份统一走 ZIP（manifest + attachments/）；旧 JSON 仍可导入。
-  const importBackupFile = async (filePath: string): Promise<ImportResult> => {
+  // includeSettings 为真且备份带有应用设置时，把校验过的设置随结果带回，
+  // 由发起导入的渲染层逐项套用（设置窗口拥有全局设置）。
+  const importBackupFile = async (
+    filePath: string,
+    options: {
+      includeSettings?: boolean
+      onProgress?: (done: number, total: number) => void
+    } = {}
+  ): Promise<ImportResult> => {
     const extension = extname(filePath).toLowerCase()
+    const settingsOf = (settings: BackupSettings | undefined): { settings?: BackupSettings } =>
+      options.includeSettings && settings ? { settings } : {}
     if (extension === '.zip') {
-      const archive = await readBackupZip(filePath)
+      const archive = await readBackupZip(filePath, { onProgress: options.onProgress })
       try {
         const counts = await importFullBackup(archive.manifest, (attachment) =>
           archive.files.get(`attachments/${attachment.taskId}/${attachment.storedName}`) ?? null
         )
         rescheduleReminderScheduler()
-        return { ok: true, ...counts }
+        return { ok: true, ...counts, ...settingsOf(archive.manifest.settings) }
       } finally {
         await rm(archive.tempDir, { recursive: true, force: true }).catch(() => {})
       }
@@ -923,12 +1028,32 @@ app.whenReady().then(() => {
     const parsed = await readBackupJson(filePath)
     const counts = await importFullBackup(parsed, () => null)
     rescheduleReminderScheduler()
-    return { ok: true, ...counts }
+    return { ok: true, ...counts, ...settingsOf(parsed.settings) }
   }
+
+  // 读备份的失败 → 用户看得懂的一句话；其余异常（多半是落库阶段的系统错误）
+  // 保留原文，那才是排查需要的信息。
+  const backupErrorMessage = (error: unknown): string =>
+    error instanceof BackupReadError
+      ? backupReadErrorMessage(getCurrentLocale(), error.code)
+      : String(error)
+
+  // 导入 / 导出进度推给发起操作的窗口（backup:progress）。
+  const sendBackupProgress =
+    (target: WebContents, phase: BackupProgress['phase']) =>
+    (done: number, total: number): void => {
+      if (!target.isDestroyed()) target.send('backup:progress', { phase, done, total })
+    }
 
   ipcMain.handle('data:export', async (event) => {
     try {
-      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+      // 默认文件名到分钟（本地时间）：同一天导出两次不再重名，日期也不再跟着
+      // UTC 走（零点前后会差一天）。
+      const now = new Date()
+      const pad = (value: number): string => String(value).padStart(2, '0')
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
+        now.getHours()
+      )}${pad(now.getMinutes())}`
       const target = await showSaveDialogSafe({
         title: translate(getCurrentLocale(), 'native.exportTitle'),
         defaultPath: `polaris-backup-${stamp}.zip`,
@@ -937,7 +1062,10 @@ app.whenReady().then(() => {
         ]
       }, event.sender)
       if (target.canceled || !target.filePath) return { saved: false }
-      const result = await writeBackupZip(target.filePath)
+      const result = await writeBackupZip(target.filePath, {
+        settings: collectAppSettings(),
+        onProgress: sendBackupProgress(event.sender, 'export')
+      })
       log.info('Polaris full backup written:', target.filePath, `attachments=${result.attachments}`)
       return { saved: true, path: target.filePath }
     } catch (error) {
@@ -945,20 +1073,42 @@ app.whenReady().then(() => {
     }
   })
 
-  ipcMain.handle('data:import', async (event) => {
+  // 导入分两步：先选文件并只读清单给出预览，用户看清里面有什么、决定要不要
+  // 一并恢复应用设置之后，再真正导入。只认本轮刚选中的那个路径——渲染层不能
+  // 拿这个通道去读任意文件。
+  let pendingImportPath: string | null = null
+
+  ipcMain.handle('data:pick-backup', async (event): Promise<BackupPickResult> => {
+    pendingImportPath = null
+    const source = await showOpenDialogSafe({
+      title: translate(getCurrentLocale(), 'native.importTitle'),
+      properties: ['openFile'],
+      filters: [
+        { name: translate(getCurrentLocale(), 'native.backupFilter'), extensions: ['zip'] },
+        { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
+      ]
+    }, event.sender).catch(() => null)
+    const picked = source?.filePaths[0]
+    if (source?.canceled || !picked) return { canceled: true }
+    pendingImportPath = picked
     try {
-      const source = await showOpenDialogSafe({
-        title: translate(getCurrentLocale(), 'native.importTitle'),
-        properties: ['openFile'],
-        filters: [
-          { name: translate(getCurrentLocale(), 'native.backupFilter'), extensions: ['zip'] },
-          { name: translate(getCurrentLocale(), 'native.jsonFilter'), extensions: ['json'] }
-        ]
-      }, event.sender)
-      if (source.canceled || !source.filePaths[0]) return { ok: false, canceled: true }
-      return await importBackupFile(source.filePaths[0])
+      return { canceled: false, path: picked, summary: await readBackupSummary(picked) }
     } catch (error) {
-      return { ok: false, error: String(error) }
+      return { canceled: false, path: picked, error: backupErrorMessage(error) }
+    }
+  })
+
+  ipcMain.handle('data:import-backup', async (event, path: unknown, includeSettings: unknown) => {
+    if (typeof path !== 'string' || path !== pendingImportPath) {
+      return { ok: false, error: translate(getCurrentLocale(), 'native.backupPickExpired') }
+    }
+    try {
+      return await importBackupFile(path, {
+        includeSettings: includeSettings === true,
+        onProgress: sendBackupProgress(event.sender, 'import')
+      })
+    } catch (error) {
+      return { ok: false, error: backupErrorMessage(error) }
     }
   })
 
@@ -986,17 +1136,55 @@ app.whenReady().then(() => {
           return { name, mtimeMs: info.mtimeMs, sizeBytes: info.size }
         })
       )
-      return { ok: true, items }
+      return { ok: true, items, lastFailure: readAutoBackupFailure() }
     } catch (error) {
       return { ok: false, error: String(error) }
     }
   })
 
-  ipcMain.handle('backups:import', async (_event, name: unknown) => {
+  ipcMain.handle('backups:import', async (event, name: unknown, includeSettings: unknown) => {
     try {
-      return await importBackupFile(join(backupsDir(), assertAutoBackupName(name)))
+      return await importBackupFile(join(backupsDir(), assertAutoBackupName(name)), {
+        includeSettings: includeSettings === true,
+        onProgress: sendBackupProgress(event.sender, 'import')
+      })
     } catch (error) {
-      return { ok: false, error: String(error) }
+      return { ok: false, error: backupErrorMessage(error) }
+    }
+  })
+
+  // 内容预览：只读一份备份的清单（不解压附件），备份列表每行与导入确认共用。
+  ipcMain.handle('backups:inspect', async (_event, name: unknown): Promise<BackupInspectResult> => {
+    try {
+      return {
+        ok: true,
+        summary: await readBackupSummary(join(backupsDir(), assertAutoBackupName(name)))
+      }
+    } catch (error) {
+      return { ok: false, error: backupErrorMessage(error) }
+    }
+  })
+
+  // 一键清理：从最旧的一份开始删，直到用量降到配额的八成以内，最新的一份永远
+  // 保留。计划由纯函数给出，渲染层用同一个函数预告份数，两边不会对不上。
+  ipcMain.handle('backups:cleanup', async (): Promise<AutoBackupCleanupResult> => {
+    try {
+      const dir = backupsDir()
+      const names = (await readdir(dir)).filter(isAutoBackupFileName)
+      const items = await Promise.all(
+        names.map(async (name) => ({ name, sizeBytes: (await stat(join(dir, name))).size }))
+      )
+      const plan = planBackupCleanup(items, readAutoBackupQuotaBytes())
+      let freedBytes = 0
+      for (const name of plan) {
+        const filePath = join(dir, name)
+        freedBytes += (await stat(filePath).catch(() => null))?.size ?? 0
+        await unlink(filePath)
+      }
+      if (plan.length > 0) log.info('Polaris backup cleanup:', plan.length, 'removed')
+      return { ok: true, deleted: plan.length, freedBytes }
+    } catch (error) {
+      return { ok: false, deleted: 0, freedBytes: 0, error: String(error) }
     }
   })
 
@@ -1076,6 +1264,18 @@ app.whenReady().then(() => {
       log.info('Polaris auto backup quota set:', bytes)
     }
     return readAutoBackupQuotaBytes()
+  })
+
+  // 「立即备份」：不看周期（自动备份关着也能手动留一份），但与自动备份同受
+  // 空间配额约束——达到上限同样不写并说明原因，绝不静默越过用户设的上限。
+  ipcMain.handle('backups:run-now', async (event): Promise<AutoBackupRunResult> => {
+    try {
+      const dir = backupsDir()
+      await mkdir(dir, { recursive: true })
+      return await writeAutoBackup(dir, sendBackupProgress(event.sender, 'export'))
+    } catch (error) {
+      return { ok: false, reason: 'error', error: String(error) }
+    }
   })
 
   ipcMain.handle('app:open-notices-dir', async () => {
@@ -1195,12 +1395,24 @@ app.whenReady().then(() => {
   if (quarantinedPath) {
     const corruptDetail = (locale: Locale): string =>
       translate(locale, 'native.dbCorruptDetail', { path: quarantinedPath })
-    void dialog.showMessageBox({
-      type: 'warning',
-      title: translate(getCurrentLocale(), 'native.dbCorruptTitle'),
-      message: translate(getCurrentLocale(), 'native.dbCorruptTitle'),
-      detail: `${corruptDetail('zh-CN')}\n\n${corruptDetail('en')}`
-    })
+    void dialog
+      .showMessageBox({
+        type: 'warning',
+        title: translate(getCurrentLocale(), 'native.dbCorruptTitle'),
+        message: translate(getCurrentLocale(), 'native.dbCorruptTitle'),
+        detail: `${corruptDetail('zh-CN')}\n\n${corruptDetail('en')}`,
+        buttons: [
+          translate(getCurrentLocale(), 'native.dbCorruptRestore'),
+          translate(getCurrentLocale(), 'native.dbCorruptClose')
+        ],
+        defaultId: 0,
+        cancelId: 1
+      })
+      .then(({ response }) => {
+        // 「去恢复」直接打开数据与备份页：用户此刻最需要的就是找到导入入口。
+        if (response === 0) openSettingsWindow('data')
+      })
+      .catch(() => {})
   }
 
   // 数据目录回退告知：指针存在但目标不可用，本次启动跑在默认位置。

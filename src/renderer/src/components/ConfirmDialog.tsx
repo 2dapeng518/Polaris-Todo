@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useFocusTrap } from '../lib/useFocusTrap'
@@ -10,13 +10,24 @@ type ConfirmDialogProps = {
   confirmLabel: string
   onConfirm: () => void
   onClose: () => void
+  /** 确认按钮是否按危险操作着色。默认是；导入备份这类非破坏操作传 false。 */
+  danger?: boolean
+  /** 说明下方的附加内容（例如「同时恢复应用设置」的勾选框）。 */
+  children?: ReactNode
 }
 
 // 破坏性操作的二次确认（彻底删除 / 清空回收站共用）。挂在 AnimatePresence
 // 里按需挂载；关闭时 useFocusTrap 的清理把焦点还给触发者，不用定时器。
 // 危险按钮沿用 detail-popover-action + detail-popover-danger 的 tint 语言，
 // 全 app 没有实心危险填充，这里也不造。
-export function ConfirmDialog({ message, confirmLabel, onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  message,
+  confirmLabel,
+  onConfirm,
+  onClose,
+  danger = true,
+  children
+}: ConfirmDialogProps) {
   const t = useT()
   const panelRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -65,11 +76,15 @@ export function ConfirmDialog({ message, confirmLabel, onConfirm, onClose }: Con
         }}
       >
         <p className="confirm-message" id={messageId}>{message}</p>
+        {children && <div className="confirm-extra">{children}</div>}
         <div className="confirm-actions">
           <button ref={cancelRef} className="detail-popover-action" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button className="detail-popover-action detail-popover-danger" onClick={onConfirm}>
+          <button
+            className={`detail-popover-action${danger ? ' detail-popover-danger' : ''}`}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </button>
         </div>

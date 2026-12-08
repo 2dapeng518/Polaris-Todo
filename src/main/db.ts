@@ -1202,6 +1202,17 @@ export function deleteAttachmentRow(id: string): void {
   db.prepare('DELETE FROM attachments WHERE id = ?').run(id)
 }
 
+// 任务与项目的总行数（含回收站）。自动备份的「空库不写」判定用：两条 COUNT，
+// 不读行内容。
+export function countDataRows(): { tasks: number; projects: number } {
+  const row = db
+    .prepare(
+      'SELECT (SELECT COUNT(*) FROM tasks) AS tasks, (SELECT COUNT(*) FROM projects) AS projects'
+    )
+    .get() as { tasks: number; projects: number }
+  return row
+}
+
 // 导出全量项目、任务（含回收站软删行）、标签、标签关联与子任务，供备份。
 // 时间戳原样保留，恢复时不失真。子任务与标签关联按平铺数组导出；
 // 导入时再按父行是否存在决定去留。

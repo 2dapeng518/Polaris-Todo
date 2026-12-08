@@ -3,7 +3,12 @@ import type {
   AddAttachmentDataInput,
   AppTheme,
   AutoBackupDeleteResult,
+  AutoBackupCleanupResult,
   AutoBackupListResult,
+  BackupInspectResult,
+  BackupPickResult,
+  BackupProgress,
+  AutoBackupRunResult,
   AutoStartState,
   CalendarEvent,
   CalendarImportResult,
@@ -85,20 +90,31 @@ const api: PolarisApi = {
   data: {
     getRevision: (): Promise<number> => ipcRenderer.invoke('data:revision'),
     export: (): Promise<ExportResult> => ipcRenderer.invoke('data:export'),
-    import: (): Promise<ImportResult> => ipcRenderer.invoke('data:import'),
+    pickBackup: (): Promise<BackupPickResult> => ipcRenderer.invoke('data:pick-backup'),
+    importBackup: (path: string, options?: { includeSettings?: boolean }): Promise<ImportResult> =>
+      ipcRenderer.invoke('data:import-backup', path, options?.includeSettings === true),
     exportCsv: (): Promise<ExportResult> => ipcRenderer.invoke('data:export-csv'),
     exportIcs: (): Promise<ExportResult> => ipcRenderer.invoke('data:export-ics')
   },
   backups: {
     list: (): Promise<AutoBackupListResult> => ipcRenderer.invoke('backups:list'),
-    import: (name: string): Promise<ImportResult> => ipcRenderer.invoke('backups:import', name),
+    import: (name: string, options?: { includeSettings?: boolean }): Promise<ImportResult> =>
+      ipcRenderer.invoke('backups:import', name, options?.includeSettings === true),
+    inspect: (name: string): Promise<BackupInspectResult> => ipcRenderer.invoke('backups:inspect', name),
+    cleanup: (): Promise<AutoBackupCleanupResult> => ipcRenderer.invoke('backups:cleanup'),
+    onProgress: (listener: (progress: BackupProgress) => void): (() => void) => {
+      const wrapped = (_event: unknown, progress: BackupProgress): void => listener(progress)
+      ipcRenderer.on('backup:progress', wrapped)
+      return () => ipcRenderer.removeListener('backup:progress', wrapped)
+    },
     saveAs: (name: string): Promise<ExportResult> => ipcRenderer.invoke('backups:save-as', name),
     openDataDir: (): Promise<OpenDataDirResult> => ipcRenderer.invoke('backups:open-data-dir'),
     delete: (name: string): Promise<AutoBackupDeleteResult> => ipcRenderer.invoke('backups:delete', name),
     getInterval: (): Promise<number> => ipcRenderer.invoke('backups:get-interval'),
     setInterval: (hours: number): Promise<number> => ipcRenderer.invoke('backups:set-interval', hours),
     getQuota: (): Promise<number> => ipcRenderer.invoke('backups:get-quota'),
-    setQuota: (bytes: number): Promise<number> => ipcRenderer.invoke('backups:set-quota', bytes)
+    setQuota: (bytes: number): Promise<number> => ipcRenderer.invoke('backups:set-quota', bytes),
+    runNow: (): Promise<AutoBackupRunResult> => ipcRenderer.invoke('backups:run-now')
   },
   dataLocation: {
     getState: (): Promise<DataLocationState> => ipcRenderer.invoke('data-location:get'),

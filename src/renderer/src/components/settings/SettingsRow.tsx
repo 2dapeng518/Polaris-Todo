@@ -12,13 +12,15 @@ type SettingsRowProps = {
   descId?: string
   /** 右侧控件（开关、下拉、按钮组）。 */
   children?: ReactNode
+  /** 追加到行上的类名（例如备份卡底部那一行要补一道上分隔线时用）。 */
+  className?: string
 }
 
 // 设置页里的一行：左边标题 + 描述，右边控件。各分类页共用，行高只由内容决定——
 // 独立窗口里一页只有一个分类，不再有「全部挤进一屏」的行数预算。
-export function SettingsRow({ title, desc, alert, titleId, descId, children }: SettingsRowProps) {
+export function SettingsRow({ title, desc, alert, titleId, descId, children, className }: SettingsRowProps) {
   return (
-    <div className="settings-row">
+    <div className={className ? `settings-row ${className}` : 'settings-row'}>
       <div>
         <div className="settings-row-title" id={titleId}>
           {title}
