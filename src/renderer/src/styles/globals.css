@@ -9788,60 +9788,56 @@ button.calendar-daynum:hover {
   text-wrap: pretty;
 }
 
+/* 技术栈与声明：每行「名目 / 内容」两列，名目列固定 4em 让各行左缘对齐。 */
 .about-credits {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 12px;
 }
 
 .about-credit-row {
-  display: flex;
-  gap: 8px;
-  font-size: var(--type-sm);
-  line-height: 1.5;
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
 }
 
 .about-credit-label {
-  flex: none;
-  width: 28px;
   color: var(--text-tertiary);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .about-credit-value {
-  color: var(--text-secondary);
-}
-
-.about-credit-note {
-  margin-top: 2px;
-  color: var(--text-tertiary);
-  font-size: var(--type-sm);
+  color: var(--text);
+  font-size: var(--type-body-sm);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-/* 声明路径行：语言中立的技术串（同字体名先例，不进词典），mono 呈现。 */
+/* 声明路径：语言中立的技术串（同字体名先例，不进词典），mono 呈现。 */
 .about-credit-paths {
   display: block;
   margin-top: 2px;
+  color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--type-sm);
+  font-size: var(--type-compact);
 }
 
 /* ---------- 设置窗口「关于」页 ---------- */
-/* 品牌行星标是设计系统放行的品牌渐变落点。 */
+/* 品牌卡：星标、名字与一句话定位居中排布，是这一页的视觉落点；版本与许可
+   压在下方。星标是设计系统放行的品牌渐变落点。 */
 .about-brand-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px;
+  padding: 22px 16px 20px;
 }
 
-/* 品牌行：星标 + 名字（display 字体）+ mono 版本，About 页惯例语义。 */
 .about-brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  color: var(--text);
+  gap: 6px;
+  text-align: center;
 }
 
 /* 晶体星品牌标：位图按主题换版，block 化避免行内基线空隙。 */
@@ -9850,29 +9846,118 @@ button.calendar-daynum:hover {
   flex: none;
 }
 
-.about-brand-name {
-  font-family: var(--font-display);
-  font-size: var(--type-subhead);
-  font-weight: 600;
+.about-brand > .polaris-mark {
+  margin-bottom: 8px;
 }
 
-.about-brand-sep {
-  color: var(--text-tertiary);
+/* 名字 + mono 版本（About 页惯例语义），同行居中。 */
+.about-brand-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+
+.about-brand-name {
+  font-family: var(--font-display);
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 /* 版本号归 mono（counts/timestamps 同类），随注脚色阶保持安静。 */
 .about-brand-version {
-  padding: 1px 6px;
-  border-radius: 999px;
+  padding: 1px 8px;
+  border-radius: var(--radius-chip);
   background: var(--hover-strong);
   font-family: var(--font-mono);
-  font-size: var(--type-sm);
+  font-size: var(--type-compact);
   color: var(--text-secondary);
+}
+
+.about-brand-tagline {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.about-brand-desc {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--type-body-sm);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.about-brand-license {
+  margin-top: 12px;
+  color: var(--text-tertiary);
+  font-size: var(--type-sm);
+}
+
+/* 更新行：标题占第一行、状态占第二行，按钮固定在标题那一行并与之垂直居中。
+   通用的 .settings-row 是整列居中，状态行留空时按钮会明显低于标题。 */
+.about-update-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: 0 18px;
+}
+
+.about-update-row > .settings-row-title {
+  grid-area: 1 / 1;
+}
+
+.about-update-row > .settings-row-desc {
+  grid-area: 2 / 1;
+  min-width: 0;
+}
+
+.about-update-action {
+  grid-area: 1 / 2;
+}
+
+/* 技术栈是定义表的第一行：值的位置放一排胶囊（与「选项」同一语言），
+   单色品牌标识随文字色；放不下时自动折行。 */
+.about-credit-row.is-stack {
+  align-items: center;
+}
+
+.about-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-stack-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  color: var(--text-secondary);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.about-stack-glyph {
+  flex: none;
 }
 
 /* 致谢卡：字体/图标行 + 声明路径 + 右下角「打开声明目录」。 */
 .settings-card .about-credits {
-  padding: 10px 0 2px;
+  padding: 14px 0 4px;
 }
 
 .settings-card-actions {

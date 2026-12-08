@@ -144,12 +144,14 @@ export const settings = {
   'settings.icsExportFailed': '导出失败：{error}',
 
   'settings.licenseLine': '以 MIT 许可发布',
-  'settings.fontsValue': 'Inter · Manrope · Noto Sans SC · Geist Mono（均为 SIL OFL\u00A01.1）',
-  'settings.iconsValue': 'Phosphor (MIT)',
-  'settings.fonts': '字体',
-  'settings.icons': '图标',
-  'settings.creditsTitle': '致谢与声明',
-  'settings.creditsNote': '完整第三方声明随安装包提供，见安装目录：',
+  // 关于页品牌卡：一句话定位 + 补充说明。
+  'settings.aboutTagline': '给每天的任务定好方向，其余都安静退后',
+  'settings.aboutTaglineDetail': '本地优先的待办应用，数据只留在你自己的电脑上',
+  // 第三方组件（含字体、图标）的许可声明随安装包走，关于页只留指路一行。
+  'settings.notices': '声明文件',
+  'settings.stackTitle': '技术栈',
+  'settings.creditsTitle': '技术栈与声明',
+  'settings.creditsNote': '字体、图标等第三方组件的完整许可声明随安装包提供，见安装目录：',
   'settings.aboutOpenNotices': '打开声明目录',
   'settings.openNoticesFailed': '打开声明目录失败：{error}',
   // 关于页的更新行：标题 + 检查入口 + 常驻状态槽。
@@ -256,6 +258,8 @@ export const settings = {
   'settings.autoBackupIntervalSaved': '备份周期已更新',
   'settings.autoBackupIntervalFailed': '保存备份周期失败：{error}',
   'settings.update.idle': '从 GitHub Releases 获取新版本',
+  // 关于页更新行还没有结论时的引导语；状态行常驻，点击前后高度不变。
+  'settings.update.idleHint': '检查结果会显示在这里',
   'settings.update.unsupported': '当前环境不提供在线更新，打包安装后生效',
   'settings.update.checking': '正在检查更新…',
   'settings.update.available': '发现新版本 {version}，准备下载',

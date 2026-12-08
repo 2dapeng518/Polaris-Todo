@@ -4,6 +4,10 @@
 // 旧组件里的 strokeWidth prop 保留为兼容参数但不再生效：Phosphor 的粗细是
 // weight 变体（regular / bold / ...），不是 stroke-width。需要更重的图标
 // 用 weight="bold"，不要写 strokeWidth。
+//
+// 小尺寸自动加粗：Regular 的线条缩到 14px 以下会发虚（深色底上尤其明显），
+// 所以不大于 SMALL_ICON_MAX 的图标默认取 bold，更大的保持 Regular——小图标
+// 线粗一点、大图标线细一点，放在同一行反而等重。显式传 weight 的调用点优先。
 import type { ReactElement } from 'react'
 import {
   ArrowCounterClockwise as PhArrowCounterClockwise,
@@ -17,6 +21,7 @@ import {
   Bell as PhBell,
   BracketsCurly as PhBracketsCurly,
   Calendar as PhCalendar,
+  CalendarBlank as PhCalendarBlank,
   CalendarDots as PhCalendarDots,
   CaretDown as PhCaretDown,
   CaretLeft as PhCaretLeft,
@@ -82,16 +87,28 @@ type LegacyIconProps = Omit<IconProps, 'ref' | 'weight'> & {
   strokeWidth?: number
 }
 
-function makeIcon(IconComponent: PhosphorIcon, defaultWeight: IconWeight = 'regular') {
+const SMALL_ICON_MAX = 14
+
+// smallIcon：小尺寸下的替身。带内部细节的图标（日历里的日期数字）加粗后会
+// 糊成一团，缩小时换成同库里没有细节的同义图标；显式传了 weight 就不替换。
+function makeIcon(
+  IconComponent: PhosphorIcon,
+  defaultWeight: IconWeight = 'regular',
+  smallIcon?: PhosphorIcon
+) {
   return function LegacyIcon({
     strokeWidth: _strokeWidth,
     weight,
     className,
+    size = 24,
     ...props
   }: LegacyIconProps): ReactElement {
+    const small = typeof size === 'number' && size <= SMALL_ICON_MAX
+    const Component = small && weight === undefined && smallIcon ? smallIcon : IconComponent
     return (
-      <IconComponent
-        weight={weight ?? defaultWeight}
+      <Component
+        weight={weight ?? (small ? 'bold' : defaultWeight)}
+        size={size}
         className={`phosphor-icon${className ? ` ${className}` : ''}`}
         {...props}
       />
@@ -136,8 +153,8 @@ export const Bell = makeIcon(PhBell)
 export const Bold = makeIcon(PhTextB)
 export const Braces = makeIcon(PhBracketsCurly)
 export const Cable = makeIcon(PhPlugsConnected)
-export const CalendarClock = makeIcon(PhCalendarDots)
-export const CalendarDays = makeIcon(PhCalendar)
+export const CalendarClock = makeIcon(PhCalendarDots, 'regular', PhCalendarBlank)
+export const CalendarDays = makeIcon(PhCalendar, 'regular', PhCalendarBlank)
 export const CheckCircle2 = makeIcon(PhCheckCircle)
 export const ChevronDown = makeIcon(PhCaretDown, 'bold')
 export const ChevronLeft = makeIcon(PhCaretLeft, 'bold')

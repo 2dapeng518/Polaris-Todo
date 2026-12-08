@@ -6422,14 +6422,16 @@ export async function runSmokeTest(): Promise<void> {
       })()`).catch(() => {})
     }
 
-    // 关于署名区：设置窗口「关于」页展示字体/图标许可（OFL 可见署名义务）。
+    // 关于页的声明入口：字体、图标等第三方组件的许可声明随安装包走，页面只留
+    // 一行指路（NOTICE 路径）和「打开声明目录」按钮，不再逐项罗列。
     const aboutCreditsShown =
       (await withSettings('about', false, async (settings) =>
         settings.webContents.executeJavaScript(`(async () => {
           ${pageHelpers}
           const credits = await waitFor(() => document.querySelector('.about-credits'));
           const text = credits ? credits.textContent : '';
-          return text.includes('Phosphor') && text.includes('OFL') && text.includes('Inter');
+          const open = [...document.querySelectorAll('.settings-card-head .backup-btn')].some((b) => b.textContent.includes('打开声明目录'));
+          return text.includes('resources/NOTICE') && text.includes('resources/licenses/') && open;
         })()`)
       )) === true
 
@@ -6611,11 +6613,21 @@ export async function runSmokeTest(): Promise<void> {
           const versionEl = await waitFor(() => document.querySelector('.about-brand-version'));
           const credits = await waitFor(() => document.querySelector('.about-credits'));
           const notices = [...document.querySelectorAll('.settings-card-head .backup-btn')].map((b) => b.textContent);
+          // 关于页：居中的品牌卡（名字、一句话定位）、技术栈一行六枚胶囊、
+          // 还没点检查时更新行的状态行就已经占好位置（常驻，点击前后不抖动）。
+          const name = document.querySelector('.about-brand-name');
+          const heroOk =
+            Boolean(name) &&
+            name.textContent === 'Polaris' &&
+            Boolean(document.querySelector('.about-brand-tagline')) &&
+            document.querySelectorAll('.about-stack-item').length === 6 &&
+            (document.querySelector('.settings-update-status')?.textContent ?? '').length > 0;
           return {
             version: versionEl ? versionEl.textContent : '',
             creditsOk: Boolean(credits),
             noticesAction: notices.some((text) => text.includes('打开声明目录')),
-            noHint: !document.querySelector('.settings-page-hint')
+            noHint: !document.querySelector('.settings-page-hint'),
+            heroOk
           };
         })()`)
       )
@@ -6625,7 +6637,7 @@ export async function runSmokeTest(): Promise<void> {
         layout?.docTitle === true && layout?.pageHint === true && layout?.generalGroup === true &&
         layout?.activeNavBg !== 'rgba(0, 0, 0, 0)' && layout?.activeNavBg !== 'transparent' &&
         about?.version === app.getVersion() && about?.creditsOk === true && about?.noticesAction === true &&
-        about?.noHint === true
+        about?.noHint === true && about?.heroOk === true
       if (!settingsWindowLayout) console.error('SETTINGS_WINDOW_LAYOUT_FAIL', JSON.stringify({ layout, about }))
     }
 
@@ -7944,24 +7956,39 @@ export async function runSmokeTest(): Promise<void> {
 
       // 先做手动检查：此时渲染层还是真实快照（dev = unsupported），
       // 答案必须确定且不弹窗；合成快照之后会覆盖渲染层状态，不能反过来。
-      // 检查入口在设置窗口的「关于」页（独立窗口自己的更新状态行）。
+      // 检查入口在设置窗口的「关于」页（独立窗口自己的更新状态行）。状态行
+      // 常驻占位一行：点检查前后这一行和下一张卡的位置都不能动（否则 UI 抖动）。
       const manualCheck = await withSettings('about', null, (settings) =>
         settings.webContents.executeJavaScript(`(async () => {
           ${pageHelpers}
           const btn = [...document.querySelectorAll('.update-action')].find((b) => b.textContent === '检查更新');
+          const geometry = () => {
+            const row = document.querySelector('.about-update-row');
+            const next = document.querySelector('.about-credits');
+            if (!row || !next) return null;
+            return { row: row.getBoundingClientRect().height, next: next.closest('.settings-card').getBoundingClientRect().top };
+          };
+          const before = geometry();
           btn?.click();
           const answered = await waitFor(() => {
             const line = document.querySelector('.settings-update-status');
             return line && line.textContent.includes('当前环境不提供在线更新') ? line : null;
           });
+          await sleep(200);
+          const after = geometry();
+          const stable =
+            Boolean(before && after) &&
+            Math.abs(before.row - after.row) < 0.5 &&
+            Math.abs(before.next - after.next) < 0.5;
           const state = await window.polaris.update.getState();
           const noDialog = !document.querySelector('.update-panel');
-          return { found: Boolean(btn), answered: Boolean(answered), unsupported: state?.status === 'unsupported', noDialog };
+          return { found: Boolean(btn), answered: Boolean(answered), stable, unsupported: state?.status === 'unsupported', noDialog };
         })()`)
       )
       updateSettingsCheck =
         manualCheck?.found === true &&
         manualCheck?.answered === true &&
+        manualCheck?.stable === true &&
         manualCheck?.unsupported === true &&
         manualCheck?.noDialog === true
 

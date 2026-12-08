@@ -801,7 +801,8 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => setToolbarOpen((open) => !open)}
             >
-              <TextAa size={15} aria-hidden="true" />
+              {/* 与同一行里的「＋」和属性胶囊同为粗体，一行之内线重要一致。 */}
+              <TextAa size={15} weight="bold" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -811,7 +812,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               title={t('detail.notesTool.immersive')}
               onClick={enterImmersive}
             >
-              <Maximize2 size={15} aria-hidden="true" />
+              <Maximize2 size={15} weight="bold" aria-hidden="true" />
             </button>
           </div>
         </div>
