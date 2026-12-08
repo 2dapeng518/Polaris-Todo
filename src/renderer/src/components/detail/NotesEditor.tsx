@@ -20,7 +20,6 @@ import {
   List,
   ListChecks,
   ListOrdered,
-  Maximize2,
   Minimize2,
   Paperclip,
   Strikethrough,
@@ -41,8 +40,34 @@ type NotesEditorProps = {
   onAttach: () => void
   /** 沉浸书写：整窗放大版编辑器，同一个 value/onChange，退出时回到详情栏。 */
   immersive?: boolean
-  onImmersive?: () => void
   onExitImmersive?: () => void
+  /** 内联态的格式工具栏是否展开：由标题下方属性行的「Aa」按钮控制，默认收起。 */
+  toolbarOpen?: boolean
+  /** 指针落到工具栏与正文之外时收起工具栏（Esc 由详情面板路由）。 */
+  onToolbarDismiss?: () => void
+}
+
+// 浮动工具栏贴在正文区的哪一侧。
+type ToolbarEdge = 'top' | 'bottom'
+
+// 光标/选区相对正文顶缘的纵向位置。折叠在节点边界上时范围的矩形是空的，
+// 逐级退到前一个兄弟节点、再退到所在元素，读它们的矩形；都读不到返回 null。
+function caretOffsetTop(range: Range, boxTop: number): number | null {
+  const rect = range.getBoundingClientRect()
+  if (rect.height > 0 || rect.width > 0) return rect.top - boxTop
+  const rects = range.getClientRects()
+  if (rects.length > 0) return rects[0].top - boxTop
+  const probe = document.createRange()
+  const { endContainer, endOffset } = range
+  const neighbor = endContainer.childNodes[endOffset > 0 ? endOffset - 1 : endOffset]
+  if (neighbor) {
+    // 光标在前一个节点之后：它的高度位置就是那个节点的底边。
+    probe.selectNodeContents(neighbor)
+    const probed = probe.getBoundingClientRect()
+    if (probed.height > 0) return probed.bottom - boxTop
+  }
+  probe.selectNodeContents(endContainer)
+  return probe.getBoundingClientRect().top - boxTop
 }
 
 function normalizeLinkUrl(raw: string): string | null {
@@ -86,6 +111,8 @@ function ToolButton({
 
 // 正文富文本编辑器：contentEditable + 工具栏。存储仍是 notes 字符串（消毒后 HTML），
 // 旧纯文本备注会在展示时转成安全的 <br> 文本，不改数据库结构。
+// 内联态正文是一块撑满剩余高度的纸面：工具栏平时不占位置，点「Aa」才作为浮层
+// 盖在正文的上缘或下缘；沉浸书写里工具栏照旧常驻钉底。
 export function NotesEditor({
   value,
   onChange,
@@ -94,8 +121,9 @@ export function NotesEditor({
   onCompositionEnd,
   onAttach,
   immersive = false,
-  onImmersive,
-  onExitImmersive
+  onExitImmersive,
+  toolbarOpen = false,
+  onToolbarDismiss
 }: NotesEditorProps) {
   const t = useT()
   const editorRef = useRef<HTMLDivElement | null>(null)
@@ -110,6 +138,7 @@ export function NotesEditor({
   const lastEditorNodeRef = useRef<HTMLDivElement | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
+  const [toolbarEdge, setToolbarEdge] = useState<ToolbarEdge>('top')
 
   useFocusTrap(immersiveRef, immersive, editorRef)
 
@@ -124,6 +153,43 @@ export function NotesEditor({
     lastValueRef.current = value
     if (el.innerHTML !== html) el.innerHTML = html
   }, [value, immersive])
+
+  // 浮动工具栏开在光标/选区的另一侧：落在正文上半部就贴下缘，永远不盖住正在
+  // 格式化的那段文字；读不到有效位置时贴上缘（紧跟属性行的「Aa」按钮）。
+  useEffect(() => {
+    if (!toolbarOpen || immersive) return
+    const el = editorRef.current
+    const selection = window.getSelection()
+    let edge: ToolbarEdge = 'top'
+    if (el && selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0)
+      if (el.contains(range.commonAncestorContainer)) {
+        const box = el.getBoundingClientRect()
+        const offsetTop = caretOffsetTop(range, box.top)
+        if (offsetTop !== null && offsetTop < box.height * 0.6) edge = 'bottom'
+      }
+    }
+    setToolbarEdge(edge)
+  }, [toolbarOpen, immersive])
+
+  // 指针落到工具栏、链接条或「Aa」按钮之外（包括点回正文）就收起工具栏。
+  // 这三个例外不能算外点，否则同一次按下会先收再开。
+  useEffect(() => {
+    if (!toolbarOpen || immersive) return
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('.notes-toolbar, .notes-link-popover, [data-notes-toolbar-toggle]')) return
+      onToolbarDismiss?.()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [toolbarOpen, immersive, onToolbarDismiss])
+
+  // 工具栏收起后链接条不该独自悬在正文上（它只能从工具栏的链接按钮打开）。
+  // 只在 toolbarOpen 变化时收：沉浸态不受这个开关管。
+  useEffect(() => {
+    if (!toolbarOpen) setLinkOpen(false)
+  }, [toolbarOpen])
 
   // 沉浸模式是模态层：Esc 先收链接输入，再退沉浸；捕获阶段拦下，
   // 别让 TaskDetail 的 window 监听顺手把整个详情栏也关掉。
@@ -316,26 +382,11 @@ export function NotesEditor({
     runCommand(key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'underline')
   }
 
-  const content = (
-    <>
+  // 沉浸入口在属性行，附件入口在底部托盘：工具栏只留格式与插入类工具。
+  const toolbar =
+    immersive || toolbarOpen ? (
       <div className="notes-toolbar" role="toolbar" aria-label={t('detail.notesToolbar')}>
-        <ToolButton
-          tool="immersive"
-          label={
-            immersive
-              ? t('detail.notesTool.exitImmersive')
-              : t('detail.notesTool.immersive')
-          }
-          onPress={() => (immersive ? onExitImmersive?.() : onImmersive?.())}
-        >
-          {immersive ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
-        </ToolButton>
-        <span className="notes-tool-sep" aria-hidden="true" />
-        <ToolButton
-          tool="code-block"
-          label={t('detail.notesTool.codeBlock')}
-          onPress={() => toggleBlock('pre')}
-        >
+        <ToolButton tool="code-block" label={t('detail.notesTool.codeBlock')} onPress={() => toggleBlock('pre')}>
           <Braces size={15} aria-hidden="true" />
         </ToolButton>
         <span className="notes-tool-sep" aria-hidden="true" />
@@ -391,11 +442,7 @@ export function NotesEditor({
         >
           <ListOrdered size={15} aria-hidden="true" />
         </ToolButton>
-        <ToolButton
-          tool="quote"
-          label={t('detail.notesTool.quote')}
-          onPress={() => toggleBlock('blockquote')}
-        >
+        <ToolButton tool="quote" label={t('detail.notesTool.quote')} onPress={() => toggleBlock('blockquote')}>
           <TextQuote size={15} aria-hidden="true" />
         </ToolButton>
         <span className="notes-tool-sep" aria-hidden="true" />
@@ -413,69 +460,70 @@ export function NotesEditor({
           <Paperclip size={15} aria-hidden="true" />
         </ToolButton>
       </div>
+    ) : null
 
-      {linkOpen && (
-        <div className="notes-link-popover" role="dialog" aria-label={t('detail.notesTool.linkPrompt')}>
-          <input
-            ref={linkInputRef}
-            value={linkValue}
-            placeholder={t('detail.notesTool.linkPrompt')}
-            aria-label={t('detail.notesTool.linkPrompt')}
-            onChange={(event) => setLinkValue(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                commitLink()
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                event.stopPropagation()
-                setLinkOpen(false)
-                editorRef.current?.focus()
-              }
-            }}
-          />
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={commitLink}
-          >
-            {t('detail.notesTool.linkAdd')}
-          </button>
-        </div>
-      )}
-
-      <div
-        ref={editorRef}
-        className={`detail-notes notes-editor${immersive ? ' notes-editor-immersive' : ''}`}
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-multiline="true"
-        aria-label={t('detail.notesLabel')}
-        spellCheck={false}
-        onInput={() => {
-          if (composingRef.current) return
-          emit()
-        }}
-        onBlur={() => {
-          emit()
-          onBlur()
-        }}
-        onPaste={onPaste}
-        onClick={onEditorClick}
-        onKeyDown={onEditorKeyDown}
-        onCompositionStart={() => {
-          composingRef.current = true
-          onCompositionStart()
-        }}
-        onCompositionEnd={() => {
-          composingRef.current = false
-          onCompositionEnd()
-          emit()
+  const linkPopover = linkOpen ? (
+    <div className="notes-link-popover" role="dialog" aria-label={t('detail.notesTool.linkPrompt')}>
+      <input
+        ref={linkInputRef}
+        value={linkValue}
+        placeholder={t('detail.notesTool.linkPrompt')}
+        aria-label={t('detail.notesTool.linkPrompt')}
+        onChange={(event) => setLinkValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            commitLink()
+          } else if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            setLinkOpen(false)
+            editorRef.current?.focus()
+          }
         }}
       />
-    </>
+      <button
+        type="button"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={commitLink}
+      >
+        {t('detail.notesTool.linkAdd')}
+      </button>
+    </div>
+  ) : null
+
+  const editor = (
+    <div
+      ref={editorRef}
+      className={`detail-notes notes-editor${immersive ? ' notes-editor-immersive' : ''}`}
+      contentEditable
+      suppressContentEditableWarning
+      role="textbox"
+      aria-multiline="true"
+      aria-label={t('detail.notesLabel')}
+      spellCheck={false}
+      onInput={() => {
+        if (composingRef.current) return
+        emit()
+      }}
+      onBlur={() => {
+        emit()
+        onBlur()
+      }}
+      onPaste={onPaste}
+      onClick={onEditorClick}
+      onKeyDown={onEditorKeyDown}
+      onCompositionStart={() => {
+        composingRef.current = true
+        onCompositionStart()
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false
+        onCompositionEnd()
+        emit()
+      }}
+    />
   )
 
   if (immersive) {
@@ -500,11 +548,28 @@ export function NotesEditor({
             <Minimize2 size={16} aria-hidden="true" />
           </button>
         </div>
-        <div className="notes-immersive-body">{content}</div>
+        {/* DOM 顺序是工具栏 → 链接条 → 正文；沉浸态用 order 把工具栏钉到底部。 */}
+        <div className="notes-immersive-body">
+          {toolbar}
+          {linkPopover}
+          {editor}
+        </div>
       </div>,
       document.body
     )
   }
 
-  return <div className="notes-editor-shell">{content}</div>
+  // 内联态：工具栏与链接条装进同一个浮层容器。贴上缘时工具栏在上、链接条在
+  // 下；贴下缘时整体倒过来，链接条仍然紧挨工具栏，不会盖到它。
+  return (
+    <>
+      {(toolbar || linkPopover) && (
+        <div className={`notes-float is-${toolbarEdge}`}>
+          {toolbar}
+          {linkPopover}
+        </div>
+      )}
+      {editor}
+    </>
+  )
 }

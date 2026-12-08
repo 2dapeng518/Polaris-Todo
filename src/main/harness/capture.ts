@@ -21,6 +21,17 @@ function findByText(selector: string, candidates: string[]): string {
   return `[...document.querySelectorAll(${JSON.stringify(selector)})].find((el) => ${JSON.stringify(candidates)}.some((c) => el.textContent.includes(c)))`
 }
 
+// 打开详情栏某个属性的弹层：有胶囊点胶囊；属性还没填（行里没有胶囊）就先点
+// 行尾的「＋」，再点菜单里对应的一项。返回一段在页面里立即执行的脚本。
+function openProp(kind: string): string {
+  return `(() => {
+    const chip = document.querySelector('[data-detail-prop="${kind}"]');
+    if (chip) { chip.click(); return; }
+    document.querySelector('[data-detail-prop="add"]')?.click();
+    setTimeout(() => document.querySelector('[data-detail-prop-menu="${kind}"]')?.click(), 120);
+  })()`
+}
+
 function shotEn(): boolean {
   return getCurrentLocale() === 'en'
 }
@@ -137,10 +148,8 @@ async function captureRecurrenceScreenshot(filename: string): Promise<void> {
     `document.querySelector('.task-title')?.click()`
   )
   await new Promise((resolve) => setTimeout(resolve, 600))
-  await mainWindow.webContents.executeJavaScript(
-    `${findByText('.detail-row', ['重复', 'Repeat'])}?.click()`
-  )
-  await new Promise((resolve) => setTimeout(resolve, 350))
+  await mainWindow.webContents.executeJavaScript(openProp('repeat'))
+  await new Promise((resolve) => setTimeout(resolve, 500))
   await mainWindow.webContents.executeJavaScript(
     `(() => { const chip = ${findByText('.detail-chip', ['每周', 'Weekly'])}; if (chip) { chip.focus(); chip.click(); } })()`
   )
@@ -179,10 +188,8 @@ async function captureReminderDetailScreenshot(filename: string): Promise<void> 
     `document.querySelector('.task-title')?.click()`
   )
   await new Promise((resolve) => setTimeout(resolve, 600))
-  await mainWindow.webContents.executeJavaScript(
-    `${findByText('.detail-row', ['提醒', 'Reminder'])}?.click()`
-  )
-  await new Promise((resolve) => setTimeout(resolve, 350))
+  await mainWindow.webContents.executeJavaScript(openProp('reminder'))
+  await new Promise((resolve) => setTimeout(resolve, 500))
   await captureTo(filename)
 
   await mainWindow.webContents.executeJavaScript(
@@ -312,8 +319,13 @@ async function captureDuePickerScreenshot(filename: string, confirm: boolean): P
   await new Promise((resolve) => setTimeout(resolve, 700))
   if (confirm) {
     await mainWindow?.webContents.executeJavaScript(`(async () => {
-      const repeat = ${findByText('.detail-row', ['重复', 'Repeat'])};
-      repeat?.click();
+      const repeat = document.querySelector('[data-detail-prop="repeat"]');
+      if (repeat) repeat.click();
+      else {
+        document.querySelector('[data-detail-prop="add"]')?.click();
+        await new Promise((r) => setTimeout(r, 200));
+        document.querySelector('[data-detail-prop-menu="repeat"]')?.click();
+      }
       await new Promise((r) => setTimeout(r, 300));
       ${findByText('.detail-chip', ['每天', 'Daily'])}?.click();
       await new Promise((r) => setTimeout(r, 300));
@@ -321,7 +333,7 @@ async function captureDuePickerScreenshot(filename: string, confirm: boolean): P
     await new Promise((resolve) => setTimeout(resolve, 400))
   }
   await mainWindow?.webContents.executeJavaScript(`(() => {
-    ${findByText('.detail-row', ['截止', 'Due'])}?.click();
+    document.querySelector('[data-detail-prop="due"]')?.click();
   })()`)
   await new Promise((resolve) => setTimeout(resolve, 450))
   if (confirm) {

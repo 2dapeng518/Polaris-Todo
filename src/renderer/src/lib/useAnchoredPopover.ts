@@ -35,7 +35,7 @@ type UseAnchoredPopoverOptions = {
   minTop?: number
   /** 首帧预估高度，实测前的朝上/朝下判断用。默认 0（先贴锚点下方）。 */
   estimatedHeight?: number
-  /** 外点白名单选择器：命中触发区（[data-detail-row] / .theme-switch）不算外点。 */
+  /** 外点白名单选择器：命中触发区（[data-detail-prop] / .theme-switch）不算外点。 */
   outsideIgnoreSelector?: string
   /** 外点 / resize / scroll 收起回调（不还原焦点；还原焦点的关闭走调用方）。 */
   onDismiss: () => void

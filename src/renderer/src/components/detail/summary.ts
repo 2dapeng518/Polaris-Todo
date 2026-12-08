@@ -58,7 +58,11 @@ export function popoverLabel(kind: ScheduleKind, t: Translate): string {
   if (kind === 'due') return t('detail.popover.due')
   if (kind === 'time') return t('detail.popover.time')
   if (kind === 'reminder') return t('detail.popover.reminder')
-  return t('detail.popover.repeat')
+  if (kind === 'repeat') return t('detail.popover.repeat')
+  if (kind === 'tags') return t('detail.tags')
+  if (kind === 'project') return t('detail.project')
+  if (kind === 'priority') return t('detail.priority')
+  return t('detail.addProperty')
 }
 
 // 「时间」行的读数：HH:mm – HH:mm（同日）或带日期的跨天范围；全天只看日期，

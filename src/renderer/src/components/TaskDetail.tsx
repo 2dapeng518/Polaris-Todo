@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject
 } from 'react'
 import {
@@ -15,9 +16,15 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
+  Clock3,
+  ListTodo,
+  Maximize2,
   Paperclip,
+  Plus,
   Repeat2,
-    Trash2,
+  Tag,
+  TextAa,
+  Trash2,
   X
 } from './Icon'
 import type { Task } from '@shared/types'
@@ -39,10 +46,15 @@ import { TimePopover, TIME_ESTIMATED_HEIGHT } from './detail/TimePopover'
 import { ReminderPopover, REMINDER_ESTIMATED_HEIGHT } from './detail/ReminderPopover'
 import { RepeatPopover, REPEAT_ESTIMATED_HEIGHT } from './detail/RepeatPopover'
 import { NotesEditor } from './detail/NotesEditor'
-import { ScheduleRow } from './detail/ScheduleRow'
-import { TagEditor } from './detail/TagEditor'
-import { defaultReminderAt, quickDuePreset } from './detail/presets'
-import { PRIORITIES } from './PriorityFlag'
+import {
+  ADD_ESTIMATED_HEIGHT,
+  AddPropertyPopover,
+  PRIORITY_ESTIMATED_HEIGHT,
+  PriorityPopover,
+  PROJECT_ESTIMATED_HEIGHT,
+  ProjectPopover
+} from './detail/PropertyPopover'
+import { TagPopover, TAGS_ESTIMATED_HEIGHT } from './detail/TagPopover'
 import {
   DETAIL_WIDTH_DEFAULT,
   DETAIL_WIDTH_MAX,
@@ -53,6 +65,22 @@ import { popoverLabel, priorityLabel, relativeTime, reminderSummary, timeSummary
 import type { ScheduleKind, TaskPatch } from './detail/types'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+
+// 内容分区：子任务与附件。默认跟内容走——空则收成托盘上的一行，有内容才展开。
+type DetailSection = 'subtasks' | 'attachments'
+type SectionOverride = 'auto' | 'open' | 'closed'
+
+// 各弹层的首帧预估高度，useAnchoredPopover 实测前用它决定朝上/朝下。
+const POPOVER_HEIGHT: Record<ScheduleKind, number> = {
+  due: DUE_ESTIMATED_HEIGHT,
+  time: TIME_ESTIMATED_HEIGHT,
+  reminder: REMINDER_ESTIMATED_HEIGHT,
+  repeat: REPEAT_ESTIMATED_HEIGHT,
+  tags: TAGS_ESTIMATED_HEIGHT,
+  project: PROJECT_ESTIMATED_HEIGHT,
+  priority: PRIORITY_ESTIMATED_HEIGHT,
+  add: ADD_ESTIMATED_HEIGHT
+}
 
 export function TaskDetail() {
   const t = useT()
@@ -223,13 +251,40 @@ type BodyProps = {
   wide: boolean
 }
 
+// 标题下属性行里的一枚胶囊：图标 + 读数。有值的属性才出现在行里，点开对
+// 应弹层；字段名只给读屏（视觉上由图标承担）。
+type PropChipProps = {
+  kind: ScheduleKind
+  expanded: boolean
+  onOpen: (event: ReactMouseEvent<HTMLButtonElement>) => void
+  className?: string
+  title?: string
+  children: ReactNode
+}
+
+function PropChip({ kind, expanded, onOpen, className = '', title, children }: PropChipProps) {
+  return (
+    <button
+      type="button"
+      className={`detail-prop ${className}`}
+      data-detail-prop={kind}
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      title={title}
+      onClick={onOpen}
+    >
+      {children}
+    </button>
+  )
+}
+
 function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
   const t = useT()
   const locale = useLocale()
   const projects = useTaskStore((state) => state.projects)
   const selectTask = useTaskStore((state) => state.selectTask)
   const updateTask = useTaskStore((state) => state.updateTask)
-    const removeTask = useTaskStore((state) => state.removeTask)
+  const removeTask = useTaskStore((state) => state.removeTask)
   const paletteOpen = useTaskStore((state) => state.paletteOpen)
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
@@ -238,9 +293,18 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
   // initial-focus timer, or it would steal focus back from the minute field
   // or the confirm-clear cancel button.
   const [popoverKind, setPopoverKind] = useState<ScheduleKind | null>(null)
-    // 沉浸书写：整窗放大正文，和详情栏共用同一份 notes 草稿。
+  // 沉浸书写：整窗放大正文，和详情栏共用同一份 notes 草稿。
   const [immersive, setImmersive] = useState(false)
+  // 内联格式工具栏：属性行的「Aa」开关，默认收起，不占正文高度。
+  const [toolbarOpen, setToolbarOpen] = useState(false)
+  const toolbarToggleRef = useRef<HTMLButtonElement | null>(null)
+  // 子任务 / 附件分区：auto 跟着内容走，托盘按钮可以手动覆盖。
+  const [sectionOverride, setSectionOverride] = useState<Record<DetailSection, SectionOverride>>({
+    subtasks: 'auto',
+    attachments: 'auto'
+  })
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
   const idleTimer = useRef<number | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const flushedRef = useRef(false)
@@ -301,7 +365,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
   }, [flushAll])
 
   // 点左侧另一条任务前先 flush；写失败时 store 会取消切换，详情留在原任务，
-  // 头部「保存失败 / 重试」仍可点。注册稳定包装，内部始终调用最新 flush。
+  // 页脚「保存失败 / 重试」仍可点。注册稳定包装，内部始终调用最新 flush。
   useEffect(() => {
     setTaskSelectGuard(() => flushRef.current())
     return () => setTaskSelectGuard(null)
@@ -314,8 +378,8 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
     }
   }, [])
 
-  // 标题上限三行（88px ≈ 24px × 1.2 × 3）。正文是固定下限的富文本区，
-// 超出后自己滚动；宽度变化由编辑器的 pre-wrap 自然重排。
+  // 标题上限三行（88px ≈ 24px × 1.2 × 3）。正文是撑满剩余高度的纸面，
+  // 超出后自己滚动；宽度变化由编辑器的 pre-wrap 自然重排。
   useAutoGrow(titleRef, title, 88)
 
   const close = useCallback(async () => {
@@ -378,25 +442,34 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
     [closePopover, popoverKind]
   )
 
+  const dismissToolbar = useCallback(() => setToolbarOpen(false), [])
+
+  // 分区开合：展开后把焦点送到该分区的添加入口，省一次点击。
+  const subtasksCollapsed =
+    sectionOverride.subtasks === 'closed' ||
+    (sectionOverride.subtasks === 'auto' && task.subtaskTotal === 0)
+  const attachmentsCollapsed =
+    sectionOverride.attachments === 'closed' ||
+    (sectionOverride.attachments === 'auto' && task.attachmentCount === 0)
+  const toggleSection = (section: DetailSection) => {
+    const collapsed = section === 'subtasks' ? subtasksCollapsed : attachmentsCollapsed
+    setSectionOverride((current) => ({ ...current, [section]: collapsed ? 'open' : 'closed' }))
+    if (!collapsed) return
+    const selector = section === 'subtasks' ? '[data-subtask-add]' : '[data-attachment-add]'
+    window.setTimeout(() => bodyRef.current?.querySelector<HTMLElement>(selector)?.focus(), 0)
+  }
+
   // 定位 / 外点 / 滚动 / resize 收起都在公共 hook 里（与 ThemeMenu 同源）。
-  // 280 = .detail-popover 宽度；56 = 顶部下界，避开标题栏；预估高度由各弹层
-  // 文件导出（372/406/220 的魔法数随弹层搬走）。Esc 路由与 30ms 初始聚焦留在
-  // 本组件：前者要看 paletteOpen 并决定收弹层还是收详情栏，后者不能被重定位
-  // 重新武装（见 hook 头注释）。
+  // 280 = .detail-popover 宽度；56 = 顶部下界，避开标题栏；预估高度见
+  // POPOVER_HEIGHT。Esc 路由与 30ms 初始聚焦留在本组件：前者要看 paletteOpen
+  // 并决定收弹层、收工具栏还是收详情栏，后者不能被重定位重新武装（见 hook 头注释）。
   const { place: popoverPlace, popoverRef } = useAnchoredPopover({
     active: popoverKind !== null,
     anchorRef: triggerRef,
     width: 280,
     minTop: 56,
-    estimatedHeight:
-      popoverKind === 'due'
-        ? DUE_ESTIMATED_HEIGHT
-        : popoverKind === 'time'
-          ? TIME_ESTIMATED_HEIGHT
-          : popoverKind === 'reminder'
-            ? REMINDER_ESTIMATED_HEIGHT
-            : REPEAT_ESTIMATED_HEIGHT,
-    outsideIgnoreSelector: '[data-detail-row]',
+    estimatedHeight: popoverKind ? POPOVER_HEIGHT[popoverKind] : 0,
+    outsideIgnoreSelector: '[data-detail-prop]',
     onDismiss: closePopover,
     resetKey: popoverKind
   })
@@ -408,7 +481,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
       if (!root) return
       const preferred = root.querySelector<HTMLElement>('[data-popover-focus="true"]')
       const fallback = root.querySelector<HTMLElement>(
-        'input, .detail-chip, .dp-day[tabindex="0"], .detail-popover-clear'
+        'input, .detail-chip, .dp-day[tabindex="0"], .detail-popover-clear, .detail-prop-menu-item'
       )
       ;(preferred ?? fallback)?.focus()
     }, 30)
@@ -424,8 +497,14 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
       // window（自动化/合成事件），这里再兜一层，绝不让关预览顺手关掉详情。
       if (document.querySelector('.attachment-lightbox')) return
       event.preventDefault()
+      // 一次 Esc 只收一层：弹层 → 格式工具栏 → 详情栏。
       if (popoverKind) {
         closePopover(true)
+        return
+      }
+      if (toolbarOpen) {
+        setToolbarOpen(false)
+        toolbarToggleRef.current?.focus()
         return
       }
       void close()
@@ -433,7 +512,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [close, closePopover, immersive, paletteOpen, popoverKind])
+  }, [close, closePopover, immersive, paletteOpen, popoverKind, toolbarOpen])
 
   const handleDelete = async () => {
     const row = document.querySelector<HTMLElement>(`[data-task-id="${task.id}"]`)
@@ -501,65 +580,58 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
     attachmentRef.current?.addFiles(files)
   }
 
-  // 快捷截止会跳过与当前截止相同的槽位：没有更晚的槽位时返回 null，按钮隐藏。
-  const quickDue = quickDuePreset(t, task.dueAt)
-  // 摘要只说状态，不再复述日期（日期在下方「截止」行，面板一屏内始终可见）：
-  // 逾期报逾期（warning），优先级给色点，重复给图标；三样都没有就不占这一行。
+  // 时间段胶囊只在它比截止时间多说了什么时才出现：起点等于截止、又没有终点
+  // 的「时间段」与截止读数完全重合，再放一枚只是重复。
+  const timeRedundant =
+    Boolean(task.startAt) &&
+    !task.endAt &&
+    task.dueAt !== null &&
+    new Date(task.startAt as string).getTime() === new Date(task.dueAt).getTime()
+  const showTimeChip = Boolean(task.startAt || task.endAt) && !timeRedundant
+
+  // 「＋」菜单只列还没填的属性；标签可以贴多个，所以常驻。
+  const addableKinds: ScheduleKind[] = []
+  if (!task.dueAt) addableKinds.push('due')
+  if (!showTimeChip) addableKinds.push('time')
+  if (!task.remindAt) addableKinds.push('reminder')
+  if (task.dueAt && !task.recurrenceRule) addableKinds.push('repeat')
+  addableKinds.push('tags')
+  if (!project) addableKinds.push('project')
+  if (task.priority === 0) addableKinds.push('priority')
+
   const overdue = Boolean(task.dueAt) && !task.completed && isOverdue(task.dueAt, task.allDay)
-  const showSummary = overdue || task.priority > 0 || Boolean(task.recurrenceRule)
+  const subtasksId = `detail-section-subtasks-${task.id}`
+  const attachmentsId = `detail-section-attachments-${task.id}`
+  const subtaskLabel =
+    task.subtaskTotal > 0
+      ? `${t('detail.checklist')} ${task.subtaskDone}/${task.subtaskTotal}`
+      : subtasksCollapsed
+        ? t('detail.subtaskAdd')
+        : t('detail.checklist')
+  const attachmentLabel =
+    task.attachmentCount > 0
+      ? `${t('detail.attachments')} ${task.attachmentCount}`
+      : t('detail.attachments')
 
   return (
     <>
-      <div className="detail-header">
-        <span className={`detail-header-project ${project ? '' : 'muted'}`}>
-          {project && <span className="meta-dot" style={{ background: project.color }} />}
-          {project?.name ?? t('detail.noProject')}
-        </span>
-        <div className="detail-header-right">
-          <span
-            className={`detail-save-status ${saveStatus}`}
-            role="status"
-            // Discrete commits mean one save per keystroke; announcing each one
-            // would talk over the spinbutton readings. Errors still speak.
-            aria-live={saveStatus === 'error' ? 'assertive' : 'off'}
-          >
-            {saveStatus === 'saving'
-              ? t('detail.saving')
-              : saveStatus === 'saved'
-                ? t('detail.saved')
-                : saveStatus === 'error'
-                  ? t('detail.saveFailed')
-                  : ''}
-            {saveStatus === 'error' && (
-              <button
-                className="detail-retry"
-                onClick={() => {
-                  void flushAll()
-                }}
-              >
-                {t('common.retry')}
-              </button>
-            )}
-          </span>
-          {/* 宽屏是内联列，也给一个收起入口：只靠「点其他任务 / Esc」不够
-              可发现。用 chevron 指向右侧，不用 ×，避免和系统窗口关闭按钮混淆。
-              窄屏是模态抽屉，保留 ×；两条路径都走 close()，写失败不关面板。 */}
-          <button
-            className="detail-close"
-            onClick={() => void close()}
-            aria-label={wide ? t('detail.collapse') : t('detail.close')}
-            title={wide ? t('detail.collapse') : t('detail.close')}
-          >
-            {wide ? (
-              <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
-            ) : (
-              <X size={16} strokeWidth={1.8} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </div>
+      {/* 收起入口浮在右上角：不再为它单留一条头部，标题直接顶格。 */}
+      <button
+        type="button"
+        className="detail-close"
+        onClick={() => void close()}
+        aria-label={wide ? t('detail.collapse') : t('detail.close')}
+        title={wide ? t('detail.collapse') : t('detail.close')}
+      >
+        {wide ? (
+          <ChevronRight size={16} strokeWidth={1.8} aria-hidden="true" />
+        ) : (
+          <X size={16} strokeWidth={1.8} aria-hidden="true" />
+        )}
+      </button>
 
       <div
+        ref={bodyRef}
         className="detail-body"
         onPaste={handlePaste}
         onDragEnter={handleDragEnter}
@@ -592,79 +664,157 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
           }}
         />
 
-        {showSummary && (
-          <div className="detail-summary">
-            {overdue && <span className="detail-summary-due is-overdue">{t('dates.overdue')}</span>}
-            {task.priority > 0 && (
-              <span className="detail-summary-priority" data-priority={task.priority}>
-                <span className="detail-summary-dot" aria-hidden="true" />
-                {priorityLabel(task.priority, t)}
+        {/* 属性行：有值的属性各占一枚胶囊，没值的收进行尾的「＋」；右端是
+            正文格式与沉浸书写两个工具按钮。原先的摘要行、快捷动作行和四行
+            日程字段都并到了这里。 */}
+        <div className="detail-props">
+          <div className="detail-props-chips">
+            {task.completed && (
+              <span className="detail-prop detail-completed-at" role="status">
+                <Check size={11} strokeWidth={2} aria-hidden="true" />
+                {task.completedAt
+                  ? t('detail.completedAt', { time: formatCompletedAt(task.completedAt, locale) })
+                  : t('detail.completedAtUnknown')}
               </span>
+            )}
+            {task.dueAt && (
+              <PropChip
+                kind="due"
+                expanded={popoverKind === 'due'}
+                className={overdue ? 'is-overdue' : ''}
+                title={relativeTime(task.dueAt, locale)}
+                onOpen={(event) => openPopover('due', event)}
+              >
+                <CalendarDays size={14} aria-hidden="true" />
+                <span className="sr-only">{t('detail.due')}</span>
+                {overdue && <span className="sr-only">{t('dates.overdue')}</span>}
+                <span className="detail-prop-value is-temporal">
+                  {formatDue(task.dueAt, locale, { timeExplicit: !task.allDay, markOverdue: false })}
+                </span>
+              </PropChip>
+            )}
+            {showTimeChip && (
+              <PropChip
+                kind="time"
+                expanded={popoverKind === 'time'}
+                onOpen={(event) => openPopover('time', event)}
+              >
+                <Clock3 size={14} aria-hidden="true" />
+                <span className="sr-only">{t('detail.time')}</span>
+                <span className="detail-prop-value is-temporal">{timeSummary(task, t)}</span>
+              </PropChip>
+            )}
+            {task.remindAt && (
+              <PropChip
+                kind="reminder"
+                expanded={popoverKind === 'reminder'}
+                className="is-active"
+                title={formatDue(task.remindAt, locale, { markOverdue: false })}
+                onOpen={(event) => openPopover('reminder', event)}
+              >
+                <Bell size={14} aria-hidden="true" />
+                <span className="sr-only">{t('detail.reminder')}</span>
+                <span className="detail-prop-value">{reminderSummary(task, t, locale)}</span>
+              </PropChip>
             )}
             {task.recurrenceRule && (
-              <span
-                className="detail-summary-repeat"
-                title={recurrenceLabel(task.recurrenceRule, locale)}
+              <PropChip
+                kind="repeat"
+                expanded={popoverKind === 'repeat'}
+                title={
+                  nextRecurrence
+                    ? t('detail.nextOccurrence', { date: formatDue(nextRecurrence.toISOString(), locale) })
+                    : undefined
+                }
+                onOpen={(event) => openPopover('repeat', event)}
               >
-                <Repeat2 size={10} strokeWidth={1.8} aria-hidden="true" />
-              </span>
+                <Repeat2 size={13} aria-hidden="true" />
+                <span className="sr-only">{t('detail.repeat')}</span>
+                <span className="detail-prop-value">{recurrenceLabel(task.recurrenceRule, locale)}</span>
+              </PropChip>
+            )}
+            {task.tags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                className="detail-prop detail-prop-tag"
+                data-detail-prop="tags"
+                data-detail-tag={tag.name}
+                aria-haspopup="dialog"
+                aria-expanded={popoverKind === 'tags'}
+                onClick={(event) => openPopover('tags', event)}
+              >
+                <Tag size={11} aria-hidden="true" />
+                <span className="detail-prop-value">{tag.name}</span>
+              </button>
+            ))}
+            {project && (
+              <PropChip
+                kind="project"
+                expanded={popoverKind === 'project'}
+                onOpen={(event) => openPopover('project', event)}
+              >
+                <span className="meta-dot" style={{ background: project.color }} aria-hidden="true" />
+                <span className="sr-only">{t('detail.project')}</span>
+                <span className="detail-prop-value">{project.name}</span>
+              </PropChip>
+            )}
+            {task.priority > 0 && (
+              <PropChip
+                kind="priority"
+                expanded={popoverKind === 'priority'}
+                className="detail-prop-priority"
+                onOpen={(event) => openPopover('priority', event)}
+              >
+                <span className="detail-prop-dot" data-priority={task.priority} aria-hidden="true" />
+                {/* 读屏读完整级别名，视觉上只留一个短字。 */}
+                <span className="sr-only">{priorityLabel(task.priority, t)}</span>
+                <span className="detail-prop-value" aria-hidden="true">
+                  {t(`detail.priorityOption.${task.priority}` as MessageKey)}
+                </span>
+              </PropChip>
             )}
           </div>
-        )}
-
-        <div className="detail-actions">
-          {quickDue && (
+          <div className="detail-props-tools">
+            {/* 「＋」钉在行尾、不随胶囊折行：属性再多，添加入口也留在首行。 */}
             <button
-              className="detail-action detail-action-ghost"
-              onClick={() => {
-                // 快捷截止与日期弹层同一语义：已有截止和提醒时，提醒按相同偏移
-                // 一起平移；只改 dueAt 会让提醒漂到新截止之后（或之前）。
-                const nextDue = quickDue.value
-                if (!task.dueAt || !task.remindAt) {
-                  void persist({ dueAt: nextDue })
-                  return
-                }
-                const offset =
-                  new Date(task.remindAt).getTime() - new Date(task.dueAt).getTime()
-                if (!Number.isFinite(offset)) {
-                  void persist({ dueAt: nextDue })
-                  return
-                }
-                void persist({
-                  dueAt: nextDue,
-                  remindAt: new Date(new Date(nextDue).getTime() + offset).toISOString()
-                })
-              }}
+              type="button"
+              className="detail-prop detail-prop-add"
+              data-detail-prop="add"
+              aria-label={t('detail.addProperty')}
+              aria-haspopup="dialog"
+              aria-expanded={popoverKind === 'add'}
+              title={t('detail.addProperty')}
+              onClick={(event) => openPopover('add', event)}
             >
-              <CalendarDays size={14} strokeWidth={1.8} aria-hidden="true" />
-              {t('detail.postponeTo', { time: quickDue.label })}
+              <Plus size={14} aria-hidden="true" />
             </button>
-          )}
-          <button
-            className={`detail-action detail-action-ghost ${task.remindAt ? 'is-active' : ''}`}
-            aria-haspopup={task.remindAt ? 'dialog' : undefined}
-            aria-expanded={task.remindAt ? popoverKind === 'reminder' : undefined}
-            onClick={(event) => {
-              if (task.remindAt) {
-                openPopover('reminder', event)
-                return
-              }
-              void persist({ remindAt: defaultReminderAt(task) })
-            }}
-          >
-            <Bell size={14} strokeWidth={1.8} aria-hidden="true" />
-            {task.remindAt ? t('detail.reminded') : t('detail.reminder')}
-          </button>
-        </div>
-
-        {task.completed && (
-          <div className="detail-completed-at">
-            <Check size={11} strokeWidth={2} aria-hidden="true" />
-            {task.completedAt
-              ? t('detail.completedAt', { time: formatCompletedAt(task.completedAt, locale) })
-              : t('detail.completedAtUnknown')}
+            {/* 按住不抢正文焦点：选区还在，工具栏里的按钮才作用得到它。 */}
+            <button
+              ref={toolbarToggleRef}
+              type="button"
+              className="detail-prop-tool"
+              data-notes-toolbar-toggle
+              aria-label={t('detail.notesToolbar')}
+              title={t('detail.notesToolbar')}
+              aria-expanded={toolbarOpen}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setToolbarOpen((open) => !open)}
+            >
+              <TextAa size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="detail-prop-tool"
+              data-notes-immersive
+              aria-label={t('detail.notesTool.immersive')}
+              title={t('detail.notesTool.immersive')}
+              onClick={enterImmersive}
+            >
+              <Maximize2 size={15} aria-hidden="true" />
+            </button>
           </div>
-        )}
+        </div>
 
         <div className="detail-notes-wrap">
           <NotesEditor
@@ -677,125 +827,82 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
             onCompositionEnd={() => setNotesComposing(false)}
             onAttach={() => attachmentRef.current?.pick()}
             immersive={immersive}
-            onImmersive={enterImmersive}
             onExitImmersive={exitImmersive}
+            toolbarOpen={toolbarOpen}
+            onToolbarDismiss={dismissToolbar}
           />
         </div>
 
-        <AttachmentSection taskId={task.id} handleRef={attachmentRef} />
-
-        <SubtaskList taskId={task.id} total={task.subtaskTotal} done={task.subtaskDone} />
-
-        {/* 内容层（备注/附件/子任务）到此为止；下面是归档层：标签、日程、项目、
-            优先级共用同一条 58px 标签列，一行一个字段，整块一屏可读。 */}
-        <div className="detail-divider" />
-
-        <div className="detail-meta">
-          <TagEditor task={task} persist={persist} />
-
-          <div className="detail-schedule">
-            <ScheduleRow
-              label={t('detail.due')}
-              value={
-                task.dueAt
-                  ? formatDue(task.dueAt, locale, {
-                      timeExplicit: !task.allDay,
-                      markOverdue: !task.completed && !task.allDay
-                    })
-                  : t('detail.addDue')
-              }
-              relative={task.dueAt ? relativeTime(task.dueAt, locale) : undefined}
-              muted={!task.dueAt}
-              temporal
-              expanded={popoverKind === 'due'}
-              onOpen={(event) => openPopover('due', event)}
-            />
-            <ScheduleRow
-              label={t('detail.time')}
-              value={task.startAt || task.endAt ? timeSummary(task, t) : t('detail.addTime')}
-              muted={!task.startAt && !task.endAt}
-              temporal
-              expanded={popoverKind === 'time'}
-              onOpen={(event) => openPopover('time', event)}
-            />
-            <ScheduleRow
-              label={t('detail.reminder')}
-              value={task.remindAt ? reminderSummary(task, t, locale) : t('detail.addReminder')}
-              relative={task.remindAt ? relativeTime(task.remindAt, locale) : undefined}
-              muted={!task.remindAt}
-              temporal
-              expanded={popoverKind === 'reminder'}
-              onOpen={(event) => openPopover('reminder', event)}
-            />
-            <ScheduleRow
-              label={t('detail.repeat')}
-              value={task.recurrenceRule ? recurrenceLabel(task.recurrenceRule, locale) : t('detail.noRepeat')}
-              relative={
-                task.recurrenceRule && nextRecurrence
-                  ? t('detail.nextOccurrence', { date: formatDue(nextRecurrence.toISOString(), locale) })
-                  : undefined
-              }
-              muted={!task.recurrenceRule}
-              expanded={popoverKind === 'repeat'}
-              onOpen={(event) => openPopover('repeat', event)}
-            />
-          </div>
-
-          <div className="detail-field">
-            <span className="detail-field-label">{t('detail.project')}</span>
-            <div className="detail-chips detail-project-chips" role="group" aria-label={t('detail.project')}>
-              <button
-                className={`detail-chip ${task.projectId ? '' : 'active'}`}
-                aria-pressed={!task.projectId}
-                onClick={() => {
-                  void persist({ projectId: null })
-                }}
-              >
-                {t('detail.noProject')}
-              </button>
-              {projects.map((item) => (
-                <button
-                  key={item.id}
-                  className={`detail-chip ${task.projectId === item.id ? 'active' : ''}`}
-                  aria-pressed={task.projectId === item.id}
-                  onClick={() => {
-                    void persist({ projectId: item.id })
-                  }}
-                >
-                  <span className="meta-dot" style={{ background: item.color }} />
-                  {item.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="detail-field">
-            <span className="detail-field-label">{t('detail.priority')}</span>
-            <div className="detail-priority" role="group" aria-label={t('detail.priority')}>
-              {PRIORITIES.map((priority) => (
-                <button
-                  key={priority}
-                  data-priority={priority}
-                  className={task.priority === priority ? 'active' : ''}
-                  aria-pressed={task.priority === priority}
-                  onClick={() => {
-                    void persist({ priority })
-                  }}
-                >
-                  {t(`detail.priorityOption.${priority}` as MessageKey)}
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* 内容分区：空的时候收进下方托盘，把高度让给正文。 */}
+        <AttachmentSection
+          taskId={task.id}
+          handleRef={attachmentRef}
+          collapsed={attachmentsCollapsed}
+          id={attachmentsId}
+        />
+        <SubtaskList
+          taskId={task.id}
+          total={task.subtaskTotal}
+          done={task.subtaskDone}
+          collapsed={subtasksCollapsed}
+          id={subtasksId}
+        />
+        <div className="detail-tray">
+          <button
+            type="button"
+            className={`detail-tray-btn ${subtasksCollapsed ? '' : 'is-open'}`}
+            data-detail-section-toggle="subtasks"
+            aria-expanded={!subtasksCollapsed}
+            aria-controls={subtasksId}
+            onClick={() => toggleSection('subtasks')}
+          >
+            <ListTodo size={14} aria-hidden="true" />
+            <span>{subtaskLabel}</span>
+          </button>
+          <button
+            type="button"
+            className={`detail-tray-btn ${attachmentsCollapsed ? '' : 'is-open'}`}
+            data-detail-section-toggle="attachments"
+            aria-expanded={!attachmentsCollapsed}
+            aria-controls={attachmentsId}
+            onClick={() => toggleSection('attachments')}
+          >
+            <Paperclip size={14} aria-hidden="true" />
+            <span>{attachmentLabel}</span>
+          </button>
         </div>
-
-        </div>
+      </div>
 
       <div className="detail-footer">
         <button className="detail-delete" onClick={() => void handleDelete()}>
           <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
           {t('detail.delete')}
         </button>
+        <span
+          className={`detail-save-status ${saveStatus}`}
+          role="status"
+          // Discrete commits mean one save per keystroke; announcing each one
+          // would talk over the spinbutton readings. Errors still speak.
+          aria-live={saveStatus === 'error' ? 'assertive' : 'off'}
+        >
+          {saveStatus === 'saving'
+            ? t('detail.saving')
+            : saveStatus === 'saved'
+              ? t('detail.saved')
+              : saveStatus === 'error'
+                ? t('detail.saveFailed')
+                : ''}
+          {saveStatus === 'error' && (
+            <button
+              className="detail-retry"
+              onClick={() => {
+                void flushAll()
+              }}
+            >
+              {t('common.retry')}
+            </button>
+          )}
+        </span>
         <span className="detail-esc">
           <kbd>Esc</kbd> {t('detail.collapse')}
         </span>
@@ -803,7 +910,7 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
 
       {dropActive && (
         <div className="detail-drop-overlay" aria-hidden="true">
-          <Paperclip size={20} strokeWidth={1.7} />
+          <Paperclip size={20} strokeWidth={1.7} aria-hidden="true" />
           <span>{t('detail.attachmentDropHint')}</span>
         </div>
       )}
@@ -852,9 +959,30 @@ function TaskDetailBody({ task, titleRef, closeRef, wide }: BodyProps) {
               }}
             />
           )}
+          {popoverKind === 'tags' && <TagPopover task={task} persist={persist} />}
+          {popoverKind === 'project' && (
+            <ProjectPopover
+              task={task}
+              onPatch={(patch) => {
+                void persist(patch)
+              }}
+              onClose={() => closePopover(true)}
+            />
+          )}
+          {popoverKind === 'priority' && (
+            <PriorityPopover
+              task={task}
+              onPatch={(patch) => {
+                void persist(patch)
+              }}
+              onClose={() => closePopover(true)}
+            />
+          )}
+          {popoverKind === 'add' && (
+            <AddPropertyPopover kinds={addableKinds} onPick={setPopoverKind} />
+          )}
         </div>
       )}
     </>
   )
 }
-

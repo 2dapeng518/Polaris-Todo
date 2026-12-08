@@ -25,6 +25,9 @@ export type AttachmentSectionHandle = {
 type Props = {
   taskId: string
   handleRef: RefObject<AttachmentSectionHandle | null>
+  /** 收起时不渲染分区（高度让给正文）；出错时照常展开，错误不能被藏起来。 */
+  collapsed?: boolean
+  id?: string
 }
 
 /** 拒绝原因 → 一句中文/英文文案。只显示首条，其余并成「另有 N 个」。 */
@@ -55,7 +58,7 @@ function describeRejections(rejected: AttachmentRejection[], t: Translate): stri
   return `${first} · ${t('detail.attachmentRejectedMore', { count: rejected.length - 1 })}`
 }
 
-export function AttachmentSection({ taskId, handleRef }: Props) {
+export function AttachmentSection({ taskId, handleRef, collapsed = false, id }: Props) {
   const t = useT()
   const setAttachmentCount = useTaskStore((state) => state.setAttachmentCount)
   const [items, setItems] = useState<Attachment[]>([])
@@ -218,8 +221,10 @@ export function AttachmentSection({ taskId, handleRef }: Props) {
 
   const atLimit = items.length >= ATTACHMENT_MAX_PER_TASK
 
+  if (collapsed && !error) return null
+
   return (
-    <div className="detail-attachments" data-attachment-section>
+    <div className="detail-attachments" data-attachment-section id={id}>
       <div className="detail-attachments-head">
         <span className="detail-group-label">{t('detail.attachments')}</span>
         <span className="detail-attachments-side">

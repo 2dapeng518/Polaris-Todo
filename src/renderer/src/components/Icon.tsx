@@ -31,6 +31,7 @@ import {
   DotsThree as PhDotsThree,
   FileText as PhFileText,
   Flag as PhFlag,
+  Folder as PhFolder,
   FolderPlus as PhFolderPlus,
   Gear as PhGear,
   HardDrives as PhHardDrives,
@@ -61,6 +62,7 @@ import {
   Stack as PhStack,
   Sun as PhSun,
   Tag as PhTag,
+  TextAa as PhTextAa,
   TextB as PhTextB,
   TextHTwo as PhTextHTwo,
   TextItalic as PhTextItalic,
@@ -148,6 +150,7 @@ export const CornerDownLeft = makeIcon(PhArrowElbowDownLeft)
 export const Database = makeIcon(PhDatabase)
 export const FileText = makeIcon(PhFileText)
 export const Flag = makeIcon(PhFlag)
+export const Folder = makeIcon(PhFolder)
 export const FolderPlus = makeIcon(PhFolderPlus)
 export const Grid2x2 = makeIcon(PhSquaresFour)
 export const HardDrive = makeIcon(PhHardDrives)
@@ -184,6 +187,7 @@ export const SlidersHorizontal = makeIcon(PhSlidersHorizontal)
 export const Strikethrough = makeIcon(PhTextStrikethrough)
 export const Sun = makeIcon(PhSun)
 export const Tag = makeIcon(PhTag)
+export const TextAa = makeIcon(PhTextAa)
 export const TextQuote = makeIcon(PhQuotes)
 export const Trash2 = makeIcon(PhTrash)
 export const TriangleAlert = makeIcon(PhWarning)

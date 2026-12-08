@@ -552,7 +552,7 @@ textarea {
 .detail-notes:focus-visible,
 .checklist-title:focus-visible,
 .checklist-add:focus-visible,
-.detail-tags .detail-tag-input:focus-visible {
+.detail-tag-input:focus-visible {
   outline: 0;
   background: rgba(var(--accent-rgb), 0.035);
   box-shadow:
@@ -3046,50 +3046,15 @@ body.is-resizing .app-body {
   pointer-events: none;
 }
 
-.detail-header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: 48px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.detail-header-project {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--type-compact);
-  /* 面包屑不是标题：500 让位给下方的分区头（13/600）与任务标题。 */
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.detail-header-project.muted {
-  color: var(--text-tertiary);
-  font-weight: 500;
-}
-
-.detail-header-right {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-}
-
+/* 保存状态住在页脚中间：页脚高度固定，状态出现与消失都不挤动正文。 */
 .detail-save-status {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 6px;
-  width: 76px;
   min-height: 20px;
+  max-width: 50%;
   color: var(--text-tertiary);
   font-size: var(--type-sm);
   white-space: nowrap;
@@ -3118,7 +3083,14 @@ body.is-resizing .app-body {
   cursor: default;
 }
 
+/* 收起入口浮在详情栏右上角，不再为它单留一条头部：标题直接顶格。宽屏列
+   顶部 48px 是窗口拖拽区，按钮落在标题栏下沿之下。正文滚动时它留在原位，
+   所以垫一块面板底色。 */
 .detail-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 28px;
@@ -3126,12 +3098,16 @@ body.is-resizing .app-body {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: transparent;
+  background: var(--panel-bg);
   color: var(--text-tertiary);
   cursor: default;
   transition:
     color 0.16s,
     background 0.16s;
+}
+
+.detail-pane-wide .detail-close {
+  top: calc(var(--titlebar-height) + 10px);
 }
 
 .detail-close:hover {
@@ -3147,12 +3123,13 @@ body.is-resizing .app-body {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 12px 20px;
+  padding: 10px 20px 12px;
 }
 
-/* 正文是唯一的滚动容器：子项按自然高度排布，绝不压缩。默认 flex-shrink:1
-   会在内容超长时把标题 textarea 从 88px（三行）压回 min-height（30px），
-   长标题被裁；溢出只该由 .detail-body 自己滚。 */
+/* 正文是唯一会伸缩的子项：撑满属性行与底部托盘之间的全部高度，超出后自己
+   滚动（见 .detail-notes-wrap）。其余子项按自然高度排布，绝不压缩——默认
+   flex-shrink:1 会在内容超长时把标题 textarea 从 88px（三行）压回 min-height
+   （30px），长标题被裁。 */
 .detail-body > * {
   flex: none;
 }
@@ -3162,7 +3139,7 @@ body.is-resizing .app-body {
   width: 100%;
   min-height: 30px;
   max-height: 88px;
-  padding: 0;
+  padding: 0 36px 0 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -3195,57 +3172,168 @@ body.is-resizing .app-body {
   border-radius: 6px;
 }
 
-.detail-summary {
+/* 属性行：标题下的一条。有值的属性各占一枚胶囊，行尾「＋」列出还没填的；
+   右端两个工具按钮（正文格式 / 沉浸书写）。胶囊多时自动折行，工具按钮
+   靠右留在首行。 */
+.detail-props {
   display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 28px;
+  margin: 10px 0;
+}
+
+.detail-props-chips {
+  display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 6px 0 10px;
-  color: var(--text-tertiary);
-  font-size: var(--type-sm);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  gap: 4px;
+  min-width: 0;
 }
 
-/* 摘要只回答「要不要现在处理」：逾期用 attention 色（与列表行 .meta-overdue
-   同一信号），优先级只给色点，重复只给图标——完整日期在下方字段行里。 */
-.detail-summary-due.is-overdue {
-  color: var(--warning);
-  font-weight: 600;
+.detail-props-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
 }
 
-.detail-summary-priority,
-.detail-summary-repeat {
+/* 属性胶囊是「打开弹层的按钮」：8px 圆角 + 12/600，与 999px 的标签胶囊
+   （标记）区分。字段名只给读屏，视觉上由图标承担。 */
+.detail-prop {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  max-width: 100%;
+  height: var(--control-md);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-compact);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    color 0.16s,
+    background 0.16s;
 }
 
-.detail-summary-dot {
+button.detail-prop:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.detail-prop > .phosphor-icon {
+  flex: none;
+}
+
+.detail-prop-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 日期/时间读数与列表行 .meta-time 同一套字：Geist Mono + tabular。 */
+.detail-prop-value.is-temporal {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 逾期只染截止胶囊（与列表行 .meta-overdue 同一信号）；已设提醒用信号色，
+   和原来的铃铛状态一致。 */
+.detail-prop.is-overdue {
+  color: var(--warning);
+}
+
+.detail-prop.is-active {
+  color: var(--accent);
+}
+
+/* 标签沿用系统的胶囊语言（唯一允许 999px 的元素），比按钮矮 4px。 */
+.detail-prop-tag {
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  color: var(--text);
+  font-size: var(--type-sm);
+}
+
+button.detail-prop-tag:hover {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  color: var(--accent);
+}
+
+.detail-prop-add {
+  justify-content: center;
+  width: var(--control-md);
+  padding: 0;
+  color: var(--text-tertiary);
+}
+
+/* 「＋」钉在右端工具组里：与两个工具按钮同高，中间留一指宽，读成
+   「添加属性 | 正文工具」。 */
+.detail-props-tools .detail-prop-add {
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+}
+
+.detail-prop-dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.detail-summary-priority[data-priority='1'] .detail-summary-dot {
+.detail-prop-dot[data-priority='1'] {
   background: var(--priority-low);
 }
 
-.detail-summary-priority[data-priority='2'] .detail-summary-dot {
+.detail-prop-dot[data-priority='2'] {
   background: var(--priority-mid);
 }
 
-.detail-summary-priority[data-priority='3'] .detail-summary-dot {
+.detail-prop-dot[data-priority='3'] {
   background: var(--priority-high);
 }
 
-.detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
+/* 完成时间是一枚只读胶囊：状态而不是按钮。 */
+.detail-prop.detail-completed-at {
+  color: var(--accent);
+  cursor: default;
+}
+
+.detail-prop-tool {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+  transition:
+    color 0.16s var(--ease-out),
+    background 0.16s var(--ease-out);
+}
+
+.detail-prop-tool:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.detail-prop-tool[aria-expanded='true'] {
+  background: var(--accent-wash);
+  color: var(--accent);
 }
 
 .detail-action {
@@ -3303,108 +3391,55 @@ body.is-resizing .app-body {
   filter: none;
 }
 
-/* 次要动作降为 ghost：「今天 18:00」只是快捷设置，「已提醒」是状态而不是
-   按钮——状态用 accent 点表示，不再做成第三个胶囊。 */
-.detail-action-ghost {
-  height: 28px;
-  padding: 0 8px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.detail-action-ghost:hover {
-  border-color: transparent;
-  background: var(--hover);
-  color: var(--text);
-}
-
-.detail-action-ghost.is-active {
-  color: var(--accent);
-}
-
-.detail-completed-at {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: rgba(var(--accent-rgb), 0.07);
-  color: var(--accent);
-  font-size: var(--type-compact);
-}
-
-.detail-completed-at .phosphor-icon {
-  flex: none;
-}
-
-/* 备注是任务正文：和动作行拉开一档间距，读作「标题 → 正文」而不是动作行
-   下面的第四个字段。默认就占一块正文区（约八行），不是一行高的输入框；
-   上方工具栏负责局部格式，正文本身仍是透明书写面。 */
+/* 正文是一块撑满剩余高度的纸面：属性行下方到底部托盘之间全归它，是详情里
+   唯一会伸缩的区域。左右各出血 10px，悬停浅底比文字宽出一圈，提示这里
+   可以点进去写；文字本身与标题左缘对齐。 */
 .detail-notes-wrap {
   position: relative;
-  margin: 8px -10px 0;
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-height: 200px;
+  margin: 0 -10px;
 }
 
-/* 正文框：工具栏嵌在框内顶部，下面的 contentEditable 与它共用同一张表面；
-   工具栏不再单独描边，整块读作一个编辑器。 */
-.notes-editor-shell {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-1);
-  box-shadow: inset 0 1px 0 var(--inner-highlight);
-  transition: border-color 0.16s var(--ease-out);
+/* 浮动工具栏 + 链接条：绝对定位盖在纸面的上缘或下缘，不占正文高度，打开
+   时文字纹丝不动。贴下缘时容器倒序，链接条仍然紧挨工具栏。 */
+.notes-float {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 20px);
 }
 
-.notes-editor-shell:hover {
-  border-color: var(--line-strong);
+.notes-float.is-top {
+  top: 4px;
 }
 
-.notes-editor-shell:focus-within {
-  border-color: rgba(var(--accent-rgb), 0.32);
+.notes-float.is-bottom {
+  bottom: 4px;
+  flex-direction: column-reverse;
 }
 
-.notes-editor-shell .notes-toolbar {
-  margin: 0;
-  padding: 4px 8px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.notes-editor-shell .notes-link-popover {
-  margin: 6px 8px;
-}
-
-.notes-editor-shell .detail-notes {
-  border-radius: 0;
-  background: transparent;
-}
-
-/* 表面本身已经给出书写区，正文再叠 hover/focus 底会变成第二层色块。 */
-.notes-editor-shell .detail-notes:hover:not(:focus-visible),
-.notes-editor-shell .detail-notes:focus-visible {
-  background: transparent;
-  box-shadow: none;
-}
-
-/* 工具栏：正文框顶部的一行，窄详情列自动折成两行；按钮按住不抢编辑器
-   焦点（否则 execCommand 拿不到选区）。 */
+/* 工具栏是浮层：实色面板底 + 二级阴影，窄详情列自动折成两行；按钮按住不抢
+   编辑器焦点（否则 execCommand 拿不到选区）。沉浸书写里同一根工具栏由
+   下方 .notes-immersive-body 的规则改回常规流并钉底。 */
 .notes-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  margin: 0 2px 6px;
-  padding: 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  width: max-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-field);
   background: var(--panel-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 .notes-tool-btn {
@@ -3442,12 +3477,12 @@ body.is-resizing .app-body {
   background: var(--line);
 }
 
-/* 链接输入夹在工具栏与正文之间（工具栏窄窗会折两行，不能按固定 top 浮层）；
+/* 链接输入挂在浮动工具栏旁边（同一个 .notes-float 容器按顺序排布）；
    点面板内部不收起，其他区域或 Esc 收起。 */
 .notes-link-popover {
   display: flex;
   gap: 6px;
-  margin: 0 2px 6px;
+  margin: 0;
   padding: 6px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
@@ -3487,12 +3522,14 @@ body.is-resizing .app-body {
   cursor: default;
 }
 
+/* 正文纸面本身：撑满 .detail-notes-wrap，内容超出后自己滚动（详情里唯一的
+   内层滚动区，其余分区把高度让给它）。 */
 .detail-notes {
-  display: block;
-  width: 100%;
-  min-height: 220px;
-  max-height: 50vh;
-  padding: 12px 14px;
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 4px 10px 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -3503,9 +3540,7 @@ body.is-resizing .app-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   outline: 0;
-  transition:
-    box-shadow 0.16s var(--ease-out),
-    background 0.16s;
+  transition: background 0.16s;
 }
 
 /* 正文不画输入框：聚焦只留一层极淡的底，不套 accent 描边和光晕——那是表单
@@ -3770,8 +3805,8 @@ body.is-resizing .app-body {
    drop 事件仍落在下面的 detail-body 上）。 */
 
 .detail-attachments {
-  /* 内容分区的呼吸：分区头要比字段名更像「一块内容的入口」。 */
-  margin-top: var(--space-5);
+  /* 紧跟正文纸面：分区头与最后一行正文之间留 12px（纸面自带 8px 底衬）。 */
+  margin-top: var(--space-3);
 }
 
 .detail-attachments-head {
@@ -4111,7 +4146,7 @@ body.is-resizing .app-body {
    排序固定为添加顺序（sort_order 由 DB 递增，MVP 不做重排）。 */
 
 .detail-checklist {
-  margin-top: var(--space-5);
+  margin-top: var(--space-3);
 }
 
 .detail-checklist-head {
@@ -4299,149 +4334,85 @@ body.is-resizing .app-body {
   outline-offset: 2px;
 }
 
-/* 归档层：标签、日程、项目、优先级共用一条 58px 标签列，行高 32，
-   整块一屏读完——固定字段不该逼用户上下滚动。 */
-.detail-meta {
+/* 底部托盘：子任务与附件分区收起后的落点，一行两个入口；分区有内容时
+   标签带上计数。上方一条 1px 线把正文纸面和托盘分开。 */
+.detail-tray {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.detail-field {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
+  flex: none;
   align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-radius: 8px;
-}
-
-/* 标签行可能有两三行内容：标签对齐首行 chips，而不是整块的垂直中心。 */
-.detail-field-tags {
-  align-items: start;
-}
-
-.detail-field-tags .detail-field-label {
+  gap: 2px;
+  min-height: 28px;
   margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
 }
 
-.detail-schedule {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 0;
-}
-
-.detail-row {
-  display: grid;
-  /* 标签列 58px 而不是 64px：等宽数字比 Inter 宽，配「已逾期 · 11月12日 18:00」
-     + 相对时间 + 箭头时，64px 会把主值挤到省略号（差 0.1px 也会省略）。 */
-  grid-template-columns: 58px minmax(0, 1fr) 12px;
+.detail-tray-btn {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  height: 32px;
-  margin: 0 -8px;
+  height: var(--control-md);
   padding: 0 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: default;
-  transition: background 0.16s;
-}
-
-.detail-row:hover {
-  background: var(--hover);
-}
-
-.detail-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.detail-row-label,
-.detail-field-label {
   color: var(--text-tertiary);
-  font-size: var(--type-sm);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.detail-row-value {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  color: var(--text);
-  /* 文本值（重复规则、选项）走 UI 13px；时间读数单独用 mono 12px。 */
-  font-size: var(--type-body-sm);
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 时间读数与列表行 .meta-time 同一套字：Geist Mono + tabular；中文会自动
-   回退 Noto Sans SC。12px 而非 13px：等宽数字比 Inter 宽，13px 会把
-   「已逾期 · 11月12日 18:00」+ 相对时间 + 箭头挤出省略号。 */
-.detail-row-value.is-temporal {
-  font-family: var(--font-mono);
   font-size: var(--type-compact);
-}
-
-/* 空值占位（添加时间 / 添加提醒）不是数据，退回 UI 13px tertiary，
-   与左侧 11/600 的字段名明确分开。 */
-.detail-row-value.muted {
-  color: var(--text-tertiary);
-  font-family: var(--font-sans);
-  font-size: var(--type-body-sm);
-}
-
-.detail-row-main {
-  /* 吃掉值列的剩余宽度：贴内容收缩会让盒宽正好等于文字宽，浮点舍入后
-     差零点几像素就会被 text-overflow 截成省略号。 */
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: default;
+  transition:
+    color 0.16s,
+    background 0.16s;
 }
 
-.detail-row-relative {
-  flex: none;
-  color: var(--text-tertiary);
-  font-size: var(--type-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.detail-tray-btn:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
-.detail-row-chevron {
-  justify-self: end;
-  color: var(--text-tertiary);
-  opacity: 0.62;
+.detail-tray-btn.is-open {
+  color: var(--text-secondary);
 }
 
-.detail-next {
+/* 「＋」菜单：列出还没填的属性，一行一项。 */
+.detail-prop-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-prop-menu-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(var(--accent-rgb), 0.06);
-  color: var(--accent);
-  font-size: var(--type-sm);
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-body-sm);
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    color 0.16s,
+    background 0.16s;
 }
 
-.detail-divider {
-  height: 1px;
-  margin: 14px 0 10px;
-  background: var(--line);
+.detail-prop-menu-item:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
-/* 内容分区头（附件 / 子任务）：比字段名大一档、亮一档，靠 24px 上边距
-   和字号/颜色双重区分；字段名仍是 11/600 tertiary 的安静标签列。 */
+.detail-prop-menu-item > .phosphor-icon {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+/* 内容分区头（附件 / 子任务）：比字段名大一档、亮一档，靠上边距和字号/颜色
+   双重区分。 */
 .detail-group-label {
   margin-bottom: 6px;
   color: var(--text-secondary);
@@ -6988,24 +6959,11 @@ button.calendar-daynum:hover {
   }
 }
 
-/* 标签编辑区：已贴 chip + 新建输入行 + 建议 chip。输入行与子任务的
-   「添加子任务…」同一语言——无框、行尾 +：标签是可选元数据，不该成为
-   详情面板里唯一满宽描边的控件。 */
-.detail-tags {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.detail-tag-chip {
-  color: var(--text);
-  cursor: pointer;
-}
-
-.detail-tag-chip:hover {
-  border-color: rgba(var(--accent-rgb), 0.5);
-  color: var(--accent);
+/* 标签弹层：全部标签做成可切换的 chip（已贴的高亮），底部一行新建输入。
+   输入行与子任务的「添加子任务…」同一语言——无框、行尾 +：标签是可选
+   元数据，不该成为弹层里唯一满宽描边的控件。 */
+.detail-tag-options {
+  margin-bottom: 8px;
 }
 
 .detail-tag-add-row {
@@ -7015,7 +6973,7 @@ button.calendar-daynum:hover {
   gap: 6px;
 }
 
-.detail-tags .detail-tag-input {
+.detail-tag-input {
   width: 100%;
   height: 28px;
   padding: 0;
@@ -7029,11 +6987,11 @@ button.calendar-daynum:hover {
     box-shadow 0.16s var(--ease-out);
 }
 
-.detail-tags .detail-tag-input::placeholder {
+.detail-tag-input::placeholder {
   color: var(--text-tertiary);
 }
 
-.detail-tags .detail-tag-input:hover:not(:focus-visible) {
+.detail-tag-input:hover:not(:focus-visible) {
   background: var(--hover);
 }
 
@@ -7063,25 +7021,6 @@ button.calendar-daynum:hover {
 }
 
 /* 聚焦视觉走文件顶部「柔和聚焦」组规则。 */
-
-.detail-tag-suggestions {
-  gap: 4px;
-}
-
-.detail-tag-suggestions .detail-chip {
-  height: 24px;
-  padding: 0 8px;
-  border-style: dashed;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-.detail-tag-suggestions .detail-chip:hover {
-  border-style: solid;
-  border-color: var(--accent);
-  background: rgba(var(--accent-rgb), 0.06);
-  color: var(--text);
-}
 
 /* 优先级做成单一分段控件：四个格子共用一条外框，未选中时不再是一排白块；
    选中用 6px 色点 + 轻底表示，不整块染色，也不再和删除共用 danger 实色。 */

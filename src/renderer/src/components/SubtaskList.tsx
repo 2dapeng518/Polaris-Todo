@@ -8,11 +8,14 @@ type SubtaskListProps = {
   taskId: string
   total: number
   done: number
+  /** 收起时不渲染分区（高度让给正文）；加载与草稿状态照常保留。 */
+  collapsed?: boolean
+  id?: string
 }
 
 // 子任务列表：只有标题与完成态，没有日期/提醒/重复/项目/优先级。
 // 父任务的完成与子任务互不联动（方案第 5 条），所以这里不读 task.completed。
-export function SubtaskList({ taskId, total, done }: SubtaskListProps) {
+export function SubtaskList({ taskId, total, done, collapsed = false, id }: SubtaskListProps) {
   const t = useT()
   const subtasks = useTaskStore((state) => state.subtasksByTask[taskId])
   const loadSubtasks = useTaskStore((state) => state.loadSubtasks)
@@ -37,8 +40,10 @@ export function SubtaskList({ taskId, total, done }: SubtaskListProps) {
     })
   }
 
+  if (collapsed) return null
+
   return (
-    <div className="detail-checklist" data-subtask-list>
+    <div className="detail-checklist" data-subtask-list id={id}>
       <div className="detail-checklist-head">
         <span className="detail-group-label">{t('detail.checklist')}</span>
         {total > 0 && (

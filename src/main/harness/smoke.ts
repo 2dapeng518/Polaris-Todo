@@ -141,6 +141,37 @@ function resetTaskIpc(): void {
   registerIpc()
 }
 
+// 详情栏的两个页面助手。冒烟前半段是一个自带 sleep/waitFor 的大脚本，不引用
+// 下面的 pageHelpers，所以单独抽成常量，两处各插一次。
+const DETAIL_HELPERS = `
+      // 详情属性行：打开某个属性的弹层。有胶囊点胶囊；属性还没填（行里没有
+      // 胶囊）就先点行尾的「＋」，再点菜单里对应的一项。
+      const openProp = async (kind) => {
+        const chip = document.querySelector('[data-detail-prop="' + kind + '"]');
+        if (chip) {
+          chip.click();
+          return true;
+        }
+        const add = await waitFor(() => document.querySelector('[data-detail-prop="add"]'));
+        if (!add) return false;
+        add.click();
+        const item = await waitFor(() => document.querySelector('[data-detail-prop-menu="' + kind + '"]'));
+        if (!item) return false;
+        item.click();
+        return true;
+      };
+      // 子任务 / 附件分区空的时候默认收起：依赖分区内部 DOM 的断言先走这里展开。
+      const openSection = async (kind) => {
+        const toggle = await waitFor(() => document.querySelector('[data-detail-section-toggle="' + kind + '"]'));
+        if (!toggle) return false;
+        if (toggle.getAttribute('aria-expanded') === 'false') {
+          toggle.click();
+          await sleep(200);
+        }
+        return true;
+      };
+`
+
 export async function runSmokeTest(): Promise<void> {
   const { mainWindow, backupSchema, writeFileAtomic, revealQuickCapture, revealSettings, checkUpdatesFromTray, getSettingsWindow } =
     harnessContext()
@@ -215,6 +246,7 @@ export async function runSmokeTest(): Promise<void> {
         }
         throw new Error('waitFor timeout');
       };
+      ${DETAIL_HELPERS}
       const setInput = (input, value) => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
         setter.call(input, value);
@@ -923,11 +955,8 @@ export async function runSmokeTest(): Promise<void> {
         title.click();
         if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
         await sleep(300);
-        const dueRow = [...document.querySelectorAll('.detail-row')].find((el) => el.textContent.includes('截止'));
-        if (!dueRow) {
-          throw new Error('due row missing: ' + [...document.querySelectorAll('.detail-row')].map((el) => el.textContent).join(' | '));
-        }
-        dueRow.click();
+        // 第一次截止已填（胶囊在行里）；清除之后再开要走「＋」菜单。
+        if (!(await openProp('due'))) throw new Error('due chip missing');
         if (!(await waitFor(() => document.querySelector('.dp-grid')))) throw new Error('date picker did not open');
         await sleep(300);
       };
@@ -1256,7 +1285,7 @@ export async function runSmokeTest(): Promise<void> {
       await waitFor(() => document.querySelector('.detail-title'));
       await sleep(350);
       ghosts.push(...ghostScan());
-      [...document.querySelectorAll('.detail-row')].find((el) => el.textContent.includes('截止'))?.click();
+      await openProp('due');
       await waitFor(() => document.querySelector('.dp-grid'));
       await sleep(350);
       ghosts.push(...ghostScan());
@@ -1644,6 +1673,7 @@ export async function runSmokeTest(): Promise<void> {
       };
       const findRow = (title) => [...document.querySelectorAll('.task-item')].find((el) => el.textContent.includes(title));
       const errorToast = () => document.querySelector('.toast-error .toast-message');
+      ${DETAIL_HELPERS}
       // 已完成区默认折叠：依赖已完成行 DOM 的断言先走这里展开。
       // 幂等——已展开时不点（再点会收回去），开关缺席（N=0）返回 false。
       const expandCompleted = async () => {
@@ -3212,6 +3242,8 @@ export async function runSmokeTest(): Promise<void> {
         if (!(await waitFor(() => findRow('冒烟子任务')))) throw new Error('row not found');
         findRow('冒烟子任务').querySelector('.task-title').click();
         step = 'detail';
+        // 子任务分区空的时候默认收起，先从底部托盘展开。
+        if (!(await openSection('subtasks'))) throw new Error('subtasks section not found');
         if (!(await waitFor(() => document.querySelector('[data-subtask-add]')))) throw new Error('add input not found');
         const add = document.querySelector('[data-subtask-add]');
         setInput(add, '子任务甲'); pressEnter(add);
@@ -3442,6 +3474,7 @@ export async function runSmokeTest(): Promise<void> {
           window.dispatchEvent(new Event('focus'));
           if (!(await waitFor(() => findRow('冒烟子任务竞态')))) return { ok: false, step: 'row' };
           findRow('冒烟子任务竞态').querySelector('.task-title').click();
+          if (!(await openSection('subtasks'))) return { ok: false, step: 'section' };
           if (!(await waitFor(() => document.querySelector('[data-subtask-add]')))) return { ok: false, step: 'detail' };
           const add = document.querySelector('[data-subtask-add]');
           setInput(add, '竞态甲');
@@ -3540,6 +3573,11 @@ export async function runSmokeTest(): Promise<void> {
         if (!(await waitFor(() => findRow('冒烟标签甲') && findRow('冒烟标签乙')))) throw new Error('rows not found');
         findRow('冒烟标签甲').querySelector('.task-title').click();
         step = 'detail';
+        if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
+        await sleep(200);
+        // 标签收进了「＋」菜单背后的弹层：没贴过标签的任务行里没有标签胶囊。
+        step = 'tag-popover';
+        if (!(await openProp('tags'))) throw new Error('tag menu item missing');
         if (!(await waitFor(() => document.querySelector('.detail-tag-input')))) throw new Error('tag input not found');
         const input = document.querySelector('.detail-tag-input');
         setInput(input, '冒烟标签');
@@ -3763,19 +3801,14 @@ export async function runSmokeTest(): Promise<void> {
         if (!(await waitFor(() => findRow(title)))) throw new Error('seed row missing');
         findRow(title).querySelector('.task-open').click();
         if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail did not open');
-        step = 'toolbar';
-        const tools = document.querySelectorAll('[data-notes-tool]').length;
-        const toolbar = document.querySelector('.notes-toolbar');
+        // 正文是撑满剩余高度的纸面：格式工具栏默认不出现，不占正文高度。
+        step = 'paper';
         const editor = document.querySelector('.notes-editor');
         if (!editor) throw new Error('notes editor missing');
-        if (tools < 12) throw new Error('toolbar incomplete: ' + tools);
-        const firstTool = toolbar?.querySelector('.notes-tool-btn')?.getAttribute('data-notes-tool');
-        const toolbarOutside =
-          Boolean(toolbar) &&
-          !editor.contains(toolbar) &&
-          toolbar.getBoundingClientRect().bottom <= editor.getBoundingClientRect().top + 1;
-        if (firstTool !== 'immersive') throw new Error('first toolbar button is not immersive');
-        if (!toolbarOutside) throw new Error('toolbar is not outside the editable surface');
+        const toolsHidden = document.querySelectorAll('[data-notes-tool]').length === 0;
+        const paperFills = editor.clientHeight >= 400;
+        if (!toolsHidden) throw new Error('toolbar should be hidden until toggled');
+        if (!paperFills) throw new Error('notes do not fill the pane: ' + editor.clientHeight);
 
         step = 'bold';
         editor.focus();
@@ -3790,6 +3823,21 @@ export async function runSmokeTest(): Promise<void> {
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
+        // 「Aa」唤出的是浮层：盖在纸面上，不挤动正文，也不落在可编辑区里面。
+        step = 'toolbar';
+        const topBefore = editor.getBoundingClientRect().top;
+        const heightBefore = editor.clientHeight;
+        document.querySelector('[data-notes-toolbar-toggle]').click();
+        const toolbar = await waitFor(() => document.querySelector('.notes-toolbar'));
+        if (!toolbar) throw new Error('toolbar did not open');
+        const tools = toolbar.querySelectorAll('[data-notes-tool]').length;
+        if (tools < 12) throw new Error('toolbar incomplete: ' + tools);
+        const toolbarFloats =
+          !editor.contains(toolbar) &&
+          Math.abs(editor.getBoundingClientRect().top - topBefore) < 1 &&
+          editor.clientHeight === heightBefore;
+        if (!toolbarFloats) throw new Error('toolbar shifts the notes');
+
         document.querySelector('[data-notes-tool="bold"]').click();
         await sleep(180);
         document.querySelector('[data-notes-tool="strike"]').click();
@@ -3799,6 +3847,13 @@ export async function runSmokeTest(): Promise<void> {
           /<(b|strong)>/.test(boldHtml.replace(/\\s/g, '')) &&
           /<strike>|<s>|<del>/.test(boldHtml.replace(/\\s/g, '')) &&
           boldHtml.includes('加粗');
+        // 一次 Esc 只收一层：先收工具栏，详情栏还开着。
+        step = 'toolbarEsc';
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(250);
+        const toolbarEsc =
+          !document.querySelector('.notes-toolbar') && Boolean(document.querySelector('.detail-title'));
+        if (!toolbarEsc) throw new Error('Esc did not close the toolbar alone');
         step = 'formattedSaved';
         await sleep(900);
         const formattedStored = (await window.polaris.tasks.list()).find((t) => t.id === created.id)?.notes ?? '';
@@ -3820,7 +3875,18 @@ export async function runSmokeTest(): Promise<void> {
           !stored.includes('<img') &&
           !stored.includes('onerror') &&
           stored.includes('<strong>正文</strong>');
-        return { ok: tools >= 12 && boldApplied && formattedPersisted && sanitized, step, tools, firstTool, toolbarOutside, boldHtml, formattedStored, stored };
+        return {
+          ok: paperFills && tools >= 12 && toolbarFloats && boldApplied && formattedPersisted && sanitized && toolbarEsc,
+          step,
+          toolsHidden,
+          paperFills,
+          tools,
+          toolbarFloats,
+          toolbarEsc,
+          boldHtml,
+          formattedStored,
+          stored
+        };
       } catch (error) {
         return { ok: false, step, error: String(error) };
       } finally {
@@ -3849,7 +3915,8 @@ export async function runSmokeTest(): Promise<void> {
         step = 'open';
         const inline = await waitFor(() => document.querySelector('.notes-editor:not(.notes-editor-immersive)'));
         if (!inline) throw new Error('inline editor missing');
-        document.querySelector('[data-notes-tool="immersive"]').click();
+        // 沉浸入口在属性行右端（工具栏里不再重复放一枚）。
+        document.querySelector('[data-notes-immersive]').click();
         const overlay = await waitFor(() => document.querySelector('.notes-immersive'));
         if (!overlay) throw new Error('immersive overlay missing');
         const big = overlay.querySelector('.notes-editor');
@@ -4697,8 +4764,11 @@ export async function runSmokeTest(): Promise<void> {
         step = 'detail-time-row';
         document.querySelector('[data-calendar-task="' + timed.id + '"]')?.click();
         if (!(await waitFor(() => document.querySelector('.detail-title')))) throw new Error('detail missing');
-        const timeRow = [...document.querySelectorAll('.detail-row')].find((r) => r.textContent.includes('10:00 – 11:30'));
-        if (!timeRow) throw new Error('time summary missing');
+        // 时间段是标题下的一枚胶囊；带终点的区间一定比截止时间多说了一句。
+        const timeChip = await waitFor(() =>
+          [...document.querySelectorAll('[data-detail-prop="time"]')].find((r) => r.textContent.includes('10:00 – 11:30'))
+        );
+        if (!timeChip) throw new Error('time summary missing');
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(300);
 
@@ -4729,7 +4799,7 @@ export async function runSmokeTest(): Promise<void> {
         const rangeOk = Boolean(rangeTask.startAt && rangeTask.endAt && rangeTask.dueAt === rangeTask.startAt);
         if (!rangeOk) throw new Error('range fields missing: ' + JSON.stringify({ s: rangeTask.startAt, e: rangeTask.endAt, d: rangeTask.dueAt }));
 
-        return { ok: Boolean(cols === 7 && block && alldayChip && multiweekOk && groupHead >= 1 && yearOk && timeRow && stripOk && rangeOk), step };
+        return { ok: Boolean(cols === 7 && block && alldayChip && multiweekOk && groupHead >= 1 && yearOk && timeChip && stripOk && rangeOk), step };
       } catch (error) {
         return { ok: false, step, error: String(error) };
       } finally {
@@ -4873,9 +4943,7 @@ export async function runSmokeTest(): Promise<void> {
         await waitFor(() => document.querySelector('.detail-title'));
         await sleep(300);
         step = 'repeat-row';
-        const repeatRow = [...document.querySelectorAll('.detail-row')].find((r) => r.textContent.includes('重复'));
-        if (!repeatRow) throw new Error('repeat row not found');
-        repeatRow.click();
+        if (!(await openProp('repeat'))) throw new Error('repeat popover not opened');
         step = 'custom-chip';
         const customChip = await waitFor(() => [...document.querySelectorAll('.detail-chip')].find((c) => c.textContent === '自定义'));
         if (!customChip) throw new Error('custom chip not found');
@@ -4978,9 +5046,7 @@ export async function runSmokeTest(): Promise<void> {
         findRow('冒烟完成日重复').querySelector('.task-title').click();
         await waitFor(() => document.querySelector('.detail-title'));
         await sleep(300);
-        const repeatRow = [...document.querySelectorAll('.detail-row')].find((r) => r.textContent.includes('重复'));
-        if (!repeatRow) throw new Error('repeat row missing');
-        repeatRow.click();
+        if (!(await openProp('repeat'))) throw new Error('repeat popover not opened');
         const completionChip = await waitFor(() => [...document.querySelectorAll('.detail-chip')].find((c) => c.textContent === '按完成日'));
         if (!completionChip) throw new Error('anchor chip missing');
         completionChip.click();
@@ -8220,6 +8286,8 @@ export async function runSmokeTest(): Promise<void> {
           () => document.querySelector('.detail-title')?.value === '附件冒烟任务'
         );
         if (!detailReady) return { created: true, detail: false };
+        // 附件分区空的时候默认收起，先从底部托盘展开。
+        if (!(await openSection('attachments'))) return { created: true, detail: true, section: false };
         const section = await waitFor(() => document.querySelector('.detail-attachments'));
         if (!section) return { created: true, detail: true, section: false };
 

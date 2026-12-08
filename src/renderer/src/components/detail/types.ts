@@ -1,7 +1,16 @@
 import type { Task } from '@shared/types'
 
-// 详情排期弹层的四种类型（截止 / 时间段 / 提醒 / 重复）。
-export type ScheduleKind = 'due' | 'time' | 'reminder' | 'repeat'
+// 详情属性的弹层：排期四种（截止 / 时间段 / 提醒 / 重复），加上标签 / 项目 /
+// 优先级三种选择器；add 是标题下「＋」的菜单，只列还没填的属性。
+export type ScheduleKind =
+  | 'due'
+  | 'time'
+  | 'reminder'
+  | 'repeat'
+  | 'tags'
+  | 'project'
+  | 'priority'
+  | 'add'
 
 // 详情面板的写回补丁。与 store 的 UpdateTaskInput 对齐，但只暴露详情面板
 // 会编辑的字段；tagIds 是替换式写入（见下）。
