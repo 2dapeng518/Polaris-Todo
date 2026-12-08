@@ -7962,6 +7962,106 @@ export async function runSmokeTest(): Promise<void> {
       console.error('DESKTOP_WIDGET_ERROR', error)
     }
 
+    // 常规页的分组：启动项与桌面小组件各成一张卡，尺寸是小组件开关下面的从属子行
+    // （缩进 + 引导线，与父行之间没有分隔线）。小组件关着时这一行变淡、分段控件
+    // 禁用、描述换成提示；经真实开关打开后可点，换档真实落库且描述跟着变；开与关
+    // 两种状态下卡片等高，拨动开关不会让下面的内容跳动。收尾恢复默认档位并关掉。
+    let widgetSizeChildRow = false
+    try {
+      await setWidgetSize('standard')
+      await setWidgetEnabled(false)
+      const result = await withSettings('general', null, (settings) =>
+        settings.webContents.executeJavaScript(`(async () => {
+          ${pageHelpers}
+          const card = () => document.querySelector('[data-settings-card="widget"]');
+          const row = () => (card() ? card().querySelector('.settings-row-child') : null);
+          const sw = () => (card() ? card().querySelector('.switch') : null);
+          const segs = () => [...(card() ? card().querySelectorAll('.settings-segmented-item') : [])];
+          const pressed = () => (segs().find((b) => b.getAttribute('aria-pressed') === 'true') || {}).textContent || '';
+          const desc = () => (row() ? (row().querySelector('.settings-row-desc') || {}).textContent : '');
+          const labels = [...document.querySelectorAll('.settings-page .settings-card-label')].map((node) => node.textContent);
+          if (!card() || !row() || !sw()) return { found: false, labels };
+          const offReady = Boolean(await waitFor(() => sw().getAttribute('aria-checked') === 'false'));
+          const guide = getComputedStyle(row(), '::before');
+          const off = {
+            rowIsOff: row().classList.contains('is-off'),
+            allDisabled: segs().length === 3 && segs().every((b) => b.disabled),
+            hint: desc(),
+            height: card().getBoundingClientRect().height,
+            borderTop: getComputedStyle(row()).borderTopWidth,
+            paddingLeft: getComputedStyle(row()).paddingLeft,
+            guideWidth: guide.width,
+            guideColor: guide.backgroundColor
+          };
+          // 关着时点分段控件：必须不落库。
+          segs()[0].click();
+          await sleep(300);
+          const stayed = (await window.polaris.widget.getState()).size === 'standard';
+          sw().click();
+          const onReady = Boolean(await waitFor(() => sw().getAttribute('aria-checked') === 'true' && !row().classList.contains('is-off')));
+          const on = {
+            allEnabled: segs().every((b) => !b.disabled),
+            pressed: pressed(),
+            desc: desc(),
+            height: card().getBoundingClientRect().height
+          };
+          segs()[0].click();
+          const changed = Boolean(await waitFor(() => pressed() === '紧凑'));
+          const after = {
+            size: (await window.polaris.widget.getState()).size,
+            pressed: pressed(),
+            desc: desc()
+          };
+          sw().click();
+          const offAgain = Boolean(await waitFor(() => row().classList.contains('is-off')));
+          const closedAgain = {
+            allDisabled: segs().every((b) => b.disabled),
+            hint: desc(),
+            height: card().getBoundingClientRect().height
+          };
+          return { found: true, labels, offReady, off, stayed, onReady, on, changed, after, offAgain, closedAgain };
+        })()`)
+      )
+      widgetSizeChildRow =
+        result?.found === true &&
+        JSON.stringify(result.labels) === JSON.stringify(['启动与窗口', '桌面小组件']) &&
+        result.offReady === true &&
+        result.off.rowIsOff === true &&
+        result.off.allDisabled === true &&
+        result.off.hint === '打开小组件后生效' &&
+        result.off.borderTop === '0px' &&
+        result.off.paddingLeft === '20px' &&
+        result.off.guideWidth === '1px' &&
+        result.off.guideColor !== 'rgba(0, 0, 0, 0)' &&
+        result.stayed === true &&
+        result.onReady === true &&
+        result.on.allEnabled === true &&
+        result.on.pressed === '标准' &&
+        result.on.desc === '中等高度，适合大多数日子' &&
+        Math.abs(result.on.height - result.off.height) < 1 &&
+        result.changed === true &&
+        result.after.size === 'compact' &&
+        result.after.desc === '最矮，适合任务少的日子' &&
+        result.offAgain === true &&
+        result.closedAgain.allDisabled === true &&
+        result.closedAgain.hint === '打开小组件后生效' &&
+        Math.abs(result.closedAgain.height - result.off.height) < 1
+      if (!widgetSizeChildRow) console.error('WIDGET_SIZE_CHILD_ROW_FAIL', JSON.stringify(result))
+    } catch (error) {
+      console.error('WIDGET_SIZE_CHILD_ROW_ERROR', error)
+    } finally {
+      try {
+        await setWidgetSize('standard')
+      } catch {
+        // 恢复失败不改变断言结果；临时 profile 随后整体丢弃。
+      }
+      try {
+        await setWidgetEnabled(false)
+      } catch {
+        // 同上。
+      }
+    }
+
     // 界面语言切换：页面文案、<html lang>、托盘菜单三处必须同步。
     // 切到英文后等 React 重渲染落定再读；切回中文复原，避免影响后续断言。
     let languageSwitchWorks = false
@@ -9100,6 +9200,7 @@ export async function runSmokeTest(): Promise<void> {
       trayToggleWorks: trayToggleWorks === true,
       trayMenuEntries: trayMenuEntries === true,
       desktopWidgetWorks: desktopWidgetWorks === true,
+      widgetSizeChildRow: widgetSizeChildRow === true,
       traySettingsOpens: traySettingsOpens === true,
       trayCheckFeedback: trayCheckFeedback === true,
       trayCheckFeedbackEn: trayCheckFeedbackEn === true,
@@ -9245,6 +9346,7 @@ export async function runSmokeTest(): Promise<void> {
           trayToggleWorks,
           trayMenuEntries,
           desktopWidgetWorks,
+          widgetSizeChildRow,
           traySettingsOpens,
           trayCheckFeedback,
           trayCheckFeedbackEn,

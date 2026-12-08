@@ -9037,6 +9037,32 @@ button.calendar-daynum:hover {
   color: var(--danger);
 }
 
+/* 从属行：挂在父行下方、缩进并带一条引导线，表明「这一项只对上面的开关生效」；
+   与父行之间不画分隔线。父开关关着时整行变淡（.is-off），控件同时 disabled，
+   描述另有一句说明——状态不只靠颜色表达。选择器带上两枚 .settings-row 类，
+   优先级才压得过上面「相邻行之间画分隔线」的规则。 */
+.settings-card > .settings-row.settings-row-child {
+  position: relative;
+  padding: 2px 0 10px 20px;
+  border-top: 0;
+  transition: opacity 0.2s var(--ease-out);
+}
+
+.settings-row-child::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 9px;
+  width: 1px;
+  height: calc(50% + 6px);
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.settings-row-child.is-off {
+  opacity: 0.5;
+}
+
 /* 语言下拉整族：触发器 + 自绘菜单。原生 select 的弹出层由系统绘制，
    深色主题下仍是白底蓝高亮；自绘后背景/描边/悬停全走主题令牌。 */
 .settings-language {
@@ -10621,6 +10647,11 @@ button.calendar-daynum:hover {
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--accent);
   font-weight: 600;
+}
+
+/* 父开关关着时禁用：不接收指针事件，悬停底色随之消失。 */
+.settings-segmented-item:disabled {
+  pointer-events: none;
 }
 
 .settings-segmented-item:focus-visible {
