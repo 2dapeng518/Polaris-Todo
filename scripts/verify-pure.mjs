@@ -1,5 +1,5 @@
 // 纯函数快速校验层：quick-add 解析 / 回收站保留期 / 重复规则 / CSV 导出 /
-// 附件限制与文件名清洗真值表。
+// 附件限制与文件名清洗真值表，外加应用内快捷键注册表的不变量。
 // 与 verify-datetime 同一套路 —— Node type-stripping 直接 import shared 纯函数、
 // 注入固定时钟，不启动 Electron，秒级反馈；与 README「测试」一节的本地关口一致。
 // 用法：node scripts/verify-pure.mjs
@@ -1373,6 +1373,32 @@ console.log('\n=== 备份策略真值表（空库不写自动备份 / 一键清�
   )
   assert(planBackupCleanup(items, 100) !== items, '计划不改动传入的列表')
 }
+
+console.log('=== 应用内快捷键注册表不变量 ===')
+// 默认键串是「没有覆盖时的生效值」，而冲突检测只在改键时跑、管不到默认态：默认表
+// 自己必须形状合法、互不重复（重复时排在前面的行会吃掉后面那行的按键），且已是
+// 归一化形（改回默认靠字面相等删掉覆盖）。视图导航默认必须带修饰键（裸键易误触），
+// 并且不得与全局热键的默认组合相同（main/hotkey.ts 的 GLOBAL_HOTKEY_ACCELERATOR）：
+// 全局热键由系统抢先接走，相同组合下应用内那一行永远收不到按键。
+const { APP_SHORTCUTS, isValidAppKeys, normalizeKeys, parseKeys } = await import('../src/shared/shortcuts.ts')
+const defaultKeysList = APP_SHORTCUTS.map((item) => item.defaultKeys)
+const viewDefs = APP_SHORTCUTS.filter((item) => item.view)
+assert(APP_SHORTCUTS.every((item) => isValidAppKeys(item.defaultKeys)), '默认键串形状全部合法')
+assert(
+  APP_SHORTCUTS.every((item) => normalizeKeys(item.defaultKeys) === item.defaultKeys),
+  '默认键串都是归一化形'
+)
+assert(new Set(defaultKeysList).size === defaultKeysList.length, '默认键串互不重复')
+assert(
+  JSON.stringify(viewDefs.map((item) => item.view).sort()) ===
+    JSON.stringify(['all', 'calendar', 'completed', 'matrix', 'stats', 'today', 'trash', 'upcoming']),
+  '八个视图各有一条导航快捷键'
+)
+assert(
+  viewDefs.length === 8 && viewDefs.every((item) => parseKeys(item.defaultKeys).length >= 2),
+  '视图导航默认都带修饰键'
+)
+assert(!defaultKeysList.includes('Ctrl+Alt+P'), '应用内默认不与全局热键默认组合相同')
 
 console.log('\n' + (fail === 0 ? '纯函数真值表全部成立 ✓' : fail + ' 项失败 ✗'))
 process.exit(fail === 0 ? 0 : 1)

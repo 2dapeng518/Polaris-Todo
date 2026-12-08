@@ -3,9 +3,9 @@ import type { AppView } from './types'
 
 // 应用内快捷键注册表（设置「快捷键」页与主窗口按键分发共用的唯一来源）。
 // 全局快速添加热键是 OS 级注册，单独走 main/hotkey.ts（meta global_hotkey_accelerator），
-// 不在本表内；本表只管应用内按键。defaultKeys 用展示形（'Ctrl+K' / 'N' / 'Ctrl+1'），
-// 与键帽渲染、meta 存储同一套字符串。顺序即列表顺序。视图导航默认带 Ctrl 修饰键
-// （裸数字键太容易误触 / 撞键）；用户仍可逐行改回裸键。
+// 不在本表内；本表只管应用内按键。defaultKeys 用展示形（'Ctrl+K' / 'N' / 'Ctrl+Alt+T'），
+// 与键帽渲染、meta 存储同一套字符串。顺序即列表顺序。默认表必须形状合法、互不重复，
+// 由 scripts/verify-pure.mjs 守（冲突检测只在改键时跑，管不到默认态）；用户可逐行改键。
 export type AppShortcutId =
   | 'quick-add'
   | 'command-palette'
@@ -31,14 +31,18 @@ export const APP_SHORTCUTS: AppShortcutDef[] = [
   { id: 'quick-add', labelKey: 'shortcut.quickAdd', defaultKeys: 'N' },
   { id: 'command-palette', labelKey: 'shortcut.commandPalette', defaultKeys: 'Ctrl+K' },
   { id: 'undo', labelKey: 'shortcut.undo', defaultKeys: 'Ctrl+Z' },
-  { id: 'view-today', labelKey: 'nav.view.today', defaultKeys: 'Ctrl+1', view: 'today' },
-  { id: 'view-upcoming', labelKey: 'nav.view.upcoming', defaultKeys: 'Ctrl+2', view: 'upcoming' },
-  { id: 'view-calendar', labelKey: 'nav.view.calendar', defaultKeys: 'Ctrl+3', view: 'calendar' },
-  { id: 'view-matrix', labelKey: 'nav.view.matrix', defaultKeys: 'Ctrl+4', view: 'matrix' },
-  { id: 'view-all', labelKey: 'nav.view.all', defaultKeys: 'Ctrl+5', view: 'all' },
-  { id: 'view-completed', labelKey: 'nav.view.completed', defaultKeys: 'Ctrl+6', view: 'completed' },
-  { id: 'view-stats', labelKey: 'nav.view.stats', defaultKeys: 'Ctrl+7', view: 'stats' },
-  { id: 'view-trash', labelKey: 'nav.view.trash', defaultKeys: 'Ctrl+8', view: 'trash' }
+  // 视图导航：Ctrl+Alt 加一个字母，八个视图各占一个、互不重复。T / N / C（今天 /
+  // 接下来 / 日历）沿用桌面待办软件的通行键位，其余按视图英文名取字母。字母要避开
+  // 常见软件默认注册的全局热键（截图、歌词那一类）：全局热键由系统抢先接走，撞上
+  // 的应用内快捷键会静默失效，所以全部任务不用 A、已完成不用 D。默认带修饰键防误触。
+  { id: 'view-today', labelKey: 'nav.view.today', defaultKeys: 'Ctrl+Alt+T', view: 'today' },
+  { id: 'view-upcoming', labelKey: 'nav.view.upcoming', defaultKeys: 'Ctrl+Alt+N', view: 'upcoming' },
+  { id: 'view-calendar', labelKey: 'nav.view.calendar', defaultKeys: 'Ctrl+Alt+C', view: 'calendar' },
+  { id: 'view-matrix', labelKey: 'nav.view.matrix', defaultKeys: 'Ctrl+Alt+Q', view: 'matrix' },
+  { id: 'view-all', labelKey: 'nav.view.all', defaultKeys: 'Ctrl+Alt+E', view: 'all' },
+  { id: 'view-completed', labelKey: 'nav.view.completed', defaultKeys: 'Ctrl+Alt+F', view: 'completed' },
+  { id: 'view-stats', labelKey: 'nav.view.stats', defaultKeys: 'Ctrl+Alt+S', view: 'stats' },
+  { id: 'view-trash', labelKey: 'nav.view.trash', defaultKeys: 'Ctrl+Alt+R', view: 'trash' }
 ]
 
 export const APP_SHORTCUT_IDS = APP_SHORTCUTS.map((s) => s.id)

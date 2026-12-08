@@ -39,6 +39,7 @@ import {
   writeDbSyncStamp
 } from '../db'
 import { refreshCalendarSource } from '../calendarSources'
+import { APP_SHORTCUTS, defaultKeysFor } from '../../shared/shortcuts'
 import { registerIpc, registerTaskCreate } from '../ipc'
 import { getAttachmentsDirectory, addAttachmentData, removeTaskAttachmentDirs } from '../attachments'
 import {
@@ -8190,9 +8191,10 @@ export async function runSmokeTest(): Promise<void> {
       // 全局热键改键（快捷键页列表铅笔 → 内联录制 → 按下即自动应用）：默认组合
       // 被占的机器上也要走得通——先探测挑一个实测空闲候选，走真实 UI 换绑落库。
       // 应用信号 = 录制框消失且全局行键帽变成新组合。收尾先关热键再写默认组合
-      // （关闭态写入不试注册，不受占用影响），最后开回。
+      // （关闭态写入不试注册，不受占用影响），最后开回。候选不与应用内默认键重合：
+      // 全局热键由系统抢先接走，压在应用内快捷键上的组合永远到不了窗口。
       {
-        const probed = probeHotkeyAccelerators(['Ctrl+Alt+T', 'Ctrl+Alt+N', 'Ctrl+Shift+P', 'Alt+Shift+P'])
+        const probed = probeHotkeyAccelerators(['Ctrl+Alt+Y', 'Ctrl+Alt+B', 'Ctrl+Shift+P', 'Alt+Shift+P'])
         const picked = probed.find((item) => item.free)?.accelerator
         const ui = await withSettings('hotkey', null, (settings) =>
           settings.webContents.executeJavaScript(`(async () => {
@@ -8236,27 +8238,52 @@ export async function runSmokeTest(): Promise<void> {
         }
       }
 
-      // 视图导航快捷键（默认 Ctrl+1-8）：非输入态按 Ctrl+数字切视图，侧栏 active 项随之变。
+      // 视图导航快捷键：默认键取自注册表（Ctrl+Alt 加字母），八个视图逐一按各自的默认
+      // 键切过去，侧栏 active 项随之变。按键事件按 defaultKeys 派发，改默认键不用跟改；
+      // 最后一个切回「今天」，测完把视图留在起点。
+      const NAV_LABELS: Record<string, string> = {
+        upcoming: '即将到来',
+        calendar: '日历',
+        matrix: '四象限',
+        all: '全部任务',
+        completed: '已完成',
+        stats: '统计',
+        trash: '回收站',
+        today: '今天'
+      }
+      const navCases = Object.entries(NAV_LABELS).map(([view, label]) => ({
+        keys: APP_SHORTCUTS.find((item) => item.view === view)?.defaultKeys ?? '',
+        label
+      }))
       {
         const nav = await mainWindow?.webContents.executeJavaScript(`(async () => {
           ${pageHelpers}
-          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
           const activeText = () => document.querySelector('.nav-item.active .nav-text')?.textContent ?? '';
-          const press = (digit) => window.dispatchEvent(new KeyboardEvent('keydown', { key: digit, code: 'Digit' + digit, ctrlKey: true, bubbles: true, cancelable: true }));
-          press('2');
-          const upcoming = await waitFor(() => activeText() === '即将到来');
-          press('3');
-          const calendar = await waitFor(() => activeText() === '日历');
-          press('1');
-          const today = await waitFor(() => activeText() === '今天');
-          return { upcoming: Boolean(upcoming), calendar: Boolean(calendar), today: Boolean(today) };
+          const press = (keys) => {
+            const parts = keys.split('+');
+            const main = parts[parts.length - 1];
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            window.dispatchEvent(new KeyboardEvent('keydown', {
+              key: main.toLowerCase(), code: /^[0-9]$/.test(main) ? 'Digit' + main : 'Key' + main,
+              ctrlKey: parts.includes('Ctrl'), altKey: parts.includes('Alt'), shiftKey: parts.includes('Shift'),
+              bubbles: true, cancelable: true
+            }));
+          };
+          const results = [];
+          for (const item of ${JSON.stringify(navCases)}) {
+            press(item.keys);
+            const ok = await waitFor(() => activeText() === item.label);
+            results.push({ keys: item.keys, label: item.label, ok: Boolean(ok) });
+          }
+          return results;
         })()`)
-        shortcutNavigationWorks = nav?.upcoming === true && nav?.calendar === true && nav?.today === true
+        shortcutNavigationWorks =
+          Array.isArray(nav) && nav.length === navCases.length && nav.every((item) => item.ok === true)
         if (!shortcutNavigationWorks) console.error('SHORTCUT_NAV_FAIL', JSON.stringify(nav))
       }
 
-      // 应用内改键（列表铅笔 → 内联录制）：view-today 1→9 落库 + 主窗口 focus 重拉
-      // 后按 9 回今天；冲突检测（view-upcoming 改成 9 应被拒）；收尾还原默认。
+      // 应用内改键（列表铅笔 → 内联录制）：view-today 改成裸键 9 落库 + 主窗口 focus 重拉
+      // 后按 9 回今天；冲突检测（view-upcoming 改成 9 应被拒）；收尾还原注册表默认。
       {
         const ui = await withSettings('hotkey', null, (settings) =>
           settings.webContents.executeJavaScript(`(async () => {
@@ -8289,7 +8316,9 @@ export async function runSmokeTest(): Promise<void> {
           const viaNine = await waitFor(() => document.querySelector('.nav-item.active .nav-text')?.textContent === '今天');
           return { viaNine: Boolean(viaNine) };
         })()`)
-        await mainWindow?.webContents.executeJavaScript(`window.polaris.app.setShortcut('view-today', 'Ctrl+1')`)
+        await mainWindow?.webContents.executeJavaScript(
+          `window.polaris.app.setShortcut('view-today', ${JSON.stringify(defaultKeysFor('view-today'))})`
+        )
         const metaRestored = !(getMeta('app_shortcuts') ?? '').includes('view-today')
         shortcutRebindWorks =
           ui?.rebound === true && ui?.conflictShown === true &&

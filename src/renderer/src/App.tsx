@@ -97,7 +97,7 @@ export default function App() {
   // 更新状态订阅只挂主窗口：提醒窗口不该弹更新框。
   useEffect(() => subscribeUpdateStore(), [])
 
-  // 视图导航快捷键：注册表里带 view 的项（默认 1-8）。输入态与模态期间让位；
+  // 视图导航快捷键：注册表里带 view 的项（默认 Ctrl+Alt 加字母）。输入态与模态期间让位；
   // 绑定变化（overrides）即重挂监听。setView 自身清选中，切视图顺带收起检查器。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
