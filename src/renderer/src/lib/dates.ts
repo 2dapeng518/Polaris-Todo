@@ -75,6 +75,16 @@ export function formatHeaderDate(locale: Locale = DEFAULT_LOCALE): string {
     : format(new Date(), 'M月d日 · EEEE', { locale: zhCN })
 }
 
+/** 本地日键（y-m-d）→「12月8日」/「Dec 8」：统计页跳转的筛选提示用。 */
+export function formatDayKey(day: string, locale: Locale = DEFAULT_LOCALE): string {
+  const [year, month, date] = day.split('-').map(Number)
+  if (!year || !month || !date) return day
+  const value = new Date(year, month - 1, date)
+  return locale === 'en'
+    ? format(value, 'MMM d', { locale: enUS })
+    : format(value, 'M月d日', { locale: zhCN })
+}
+
 function formatStamp(value: string, locale: Locale): string {
   const date = new Date(value)
   if (isToday(date)) {

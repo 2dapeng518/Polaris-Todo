@@ -1,20 +1,67 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useLocale, useT } from '../stores/useLocaleStore'
-import { deriveStats, type StatsRange } from '../lib/stats'
+import { deriveStats, todayDayKey, type StatsRange } from '../lib/stats'
 import { EmptyState } from './EmptyState'
-import { Info } from './Icon'
+import { ChevronRight, Info } from './Icon'
 
 const RANGES: StatsRange[] = [7, 30]
 
+type KpiCardProps = {
+  stat: string
+  label: string
+  value: string | number
+  hint: string
+  /** 有可看的任务时整张卡是按钮，点了跳到「已完成」；没有就是普通卡片。 */
+  onOpen?: () => void
+  openHint?: string
+}
+
+function KpiCard({ stat, label, value, hint, onOpen, openHint }: KpiCardProps) {
+  const body = (
+    <>
+      <span className="stats-kpi-label">
+        <span>{label}</span>
+        {onOpen && <ChevronRight size={12} className="stats-kpi-chevron" aria-hidden="true" />}
+      </span>
+      <strong className="stats-kpi-value">{value}</strong>
+      <span className="stats-kpi-hint">{hint}</span>
+    </>
+  )
+  if (!onOpen) {
+    return (
+      <div className="stats-kpi" data-stat={stat}>
+        {body}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="stats-kpi is-link"
+      data-stat={stat}
+      title={openHint}
+      onClick={onOpen}
+    >
+      {body}
+    </button>
+  )
+}
+
+// 统计页的每个数字背后都是一批任务：卡片、趋势图的每一天、项目分布的每一行
+// 都能点进「已完成」并带上筛选，口径见 lib/stats.ts 的 matchesCompletedDrill。
 export function StatsView() {
   const t = useT()
   const locale = useLocale()
   const tasks = useTaskStore((state) => state.tasks)
   const projects = useTaskStore((state) => state.projects)
+  const openCompleted = useTaskStore((state) => state.openCompleted)
+  const setView = useTaskStore((state) => state.setView)
   const [range, setRange] = useState<StatsRange>(7)
   // 统计页可能长时间开着：跨过午夜后「今日」不能还是昨天。
   const [now, setNow] = useState(() => new Date())
+  // 趋势图里指针或焦点所在的那一天：只用来高亮 30 天折线上的点。
+  const [activeDay, setActiveDay] = useState<number | null>(null)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
@@ -55,34 +102,49 @@ export function StatsView() {
   return (
     <div className="stats-view">
       <div className="stats-kpis" role="group" aria-label={t('stats.kpis')}>
-        <div className="stats-kpi" data-stat="today">
-          <span className="stats-kpi-label">{t('stats.today')}</span>
-          <strong className="stats-kpi-value">{stats.todayDone}</strong>
-          <span className="stats-kpi-hint">{t('stats.todayHint')}</span>
-        </div>
-        <div className="stats-kpi" data-stat="week">
-          <span className="stats-kpi-label">{t('stats.week')}</span>
-          <strong className="stats-kpi-value">{stats.weekDone}</strong>
-          <span className="stats-kpi-hint">{t('stats.weekHint')}</span>
-        </div>
-        <div className="stats-kpi" data-stat="total">
-          <span className="stats-kpi-label">{t('stats.total')}</span>
-          <strong className="stats-kpi-value">{stats.totalDone}</strong>
-          <span className="stats-kpi-hint">
-            {stats.untimed > 0
+        <KpiCard
+          stat="today"
+          label={t('stats.today')}
+          value={stats.todayDone}
+          hint={t('stats.todayHint')}
+          openHint={t('stats.drillHintToday')}
+          onOpen={
+            stats.todayDone > 0
+              ? () => openCompleted({ kind: 'day', day: todayDayKey(now) })
+              : undefined
+          }
+        />
+        <KpiCard
+          stat="week"
+          label={t('stats.week')}
+          value={stats.weekDone}
+          hint={t('stats.weekHint')}
+          openHint={t('stats.drillHintWeek')}
+          onOpen={stats.weekDone > 0 ? () => openCompleted({ kind: 'week' }) : undefined}
+        />
+        <KpiCard
+          stat="total"
+          label={t('stats.total')}
+          value={stats.totalDone}
+          hint={
+            stats.untimed > 0
               ? t('stats.untimedHint', { count: stats.untimed })
-              : t('stats.allTimed')}
-          </span>
-        </div>
-        <div className="stats-kpi" data-stat="ontime">
-          <span className="stats-kpi-label">{t('stats.onTime')}</span>
-          <strong className="stats-kpi-value">{rateText}</strong>
-          <span className="stats-kpi-hint">
-            {stats.dueCount === 0
+              : t('stats.allTimed')
+          }
+          openHint={t('stats.drillHintTotal')}
+          onOpen={() => setView('completed')}
+        />
+        {/* 按时完成率没有对应的筛选，跳过去数字对不上：保持普通卡片。 */}
+        <KpiCard
+          stat="ontime"
+          label={t('stats.onTime')}
+          value={rateText}
+          hint={
+            stats.dueCount === 0
               ? t('stats.noDue')
-              : t('stats.onTimeHint', { done: stats.onTimeCount, due: stats.dueCount })}
-          </span>
-        </div>
+              : t('stats.onTimeHint', { done: stats.onTimeCount, due: stats.dueCount })
+          }
+        />
       </div>
 
       <section className="stats-panel" aria-labelledby="stats-trend-heading">
@@ -98,7 +160,10 @@ export function StatsView() {
                 type="button"
                 className={range === value ? 'active' : ''}
                 aria-pressed={range === value}
-                onClick={() => setRange(value)}
+                onClick={() => {
+                  setRange(value)
+                  setActiveDay(null)
+                }}
               >
                 {t('stats.rangeDays', { days: value })}
               </button>
@@ -132,10 +197,12 @@ export function StatsView() {
                     <path className="stats-line-area" d={areaPath} />
                     <path className="stats-line-path" d={linePath} />
                   </svg>
-                  {linePoints.map((point) => (
+                  {linePoints.map((point, index) => (
                     <span
                       key={point.day.key}
-                      className={`stats-line-dot${point.day.count === 0 ? ' is-zero' : ''}`}
+                      className={`stats-line-dot${point.day.count === 0 ? ' is-zero' : ''}${
+                        activeDay === index ? ' is-active' : ''
+                      }`}
                       style={{
                         left: `${point.x}%`,
                         bottom: `${(point.day.count / axisMax) * 100}%`
@@ -165,11 +232,7 @@ export function StatsView() {
                   {stats.trend.map((day, index) => {
                     const percent = (day.count / axisMax) * 100
                     return (
-                      <div
-                        className="stats-bar-col"
-                        key={day.key}
-                        title={t('stats.barTitle', { label: day.label, count: day.count })}
-                      >
+                      <div className="stats-bar-col" key={day.key}>
                         {day.count > 0 && (
                           <span
                             className="stats-bar-value"
@@ -193,6 +256,30 @@ export function StatsView() {
                   })}
                 </div>
               )}
+
+              {/* 透明的按日点击层：盖在柱子和折线上面，每一天一整列都是点击范围。
+                  没有完成记录的日子不可点——跳过去也是空的。 */}
+              <div className="stats-hits">
+                {stats.trend.map((day, index) => (
+                  <button
+                    key={day.key}
+                    type="button"
+                    className="stats-hit"
+                    style={{
+                      left: `${(index / stats.trend.length) * 100}%`,
+                      width: `${100 / stats.trend.length}%`
+                    }}
+                    disabled={day.count === 0}
+                    title={t('stats.barTitle', { label: day.label, count: day.count })}
+                    aria-label={t('stats.drillHintDay', { date: day.label })}
+                    onMouseEnter={() => setActiveDay(index)}
+                    onMouseLeave={() => setActiveDay(null)}
+                    onFocus={() => setActiveDay(index)}
+                    onBlur={() => setActiveDay(null)}
+                    onClick={() => openCompleted({ kind: 'day', day: day.key })}
+                  />
+                ))}
+              </div>
 
               {stats.trendTotal === 0 && (
                 <div className="stats-zero">
@@ -273,11 +360,14 @@ export function StatsView() {
           {stats.distribution.map((slice) => {
             const percent = Math.round((slice.count / stats.totalDone) * 100)
             return (
-              <div
-                className="stats-dist-row"
+              <button
+                type="button"
+                className="stats-dist-row is-link"
                 key={slice.id ?? 'none'}
                 data-dist={slice.id ?? 'none'}
                 data-count={slice.count}
+                title={t('stats.drillHintProject', { name: slice.name })}
+                onClick={() => openCompleted({ kind: 'project', projectId: slice.id })}
               >
                 <span className="stats-dist-name">
                   <span
@@ -299,7 +389,8 @@ export function StatsView() {
                 <span className="stats-dist-count">
                   {slice.count} · {percent}%
                 </span>
-              </div>
+                <ChevronRight size={12} className="stats-dist-chevron" aria-hidden="true" />
+              </button>
             )
           })}
         </div>

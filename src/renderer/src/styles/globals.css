@@ -1368,6 +1368,53 @@ textarea {
   white-space: nowrap;
 }
 
+/* 统计页点进来的筛选提示：落在副标题那一行，不另造胶囊（胶囊只属于标签）。
+   清除按钮绝对定位，不撑高这一行，清除前后标题不跳动。 */
+.view-drill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-right: var(--control-sm);
+  overflow: visible;
+  color: var(--text-secondary);
+  letter-spacing: 0;
+}
+
+.view-drill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-drill-clear {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-tertiary);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.view-drill-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.view-drill-clear:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 1px;
+}
+
 .view-title {
   margin: 0;
   overflow: hidden;
@@ -11235,13 +11282,48 @@ button.calendar-daynum:hover {
   border-radius: var(--radius-card);
   background: var(--surface-1);
   box-shadow: var(--shadow-1);
+  text-align: left;
 }
 
 .stats-kpi-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--text-tertiary);
   font-size: var(--type-compact);
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+/* 可点的卡片：数字背后是任务，点进「已完成」。悬停只铺一层表面色，不补描边；
+   标签行右端的箭头常驻但很淡，悬停时亮起并右移。 */
+.stats-kpi.is-link {
+  position: relative;
+  cursor: pointer;
+  transition: box-shadow 0.16s var(--ease-out);
+}
+
+.stats-kpi.is-link:hover {
+  box-shadow: var(--shadow-1), inset 0 0 0 999px var(--hover);
+}
+
+.stats-kpi.is-link:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+.stats-kpi-chevron {
+  flex: none;
+  color: var(--text-tertiary);
+  opacity: 0.55;
+  transition: transform 0.16s var(--ease-out), opacity 0.16s var(--ease-out);
+}
+
+.stats-kpi.is-link:hover .stats-kpi-chevron,
+.stats-kpi.is-link:focus-visible .stats-kpi-chevron {
+  opacity: 1;
+  transform: translateX(2px);
 }
 
 .stats-kpi-value {
@@ -11392,10 +11474,6 @@ button.calendar-daynum:hover {
   border-radius: 4px;
 }
 
-.stats-bar-col:hover {
-  background: var(--hover);
-}
-
 .stats-bar {
   width: 100%;
   max-width: 44px;
@@ -11487,6 +11565,49 @@ button.calendar-daynum:hover {
   font-variant-numeric: tabular-nums;
   line-height: 1;
   pointer-events: none;
+}
+
+/* 透明的按日点击层：盖在柱子与折线上面，每一天一整列都是点击范围。悬停时
+   整列铺一层表面色，30 天折线上对应的圆点放大；没有记录的日子不可点。 */
+.stats-hits {
+  position: absolute;
+  top: 18px;
+  right: 2px;
+  bottom: 0;
+  left: 2px;
+}
+
+.stats-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.stats-hit:not(:disabled):hover {
+  background: var(--hover);
+}
+
+.stats-hit:disabled {
+  cursor: default;
+}
+
+.stats-hit:focus-visible {
+  background: var(--hover);
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+
+.stats-line-dot {
+  transition: transform 0.12s var(--ease-out);
+}
+
+.stats-line-dot.is-active {
+  transform: translate(-50%, 50%) scale(1.8);
 }
 
 /* 区间内完全没有完成记录：不要只留一排 3px 灰柱。 */
@@ -11656,16 +11777,46 @@ button.calendar-daynum:hover {
   margin-top: 1px;
 }
 
+/* 项目分布的每一行都是按钮：点了进「已完成」只看这个项目。行自带 5px 上下
+   内边距并整体向外扩 8px，内容的对齐位置与改造前一致。 */
 .stats-dist {
   display: grid;
-  gap: 10px;
+  margin: 0 -8px;
 }
 
 .stats-dist-row {
   display: grid;
-  grid-template-columns: minmax(84px, 132px) 1fr auto;
+  grid-template-columns: minmax(84px, 132px) 1fr auto auto;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  text-align: left;
+}
+
+.stats-dist-row:hover {
+  background: var(--hover);
+}
+
+.stats-dist-row:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
+}
+
+.stats-dist-chevron {
+  flex: none;
+  color: var(--text-tertiary);
+  opacity: 0.55;
+  transition: opacity 0.16s var(--ease-out);
+}
+
+.stats-dist-row:hover .stats-dist-chevron,
+.stats-dist-row:focus-visible .stats-dist-chevron {
+  opacity: 1;
 }
 
 .stats-dist-name {

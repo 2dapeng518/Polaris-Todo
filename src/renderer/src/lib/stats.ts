@@ -37,6 +37,18 @@ function startOfToday(now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
+/** 今天在趋势图里的日键；统计页的「今日完成」点进来就用它筛选。 */
+export function todayDayKey(now: Date): string {
+  return dayKey(now)
+}
+
+// 「本周」从周一起算到今天结束：周日 getDay() = 0，退 6 天；周一退 0 天。
+function weekWindow(now: Date): { start: number; end: number } {
+  const today = startOfToday(now)
+  const monday = addDays(today, -((now.getDay() + 6) % 7))
+  return { start: monday.getTime(), end: addDays(today, 1).getTime() }
+}
+
 // 用本地年月日构造而不是加减毫秒：DST 切换日不是 24 小时。
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
@@ -51,10 +63,41 @@ function dayLabel(date: Date): string {
 }
 
 // completedAt 是 ISO UTC 字符串；按浏览器本地日分组是渲染层的职责。
-function completedTime(task: Task): number | null {
+function completedTime(task: Pick<Task, 'completed' | 'completedAt'>): number | null {
   if (!task.completed || !task.completedAt) return null
   const time = Date.parse(task.completedAt)
   return Number.isFinite(time) ? time : null
+}
+
+// 项目可能已被删除而任务还留着 projectId：按无项目口径归并，key 也用 null。
+function projectSliceKey(task: Pick<Task, 'projectId'>, projects: Project[]): string | null {
+  return task.projectId && projects.some((item) => item.id === task.projectId)
+    ? task.projectId
+    : null
+}
+
+/** 统计页的数字点进来时带的筛选，只作用于「已完成」视图。 */
+export type CompletedDrill =
+  // 本地日键，与 TrendDay.key 同形。
+  | { kind: 'day'; day: string }
+  // 周一到今天。
+  | { kind: 'week' }
+  // null 代表「无项目」，与 ProjectSlice.id 同口径。
+  | { kind: 'project'; projectId: string | null }
+
+/** 口径必须和 deriveStats 一致：跳过去看到的条数要等于统计页上的数字。 */
+export function matchesCompletedDrill(
+  task: Pick<Task, 'completed' | 'completedAt' | 'projectId'>,
+  drill: CompletedDrill,
+  projects: Project[],
+  now: Date
+): boolean {
+  if (drill.kind === 'project') return projectSliceKey(task, projects) === drill.projectId
+  const time = completedTime(task)
+  if (time === null) return false
+  if (drill.kind === 'day') return dayKey(new Date(time)) === drill.day
+  const week = weekWindow(now)
+  return time >= week.start && time < week.end
 }
 
 export function deriveStats(
@@ -65,12 +108,9 @@ export function deriveStats(
   locale: Locale = 'zh-CN'
 ): StatsSnapshot {
   const today = startOfToday(now)
-  const tomorrow = addDays(today, 1)
   const todayStart = today.getTime()
-  const tomorrowStart = tomorrow.getTime()
-  // 周一起算：周日 getDay() = 0，退 6 天；周一退 0 天。
-  const monday = addDays(today, -((now.getDay() + 6) % 7))
-  const weekStart = monday.getTime()
+  const tomorrowStart = addDays(today, 1).getTime()
+  const weekStart = weekWindow(now).start
 
   const trendStart = addDays(today, -(range - 1))
   const trendBuckets = new Map<string, TrendDay>()
@@ -91,11 +131,8 @@ export function deriveStats(
     if (!task.completed) continue
     totalDone += 1
 
-    const project = task.projectId
-      ? projects.find((item) => item.id === task.projectId)
-      : undefined
-    // 项目可能已被删除而任务还留着 projectId：按无项目口径归并，key 也用 null。
-    const sliceKey = project?.id ?? null
+    const sliceKey = projectSliceKey(task, projects)
+    const project = sliceKey ? projects.find((item) => item.id === sliceKey) : undefined
     const slice = distribution.get(sliceKey) ?? {
       id: sliceKey,
       name: project?.name ?? translate(locale, 'detail.noProject'),

@@ -10,6 +10,7 @@ import type {
   UpdateTaskResult
 } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
+import type { CompletedDrill } from '../lib/stats'
 import { runTaskSelectGuard } from '../lib/taskSelectGuard'
 
 type TaskPatch = Omit<UpdateTaskInput, 'id'>
@@ -100,6 +101,8 @@ type TaskState = {
   // 标签与项目筛选互斥：两者都是「某个维度下的一组任务」，叠加会让标题、
   // 空态和计数都无法用一句话说清。选中任一筛选即切到「全部任务」。
   tagFilter: string | null
+  /** 统计页的数字点进来时带的筛选：只作用于「已完成」视图，切视图即清空。 */
+  completedDrill: CompletedDrill | null
   selectedTaskId: string | null
   paletteOpen: boolean
   loading: boolean
@@ -125,6 +128,10 @@ type TaskState = {
   setView: (view: AppView) => void
   setProjectFilter: (projectId: string | null) => void
   setTagFilter: (tagId: string | null) => void
+  /** 统计页的数字点进来：切到「已完成」并带上筛选。 */
+  openCompleted: (drill: CompletedDrill) => void
+  /** 清掉统计页带来的筛选，留在「已完成」看全部。 */
+  clearCompletedDrill: () => void
   createTag: (name: string) => Promise<Tag>
   removeTag: (id: string) => Promise<void>
   selectTask: (id: string | null) => Promise<void>
@@ -250,6 +257,7 @@ export const useTaskStore = create<TaskState>((set, get) => {  // load 序号：
   view: 'today',
   projectFilter: null,
   tagFilter: null,
+  completedDrill: null,
   selectedTaskId: null,
   paletteOpen: false,
   loading: true,
@@ -517,6 +525,7 @@ export const useTaskStore = create<TaskState>((set, get) => {  // load 序号：
       view,
       projectFilter: null,
       tagFilter: null,
+      completedDrill: null,
       // 进回收站关闭检查器：软删行没有详情，留着选中只会让第三列空转。
       // 统计页是整幅图表，检查器没有并排的空间。
       selectedTaskId: view === 'trash' || view === 'stats' || view === 'matrix' || view === 'calendar' ? null : state.selectedTaskId,
@@ -527,9 +536,24 @@ export const useTaskStore = create<TaskState>((set, get) => {  // load 序号：
   },
 
   setProjectFilter: (projectFilter) =>
-    set({ projectFilter, tagFilter: null, view: 'all' }),
+    set({ projectFilter, tagFilter: null, completedDrill: null, view: 'all' }),
 
-  setTagFilter: (tagFilter) => set({ tagFilter, projectFilter: null, view: 'all' }),
+  setTagFilter: (tagFilter) =>
+    set({ tagFilter, projectFilter: null, completedDrill: null, view: 'all' }),
+
+  // 统计页的跳转不走 setView：setView 会把筛选清掉。这里的筛选与项目/标签
+  // 筛选互斥，语义才一句话说得清（「某一天完成的」或「某个项目完成的」）。
+  openCompleted: (completedDrill) =>
+    set({
+      view: 'completed',
+      projectFilter: null,
+      tagFilter: null,
+      completedDrill,
+      selectedTaskId: null,
+      trashConfirm: null
+    }),
+
+  clearCompletedDrill: () => set({ completedDrill: null }),
 
   createTag: async (name) => {
     try {
@@ -611,7 +635,7 @@ export const useTaskStore = create<TaskState>((set, get) => {  // load 序号：
     }
     // 选中活任务总是离开回收站（面板任务搜索是唯一入口）。
     if (selectedTaskId && get().view === 'trash') {
-      set({ view: 'all', projectFilter: null, trashConfirm: null })
+      set({ view: 'all', projectFilter: null, completedDrill: null, trashConfirm: null })
     }
     set({ selectedTaskId })
   },

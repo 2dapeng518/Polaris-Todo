@@ -3131,6 +3131,10 @@ export async function runSmokeTest(): Promise<void> {
         let thirty = false;
         let backSeven = false;
         let chartA11y = false;
+        let drillDay = false;
+        let drillCleared = false;
+        let drillProject = false;
+        let drillWeek = false;
         try {
           await addDone('冒烟统计 按时', 3600000, project.id);
           await addDone('冒烟统计 逾期', -3600000, project.id);
@@ -3172,6 +3176,41 @@ export async function runSmokeTest(): Promise<void> {
             (await waitFor(() => document.querySelectorAll('.stats-chart[data-range="7"] .stats-bar-col').length === 7)) &&
             dataRows() === 7
           chartA11y = sevenA11y && thirty && backSeven
+          // 点数字跳转：趋势图今天那一列 → 「已完成」只留今天完成的 4 条，标题处出现
+          // 可清除的筛选提示，完成区直接展开；清除后回到全部 5 条。项目分布的行与
+          // 「本周完成」卡片同理，跳过去的条数必须等于统计页上的数字。
+          const doneRows = () => document.querySelectorAll('#completed-task-list [data-task-id]').length;
+          const drillLabel = () => (document.querySelector('.view-drill-label') || {}).textContent || '';
+          const viewTitle = () => ((document.querySelector('.view-title') || {}).textContent || '').trim();
+          const goStats = () => {
+            [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('统计')).click();
+            return waitFor(() => viewTitle() === '统计');
+          };
+          const clearDrill = () => {
+            document.querySelector('.view-drill-clear').click();
+            return waitFor(() => doneRows() === 5 && !document.querySelector('.view-drill'));
+          };
+          document.querySelector('.stats-chart .stats-hit:last-child').click();
+          drillDay =
+            Boolean(await waitFor(() => viewTitle() === '已完成' && doneRows() === 4)) &&
+            drillLabel().includes('今天') &&
+            drillLabel().includes('4 项') &&
+            document.querySelector('.completed-toggle')?.getAttribute('aria-expanded') === 'true';
+          drillCleared = Boolean(await clearDrill());
+          await goStats();
+          document.querySelector('.stats-dist-row[data-dist="' + project.id + '"]').click();
+          drillProject =
+            Boolean(await waitFor(() => viewTitle() === '已完成' && doneRows() === 2)) &&
+            drillLabel().includes('冒烟统计项目') &&
+            drillLabel().includes('2 项');
+          await clearDrill();
+          await goStats();
+          document.querySelector('.stats-kpi[data-stat="week"]').click();
+          drillWeek =
+            Boolean(await waitFor(() => viewTitle() === '已完成' && doneRows() === 4)) &&
+            drillLabel().includes('本周');
+          await clearDrill();
+          await goStats();
         } finally {
           for (const t of (await window.polaris.tasks.list()).filter((task) => task.title.startsWith('冒烟统计'))) {
             await window.polaris.tasks.remove(t.id);
@@ -3182,11 +3221,26 @@ export async function runSmokeTest(): Promise<void> {
           await window.polaris.projects.remove(project.id);
           window.dispatchEvent(new Event('focus'));
         }
-        return { firstPass, thirty, backSeven, chartA11y };
-      })()`)) as { firstPass: boolean; thirty: boolean; backSeven: boolean; chartA11y: boolean } | null
+        return { firstPass, thirty, backSeven, chartA11y, drillDay, drillCleared, drillProject, drillWeek };
+      })()`)) as {
+      firstPass: boolean
+      thirty: boolean
+      backSeven: boolean
+      chartA11y: boolean
+      drillDay: boolean
+      drillCleared: boolean
+      drillProject: boolean
+      drillWeek: boolean
+    } | null
     const statsNumbersCorrect = statsResult?.firstPass === true
     const statsRangeToggle = statsResult?.thirty === true && statsResult?.backSeven === true
     const statsChartA11y = statsResult?.chartA11y === true
+    const statsDrilldownWorks =
+      statsResult?.drillDay === true &&
+      statsResult?.drillCleared === true &&
+      statsResult?.drillProject === true &&
+      statsResult?.drillWeek === true
+    if (!statsDrilldownWorks) console.error('STATS_DRILLDOWN_FAIL', JSON.stringify(statsResult))
     if (!statsChartA11y) console.error('STATS_CHART_A11Y_FAIL', JSON.stringify(statsResult))
 
     // 项目管理闭环：UI 改名 → 任务仍映射；UI 删除（确认弹窗）→ 任务归「无项目」（外键 SET NULL）。
@@ -9322,6 +9376,7 @@ export async function runSmokeTest(): Promise<void> {
       statsNumbersCorrect: statsNumbersCorrect === true,
       statsRangeToggle: statsRangeToggle === true,
       statsChartA11y: statsChartA11y === true,
+      statsDrilldownWorks: statsDrilldownWorks === true,
       projectManageWorks: projectManageWorks === true,
       completedAtShown: completedAtShown === true,
       reminderSnoozeWorks: reminderSnoozeWorks === true,
@@ -9472,6 +9527,7 @@ export async function runSmokeTest(): Promise<void> {
           statsNumbersCorrect,
           statsRangeToggle,
           statsChartA11y,
+          statsDrilldownWorks,
           projectManageWorks,
           completedAtShown,
           reminderSnoozeWorks,

@@ -3,15 +3,18 @@
 // 生产包不含本目录任何代码。窗口句柄经 HarnessContext 注入，不反向引用 index.ts。
 
 import { app } from 'electron'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { isAbsolute, join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
 import { createSplashWindow } from '../splash'
 import { THEME_ORDER } from '../../shared/themes'
+import { importBackup, listProjects } from '../db'
 import { checkRemindersNow, dismissReminder, getReminderWindow } from '../reminders'
 import { setMcpEnabled } from '../mcp'
 import { getCurrentLocale } from '../locale'
 import { getWidgetState, getWidgetWindow, setWidgetEnabled } from '../widgetWindow'
 import type { SettingsSection } from '../../shared/settings'
+import type { BackupTask } from '../../shared/types'
 import { harnessContext } from './context'
 import { settledFrames, waitForCondition } from './util'
 import { closeSettingsAndSettle, openSettingsFor, showSettingsSection } from './settings'
@@ -36,6 +39,103 @@ function shotEn(): boolean {
   return getCurrentLocale() === 'en'
 }
 
+// 统计页截图的数据：0.49 起首启示例是十步操作指引，没有已完成任务，直接拍
+// 只会得到空态。经备份导入造一批跨日完成的行（completedAt 可以是任意过去
+// 时刻），挂在示例自带的两个项目上：7 天完成数从早到晚 1/2/3/0/2/4/5，共
+// 17 项，其中 2 项逾期完成。拍完由调用方软删再硬删清场。
+const STATS_SHOT_COUNTS = [1, 2, 3, 0, 2, 4, 5] as const
+const STATS_SHOT_TOTAL = STATS_SHOT_COUNTS.reduce((sum: number, count) => sum + count, 0)
+
+function seedStatsShot(): string[] {
+  const titles = shotEn()
+    ? [
+        'Write the weekly report',
+        'Reply to client emails',
+        'Morning run, 5 km',
+        'Read for 30 minutes',
+        'Update the project plan',
+        'Book a health check',
+        'Pay the utility bills',
+        'Review the monthly budget',
+        'Tidy up the desk',
+        'Call home',
+        'Back up computer files',
+        'Study one English lesson',
+        'Prune the balcony plants',
+        'Write a shopping list',
+        'Take product notes',
+        'Clean the kitchen',
+        'Plan next week'
+      ]
+    : [
+        '整理本周周报',
+        '回复客户邮件',
+        '晨跑五公里',
+        '读书三十分钟',
+        '更新项目计划',
+        '预约年度体检',
+        '缴纳水电燃气费',
+        '复盘上月开支',
+        '整理书桌',
+        '给家里打个电话',
+        '备份电脑文件',
+        '学一节英语课',
+        '修剪阳台的植物',
+        '列一张购物清单',
+        '写产品笔记',
+        '打扫厨房',
+        '规划下周安排'
+      ]
+  const projects = listProjects()
+  const polaris = projects.find((project) => project.name === 'Polaris') ?? projects[0]
+  const personal = projects.find((project) => project !== polaris) ?? projects[1]
+  const now = Date.now()
+  const midnight = new Date().setHours(0, 0, 0, 0)
+  const tasks: BackupTask[] = []
+  let index = 0
+  STATS_SHOT_COUNTS.forEach((count, position) => {
+    const daysAgo = STATS_SHOT_COUNTS.length - 1 - position
+    for (let i = 0; i < count; i += 1) {
+      // 当天那几项取「几分钟前」往前排，并夹在零点之后，免得刚过午夜就落到昨天。
+      const completedAt =
+        daysAgo === 0
+          ? Math.max(midnight + 60000, now - (count - i) * 7 * 60000)
+          : midnight - daysAgo * 86400000 + (9 + ((index * 3) % 9)) * 3600000
+      const stamp = new Date(completedAt).toISOString()
+      const late = index === 3 || index === 10
+      tasks.push({
+        id: randomUUID(),
+        title: titles[index],
+        notes: '',
+        completed: true,
+        completedAt: stamp,
+        dueAt: new Date(completedAt + (late ? -2 : 1) * 3600000).toISOString(),
+        startAt: null,
+        endAt: null,
+        allDay: false,
+        remindAt: null,
+        remindedAt: null,
+        recurrenceRule: null,
+        recurrenceAnchor: 'due',
+        // 第 7、14 项不挂项目，让「无项目」那一行也入镜。
+        projectId:
+          index === 6 || index === 13
+            ? null
+            : index % 2 === 0
+              ? (polaris?.id ?? null)
+              : (personal?.id ?? null),
+        priority: index % 3,
+        createdAt: new Date(completedAt - 3 * 86400000).toISOString(),
+        updatedAt: stamp,
+        deletedAt: null
+      })
+      index += 1
+    }
+  })
+  importBackup({ projects: [], tasks })
+  return tasks.map((task) => task.id)
+}
+
 async function captureTo(filename: string): Promise<void> {
   const { mainWindow } = harnessContext()
   if (!mainWindow) return
@@ -46,7 +146,7 @@ async function captureTo(filename: string): Promise<void> {
   mainWindow.focus()
   await settledFrames(mainWindow.webContents)
   const image = await mainWindow.webContents.capturePage()
-  await writeFile(join(process.cwd(), filename), image.toPNG())
+  await writeFile(isAbsolute(filename) ? filename : join(process.cwd(), filename), image.toPNG())
 }
 
 // 设置窗口各页的截图模式（light- 前缀变体同理）：设置是独立的子窗口，
@@ -863,14 +963,44 @@ export async function captureDemo(mode: string): Promise<void> {
         await captureCalendarScreenshot('screenshot-calendar.png')
       }
     } else if (mode === 'matrix' || mode === 'stats') {
-      // 四象限与统计直接用首启示例数据：八条教学示例恰好落满四个象限，
-      // 统计有今日完成与项目分布，不需要额外种子。
+      // 四象限直接用首启示例数据，不需要额外种子；统计要先造一批完成数据
+      // （见 seedStatsShot），直接写进 README 引用的 screenshots/[en/]stats.png。
       const labels = mode === 'matrix' ? ['四象限', 'Matrix'] : ['统计', 'Statistics']
+      const seeded = mode === 'stats' ? seedStatsShot() : []
+      if (seeded.length > 0) {
+        // 备份导入已经推高写修订号：派发一次 focus 让渲染层重拉任务。
+        await mainWindow.webContents.executeJavaScript(
+          `window.dispatchEvent(new Event('focus'))`
+        )
+      }
       await mainWindow.webContents.executeJavaScript(
         `${findByText('.nav-item', labels)}?.click()`
       )
-      await new Promise((resolve) => setTimeout(resolve, 700))
-      await captureTo(`screenshot-${mode}.png`)
+      if (seeded.length > 0) {
+        await waitForCondition(() =>
+          mainWindow.webContents.executeJavaScript(
+            `document.querySelector('.stats-kpi[data-stat="total"] .stats-kpi-value')?.textContent?.trim() === ${JSON.stringify(String(STATS_SHOT_TOTAL))}`
+          )
+        )
+        // 等柱子的入场动画走完；指针停在标题栏上，别把第一行照成 hover 态。
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        mainWindow.webContents.sendInputEvent({ type: 'mouseMove', x: 4, y: 4 })
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 700))
+      }
+      await captureTo(
+        mode === 'stats'
+          ? join(process.cwd(), 'screenshots', ...(shotEn() ? ['en'] : []), 'stats.png')
+          : `screenshot-${mode}.png`
+      )
+      if (seeded.length > 0) {
+        await mainWindow.webContents.executeJavaScript(`(async () => {
+          for (const id of ${JSON.stringify(seeded)}) {
+            try { await window.polaris.tasks.remove(id); } catch {}
+            try { await window.polaris.tasks.deleteForever(id); } catch {}
+          }
+        })()`).catch(() => {})
+      }
     } else if (mode === 'narrow') {
       mainWindow.setSize(1100, 800)
       await new Promise((resolve) => setTimeout(resolve, 500))

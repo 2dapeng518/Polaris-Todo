@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { ChevronRight, Plus, Search, Trash2 } from './Icon'
+import { ChevronRight, Plus, Search, Trash2, X } from './Icon'
 import type { AppView, Task } from '@shared/types'
 import type { MessageKey } from '@shared/i18n'
 import { TRASH_RETENTION_DAYS } from '@shared/retention'
@@ -25,7 +25,8 @@ import { TrashItem } from './TrashItem'
 import { TaskSortMenu, TaskViewSettingsMenu } from './TaskViewMenus'
 import { compareTasksForView } from '../lib/taskSort'
 import { useViewPrefsStore } from '../stores/useViewPrefsStore'
-import { formatHeaderDate, taskTimeBucket } from '../lib/dates'
+import { formatDayKey, formatHeaderDate, taskTimeBucket } from '../lib/dates'
+import { matchesCompletedDrill, todayDayKey } from '../lib/stats'
 
 const VIEW_TITLES: Record<AppView, MessageKey> = {
   today: 'nav.view.today',
@@ -62,6 +63,8 @@ export function TaskView() {
   const view = useTaskStore((state) => state.view)
   const projectFilter = useTaskStore((state) => state.projectFilter)
   const tagFilter = useTaskStore((state) => state.tagFilter)
+  const completedDrill = useTaskStore((state) => state.completedDrill)
+  const clearCompletedDrill = useTaskStore((state) => state.clearCompletedDrill)
   const tags = useTaskStore((state) => state.tags)
   const setView = useTaskStore((state) => state.setView)
   const setPaletteOpen = useTaskStore((state) => state.setPaletteOpen)
@@ -170,6 +173,10 @@ export function TaskView() {
     setTodoCollapsed(false)
     setNoDueCollapsed(false)
   }, [view, projectFilter, tagFilter])
+  // 从统计页带着筛选点进来时完成区直接展开：筛出来的这些就是要看的内容。
+  useEffect(() => {
+    if (completedDrill) setCompletedExpanded(true)
+  }, [completedDrill])
 
   useEffect(() => {
     const focusQuickAdd = (event: Event) => {
@@ -238,9 +245,18 @@ export function TaskView() {
     const inProject = (task: Task) =>
       (!projectFilter || task.projectId === projectFilter) &&
       (!tagFilter || task.tags.some((tag) => tag.id === tagFilter))
+    // 统计页点进来的筛选只收窄「已完成」视图的完成区，口径与统计页一致。
+    // nowTick 只是分钟级的重渲染信号，真实时刻要另外取。
+    const drillNow = new Date()
+    const inDrill = (task: Task) =>
+      view !== 'completed' ||
+      !completedDrill ||
+      matchesCompletedDrill(task, completedDrill, projects, drillNow)
 
     const active = tasks.filter((task) => !task.completed && inProject(task))
-    const completedTasks = tasks.filter((task) => task.completed && inProject(task))
+    const completedTasks = tasks.filter(
+      (task) => task.completed && inProject(task) && inDrill(task)
+    )
 
     const todayActive = tasks.filter(
       (task) => !task.completed && taskTimeBucket(task) === 'today'
@@ -319,7 +335,7 @@ export function TaskView() {
       totalToday: todayActive.length + todayDone.length,
       doneToday: todayDone.length
     }
-  }, [tasks, trashedTasks, view, projectFilter, tagFilter, nowTick, sortKey, showNoDue])
+  }, [tasks, trashedTasks, view, projectFilter, tagFilter, completedDrill, projects, nowTick, sortKey, showNoDue])
 
   // 「已完成」视图本身就是看完成项的地方：全局的显示开关在那里不该把
   // 唯一列表藏掉，否则侧栏角标仍有数字、页面却报「还没有完成的任务」。
@@ -396,10 +412,26 @@ export function TaskView() {
     : undefined
   const tagName = tagFilter ? tags.find((tag) => tag.id === tagFilter)?.name : undefined
   const title = projectName ?? (tagName ? `#${tagName}` : t(VIEW_TITLES[view]))
+  // 统计页带来的筛选落在副标题那一行：说明「现在看的是哪些」，旁边给一枚清除。
+  const drillText = useMemo(() => {
+    if (view !== 'completed' || !completedDrill) return ''
+    const count = completed.length
+    if (completedDrill.kind === 'project') {
+      const name = completedDrill.projectId
+        ? projects.find((project) => project.id === completedDrill.projectId)?.name
+        : undefined
+      return t('stats.drillProject', { name: name ?? t('detail.noProject'), count })
+    }
+    if (completedDrill.kind === 'week') return t('stats.drillWeek', { count })
+    return completedDrill.day === todayDayKey(new Date())
+      ? t('stats.drillToday', { count })
+      : t('stats.drillDay', { date: formatDayKey(completedDrill.day, locale), count })
+  }, [view, completedDrill, completed, projects, nowTick, locale, t])
   const subtitle =
-    projectFilter || tagFilter
+    drillText ||
+    (projectFilter || tagFilter
       ? t('views.incompleteCount', { count: visible.length })
-      : viewEyebrow(view, locale, t)
+      : viewEyebrow(view, locale, t))
   const progress = totalToday === 0 ? 0 : doneToday / totalToday
 
   const confirmMessage = trashConfirm
@@ -459,7 +491,22 @@ export function TaskView() {
         <div ref={viewTopRef} className="view-top">
           <header ref={viewHeaderRef} className={`view-header${narrowHeader ? ' is-narrow' : ''}`}>
             <div>
-              <div className="view-eyebrow">{subtitle}</div>
+              {drillText ? (
+                <div className="view-eyebrow view-drill">
+                  <span className="view-drill-label">{drillText}</span>
+                  <button
+                    type="button"
+                    className="view-drill-clear"
+                    aria-label={t('stats.drillClear')}
+                    title={t('stats.drillClear')}
+                    onClick={clearCompletedDrill}
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
+                <div className="view-eyebrow">{subtitle}</div>
+              )}
               <h1 className="view-title" title={title}>{title}</h1>
             </div>
             <div className={`header-actions${compactHead && compactActions ? ' is-compact-hidden' : ''}`}>
