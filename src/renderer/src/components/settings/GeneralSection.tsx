@@ -6,13 +6,15 @@ import { useT } from '../../stores/useLocaleStore'
 import { SettingsRow, Switch } from './SettingsRow'
 
 const WIDGET_SIZE_LABEL: Record<WidgetSize, MessageKey> = {
+  auto: 'settings.widgetSizeAuto',
   compact: 'settings.widgetSizeCompact',
   standard: 'settings.widgetSizeStandard',
   spacious: 'settings.widgetSizeSpacious'
 }
 
-// 尺寸说明跟着所选档位走：三档的高度数字对用户没有意义，说清「适合什么日子」。
+// 尺寸说明跟着所选档位走：高度数字对用户没有意义，说清「适合什么日子」。
 const WIDGET_SIZE_DESC: Record<WidgetSize, MessageKey> = {
+  auto: 'settings.widgetSizeAutoDesc',
   compact: 'settings.widgetSizeCompactDesc',
   standard: 'settings.widgetSizeStandardDesc',
   spacious: 'settings.widgetSizeSpaciousDesc'
@@ -34,7 +36,7 @@ export function GeneralSection() {
     visible: false,
     attached: false,
     fallback: false,
-    size: 'standard'
+    size: 'auto'
   })
 
   // 进入本页时取一次当前值（廉价 IPC）；离开页面即作废迟到的回执。

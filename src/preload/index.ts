@@ -32,6 +32,7 @@ import type {
   UpdateState,
   UpdateSubtaskInput,
   UpdateTaskInput,
+  WidgetFitEdge,
   WidgetState
 } from '../shared/types'
 import type { WidgetSize } from '../shared/widgetSettings'
@@ -183,6 +184,7 @@ const api: PolarisApi = {
     toggle: (): Promise<WidgetState> => ipcRenderer.invoke('widget:toggle'),
     setSize: (size: WidgetSize): Promise<WidgetState> =>
       ipcRenderer.invoke('widget:set-size', size),
+    fit: (height: number): Promise<WidgetFitEdge> => ipcRenderer.invoke('widget:fit', height),
     dragStart: (): void => {
       ipcRenderer.send('widget:drag-start')
     },

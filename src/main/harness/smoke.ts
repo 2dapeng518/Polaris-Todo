@@ -7690,6 +7690,8 @@ export async function runSmokeTest(): Promise<void> {
     // 桌面小组件：真实建窗 → 挂 Progman → 渲染今日任务 → 勾选 → 关闭。
     // 临时 profile 里加一条今日任务，断言完就硬删，不污染后面的计数。
     let desktopWidgetWorks = false
+    let widgetFitWorks = false
+    let widgetSummaryWorks = false
     try {
       const now = new Date()
       const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0, 0).toISOString()
@@ -7702,13 +7704,15 @@ export async function runSmokeTest(): Promise<void> {
           ? state.attached === true && state.fallback === false
           : state.visible === true
       const widget = getWidgetWindow()
-      // 尺寸档三条路：头部 ⋯ 菜单、双击标题栏循环、底边拖拽 handle 存在；
-  // 切换后都要真实反映到渲染层 window.innerHeight。
-  const compactViewport = { value: 0 }
-  let sizeWorks = false
-  if (widget) {
-    const menuOpened = Boolean(
-      await widget.webContents.executeJavaScript(`(async () => {
+      // 尺寸档：⋯ 菜单四项（自适应 / 紧凑 / 标准 / 舒展）、双击标题栏循环、底边拖拽
+      // handle 存在。固定档切换后 window.innerHeight 必须等于档位高度；自适应档
+      // 贴着内容走、不超过舒展档（贴合细节另有 widgetFitWorks 专门守）。
+      const compactViewport = { value: 0 }
+      let autoViewport = 0
+      let sizeWorks = false
+      if (widget) {
+        const menuOpened = Boolean(
+          await widget.webContents.executeJavaScript(`(async () => {
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const button = document.querySelectorAll('.widget-icon')[1];
         button?.click();
@@ -7721,7 +7725,7 @@ export async function runSmokeTest(): Promise<void> {
     )
     const menuCompact = Boolean(
       await widget.webContents.executeJavaScript(`(() => {
-        const item = document.querySelectorAll('.widget-menu-item')[0];
+        const item = document.querySelectorAll('.widget-menu-item')[1];
         item?.click();
         return Boolean(item);
       })()`)
@@ -7737,7 +7741,7 @@ export async function runSmokeTest(): Promise<void> {
         const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         document.querySelectorAll('.widget-icon')[1]?.click();
         for (let i = 0; i < 40; i++) {
-          const item = document.querySelectorAll('.widget-menu-item')[1];
+          const item = document.querySelectorAll('.widget-menu-item')[2];
           if (item) {
             item.click();
             return true;
@@ -7763,10 +7767,11 @@ export async function runSmokeTest(): Promise<void> {
       await widget.webContents.executeJavaScript('window.innerHeight')
     )
     const double2 = Boolean(await doubleClick())
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    const compactDoubleState = getWidgetState()
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    const autoDoubleState = getWidgetState()
+    autoViewport = Number(await widget.webContents.executeJavaScript('window.innerHeight'))
 
-    await setWidgetSize('standard')
+    await setWidgetSize('auto')
     await new Promise((resolve) => setTimeout(resolve, 500))
     const finalSizeState = getWidgetState()
     const resizeHandle = Boolean(
@@ -7785,8 +7790,10 @@ export async function runSmokeTest(): Promise<void> {
       spaciousViewport >= 600 &&
       spaciousViewport <= 680 &&
       double2 &&
-      compactDoubleState.size === 'compact' &&
-      finalSizeState.size === 'standard' &&
+      autoDoubleState.size === 'auto' &&
+      autoViewport >= 140 &&
+      autoViewport <= 680 &&
+      finalSizeState.size === 'auto' &&
       resizeHandle
     if (!sizeWorks) {
       console.error(
@@ -7802,7 +7809,8 @@ export async function runSmokeTest(): Promise<void> {
           spaciousState,
           spaciousViewport,
           double2,
-          compactDoubleState,
+          autoDoubleState,
+          autoViewport,
           finalSizeState,
           resizeHandle
         })
@@ -7881,6 +7889,166 @@ export async function runSmokeTest(): Promise<void> {
           )
         }, 3000, 100)
         quickAddWorks = clickedPlus && focused
+      }
+
+      // 自适应档：窗口贴着内容走。先量一次，加四条今天的任务后窗口要跟着长高，
+      // 且卡片与窗口之间只差上下各 8px 的透明余量；删掉后回到原来的高度。
+      // 内容已经多到上限（640）时窗口长不动，只守「卡片填满窗口」这一条。
+      widgetFitWorks = false
+      if (widget) {
+        type FitSnapshot = { viewport: number; card: number; rows: number }
+        const snapshot = async (): Promise<FitSnapshot> =>
+          (await widget.webContents.executeJavaScript(`(() => {
+            const card = document.querySelector('.widget-card');
+            return {
+              viewport: window.innerHeight,
+              card: card ? card.getBoundingClientRect().height : 0,
+              rows: document.querySelectorAll('.widget-task').length
+            };
+          })()`)) as FitSnapshot
+        const waitRows = async (atLeast: number, atMost: number): Promise<FitSnapshot> =>
+          (await widget.webContents.executeJavaScript(`(async () => {
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const card = () => document.querySelector('.widget-card');
+            const measure = () => ({
+              viewport: window.innerHeight,
+              card: card() ? card().getBoundingClientRect().height : 0,
+              rows: document.querySelectorAll('.widget-task').length
+            });
+            let current = measure();
+            for (let i = 0; i < 80; i++) {
+              current = measure();
+              if (current.rows >= ${atLeast} && current.rows <= ${atMost}) break;
+              await sleep(100);
+            }
+            await sleep(250);
+            return measure();
+          })()`)) as FitSnapshot
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        const before = await snapshot()
+        const fitTasks = [0, 1, 2, 3].map((index) =>
+          createTask({ title: `贴合冒烟任务 ${index + 1}`, dueAt: due }).id
+        )
+        const grown = await waitRows(before.rows + fitTasks.length, Number.MAX_SAFE_INTEGER)
+        for (const id of fitTasks) {
+          deleteTask(id)
+          deleteTaskForever(id)
+        }
+        const restored = await waitRows(0, before.rows)
+        const capped = before.viewport >= 640
+        const grew = grown.viewport - before.viewport
+        // 窗口与卡片之间只该差上下各 8px 的余量；显示器缩放的取整和 140 的
+        // 最小高度会再多出一两个像素，所以容差放到 3px。
+        const hugs = (snapshot: FitSnapshot) =>
+          snapshot.viewport - snapshot.card >= 15 && snapshot.viewport - snapshot.card <= 19
+        widgetFitWorks =
+          hugs(before) &&
+          grown.rows >= before.rows + fitTasks.length &&
+          hugs(grown) &&
+          (capped || (grew >= fitTasks.length * 28 && grew <= fitTasks.length * 40)) &&
+          Math.abs(restored.viewport - before.viewport) <= 2
+        if (!widgetFitWorks) {
+          console.error('WIDGET_FIT_FAIL', JSON.stringify({ before, grown, restored }))
+        }
+      }
+
+      // 摘要式：逾期默认收成一行分组、点开才展开、再点收起；头部带逾期计数，
+      // 没有页脚，进度条兼任分隔线；任务行是单行（高度不到两行行的八成）。
+      widgetSummaryWorks = false
+      if (widget) {
+        const overdueTitle = '逾期分组冒烟任务'
+        const overdueDue = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - 1,
+          9,
+          0,
+          0,
+          0
+        ).toISOString()
+        const overdueTask = createTask({ title: overdueTitle, dueAt: overdueDue })
+        const summary = (await widget.webContents.executeJavaScript(`(async () => {
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          const title = ${JSON.stringify(overdueTitle)};
+          const shown = () => [...document.querySelectorAll('.widget-task')].some((row) => row.textContent.includes(title));
+          const group = () => document.querySelector('.widget-group');
+          let collapsed = false;
+          for (let i = 0; i < 80; i++) {
+            if (group() && !shown()) { collapsed = true; break; }
+            await sleep(100);
+          }
+          const groupText = group() ? group().textContent : '';
+          const headOverdue = (document.querySelector('.widget-overdue') || {}).textContent || '';
+          const row = document.querySelector('.widget-task');
+          const rowHeight = row ? row.getBoundingClientRect().height : 0;
+          if (group()) group().click();
+          let expanded = false;
+          for (let i = 0; i < 40; i++) {
+            if (shown()) { expanded = true; break; }
+            await sleep(100);
+          }
+          const expandedAttr = group() ? group().getAttribute('aria-expanded') : '';
+          // 展开后的逾期行：读数只写日期（不再重复「已逾期」），靠红色说明。
+          const overdueRow = [...document.querySelectorAll('.widget-task')].find((item) => item.textContent.includes(title));
+          const overdueDue = overdueRow ? overdueRow.querySelector('.widget-due') : null;
+          const overdueDueText = overdueDue ? overdueDue.textContent : '';
+          const overdueRed = overdueDue ? overdueDue.classList.contains('is-overdue') : false;
+          const overdueRowHeight = overdueRow ? overdueRow.getBoundingClientRect().height : 0;
+          if (group()) group().click();
+          let folded = false;
+          for (let i = 0; i < 40; i++) {
+            if (!shown()) { folded = true; break; }
+            await sleep(100);
+          }
+          return {
+            collapsed,
+            groupText,
+            headOverdue,
+            rowHeight,
+            overdueDueText,
+            overdueRed,
+            overdueRowHeight,
+            expanded,
+            expandedAttr,
+            folded,
+            hasFooter: Boolean(document.querySelector('.widget-foot')),
+            hasProgress: Boolean(document.querySelector('.widget-progress'))
+          };
+        })()`)) as {
+          collapsed: boolean
+          groupText: string
+          headOverdue: string
+          rowHeight: number
+          overdueDueText: string
+          overdueRed: boolean
+          overdueRowHeight: number
+          expanded: boolean
+          expandedAttr: string | null
+          folded: boolean
+          hasFooter: boolean
+          hasProgress: boolean
+        }
+        deleteTask(overdueTask.id)
+        deleteTaskForever(overdueTask.id)
+        widgetSummaryWorks =
+          summary.collapsed === true &&
+          summary.groupText.includes('逾期') &&
+          summary.headOverdue.includes('逾期') &&
+          summary.rowHeight >= 28 &&
+          summary.rowHeight <= 36 &&
+          summary.overdueRowHeight >= 28 &&
+          summary.overdueRowHeight <= 36 &&
+          summary.overdueRed === true &&
+          !summary.overdueDueText.includes('已逾期') &&
+          summary.expanded === true &&
+          summary.expandedAttr === 'true' &&
+          summary.folded === true &&
+          summary.hasFooter === false &&
+          summary.hasProgress === true
+        if (!widgetSummaryWorks) {
+          console.error('WIDGET_SUMMARY_FAIL', JSON.stringify(summary))
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300))
       }
 
       const clicked = widget
@@ -7965,7 +8133,7 @@ export async function runSmokeTest(): Promise<void> {
     // 常规页的分组：启动项与桌面小组件各成一张卡，尺寸是小组件开关下面的从属子行
     // （缩进 + 引导线，与父行之间没有分隔线）。小组件关着时这一行变淡、分段控件
     // 禁用、描述换成提示；经真实开关打开后可点，换档真实落库且描述跟着变；开与关
-    // 两种状态下卡片等高，拨动开关不会让下面的内容跳动。收尾恢复默认档位并关掉。
+    // 两种状态下卡片等高，拨动开关不会让下面的内容跳动。收尾恢复默认档（自适应）并关掉。
     let widgetSizeChildRow = false
     try {
       await setWidgetSize('standard')
@@ -7985,7 +8153,7 @@ export async function runSmokeTest(): Promise<void> {
           const guide = getComputedStyle(row(), '::before');
           const off = {
             rowIsOff: row().classList.contains('is-off'),
-            allDisabled: segs().length === 3 && segs().every((b) => b.disabled),
+            allDisabled: segs().length === 4 && segs().every((b) => b.disabled),
             hint: desc(),
             height: card().getBoundingClientRect().height,
             borderTop: getComputedStyle(row()).borderTopWidth,
@@ -8006,7 +8174,7 @@ export async function runSmokeTest(): Promise<void> {
             height: card().getBoundingClientRect().height
           };
           segs()[0].click();
-          const changed = Boolean(await waitFor(() => pressed() === '紧凑'));
+          const changed = Boolean(await waitFor(() => pressed() === '自适应'));
           const after = {
             size: (await window.polaris.widget.getState()).size,
             pressed: pressed(),
@@ -8040,8 +8208,9 @@ export async function runSmokeTest(): Promise<void> {
         result.on.desc === '中等高度，适合大多数日子' &&
         Math.abs(result.on.height - result.off.height) < 1 &&
         result.changed === true &&
-        result.after.size === 'compact' &&
-        result.after.desc === '最矮，适合任务少的日子' &&
+        result.after.size === 'auto' &&
+        result.after.pressed === '自适应' &&
+        result.after.desc === '任务少就变矮，最多到舒展的高度' &&
         result.offAgain === true &&
         result.closedAgain.allDisabled === true &&
         result.closedAgain.hint === '打开小组件后生效' &&
@@ -8051,7 +8220,7 @@ export async function runSmokeTest(): Promise<void> {
       console.error('WIDGET_SIZE_CHILD_ROW_ERROR', error)
     } finally {
       try {
-        await setWidgetSize('standard')
+        await setWidgetSize('auto')
       } catch {
         // 恢复失败不改变断言结果；临时 profile 随后整体丢弃。
       }
@@ -9200,6 +9369,8 @@ export async function runSmokeTest(): Promise<void> {
       trayToggleWorks: trayToggleWorks === true,
       trayMenuEntries: trayMenuEntries === true,
       desktopWidgetWorks: desktopWidgetWorks === true,
+      widgetFitWorks: widgetFitWorks === true,
+      widgetSummaryWorks: widgetSummaryWorks === true,
       widgetSizeChildRow: widgetSizeChildRow === true,
       traySettingsOpens: traySettingsOpens === true,
       trayCheckFeedback: trayCheckFeedback === true,
@@ -9346,6 +9517,8 @@ export async function runSmokeTest(): Promise<void> {
           trayToggleWorks,
           trayMenuEntries,
           desktopWidgetWorks,
+          widgetFitWorks,
+          widgetSummaryWorks,
           widgetSizeChildRow,
           traySettingsOpens,
           trayCheckFeedback,

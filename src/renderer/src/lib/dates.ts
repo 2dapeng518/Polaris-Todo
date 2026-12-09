@@ -45,6 +45,8 @@ type FormatDueOptions = {
   timeExplicit?: boolean
   /** 提醒时间、已完成任务不适用「已逾期」语义。 */
   markOverdue?: boolean
+  /** 行已经放在「今天」分组里时用：当天的读数只留时刻，全天任务返回空串。 */
+  compact?: boolean
 }
 
 // One formatter for the whole app: quick-add chips, task rows, detail, palette,
@@ -62,7 +64,8 @@ export function formatDue(
     new Date(),
     locale,
     undefined,
-    options.markOverdue ?? true
+    options.markOverdue ?? true,
+    options.compact ?? false
   )
 }
 

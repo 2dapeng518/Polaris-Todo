@@ -97,6 +97,7 @@ import { ensureSampleAttachments } from './sampleAttachments'
 import { createTray, showTrayBalloon, updateTrayLocale } from './tray'
 import { TRAY_ICON_DATA_URL } from './tray-icon'
 import {
+  fitWidget,
   getWidgetState,
   initWidgetWindow,
   isWidgetBrowserWindow,
@@ -774,6 +775,12 @@ app.whenReady().then(() => {
     return setWidgetSize(value)
   })
 
+  // 自适应档：只接受小组件自己的渲染层报上来的内容高度。
+  ipcMain.handle('widget:fit', (event, value: unknown) => {
+    if (!isWidgetWebContents(event.sender)) return 'bottom'
+    return fitWidget(value)
+  })
+
   ipcMain.on('widget:drag-start', (event) => {
     if (isWidgetWebContents(event.sender)) startWidgetDrag()
   })
@@ -797,7 +804,7 @@ app.whenReady().then(() => {
     return revealAndDispatch(script)
   })
 
-  // 小组件底部的「打开 Polaris」：只唤起主窗口，不切页不弹设置。
+  // 小组件头部的「打开 Polaris」：只唤起主窗口，不切页不弹设置。
   ipcMain.handle('app:show-main', () => showMainWindow())
 
   // 小组件的「添加任务」：叫出主窗并聚焦快速添加输入框（与全局热键同一事件）。

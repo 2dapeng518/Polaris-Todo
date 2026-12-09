@@ -82,7 +82,6 @@ export const views = {
 
   // 桌面小组件：独立的透明卡片窗，文案只服务这一扇窗。
   'widget.count': '{count} 项待办',
-  'widget.countUnit': '项',
   'widget.dragHint': '拖动标题栏移动 · 双击切换尺寸',
   'widget.resizeHint': '拖动底边调整高度，松手吸附到最近档位',
   'widget.loading': '加载中…',
@@ -93,7 +92,7 @@ export const views = {
   'widget.addTask': '添加任务',
   'widget.upcoming': '接下来',
   'widget.progress': '完成 {done}/{total}',
-  'widget.footerStats': '完成 {done}/{total} · 逾期 {overdue}',
+  'widget.overdueGroup': '逾期 {count}',
   'widget.openApp': '打开 Polaris',
   'widget.close': '关闭桌面小组件',
   'widget.openTask': '打开任务'

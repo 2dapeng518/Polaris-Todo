@@ -441,9 +441,12 @@ export type WidgetState = {
   attached: boolean
   /** 桌面层不可用时的降级浮窗；此时窗口置顶，可能遮挡其他程序。 */
   fallback: boolean
-  /** 当前尺寸档位；高度跟档位走，宽度固定 360 DIP。 */
+  /** 当前尺寸档位；固定档的高度跟档位走，「自适应」贴着内容走，宽度固定 360 DIP。 */
   size: WidgetSize
 }
+
+/** 自适应档的窗口往哪边长：默认底边不动往上长；上方放不下时改成顶边不动往下长。 */
+export type WidgetFitEdge = 'bottom' | 'top'
 
 /** 全局热键的期望状态与实际注册状态分开：组合键被别的程序占用时，
  *  enabled 仍是用户的选择（开），registered 才是这次注册的结果。 */
@@ -688,6 +691,9 @@ export type PolarisApi = {
     toggle: () => Promise<WidgetState>
     /** 切换尺寸档位；已建窗时原生改窗口高度，位置尽量保持底边不动。 */
     setSize: (size: WidgetSize) => Promise<WidgetState>
+    /** 自适应档：把量到的内容高度（含 8px 透明余量）报给主进程，窗口贴着它改高度。
+     *  回执是这次实际固定的那条边，渲染层据此决定内容在窗口里靠哪边对齐。 */
+    fit: (height: number) => Promise<WidgetFitEdge>
     /** 拖动由主进程接管：渲染层只报按下/松开，位置轮询在主进程。 */
     dragStart: () => void
     dragEnd: () => void

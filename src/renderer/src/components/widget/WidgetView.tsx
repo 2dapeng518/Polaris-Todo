@@ -1,15 +1,16 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent
 } from 'react'
-import { ArrowSquareOut, Check, DotsThree, Plus, X } from '@phosphor-icons/react'
+import { ArrowSquareOut, CaretRight, Check, DotsThree, Plus, X } from '@phosphor-icons/react'
 import type { Locale, MessageKey } from '@shared/i18n'
-import type { Project, Task } from '@shared/types'
+import type { Project, Task, WidgetFitEdge } from '@shared/types'
 import { WIDGET_SIZE_ORDER, type WidgetSize } from '@shared/widgetSettings'
 import {
   isWidgetTaskOverdue,
@@ -23,15 +24,22 @@ import { LocaleSync } from '../LocaleSync'
 import { ThemeSync } from '../ThemeSync'
 
 const WIDGET_SIZE_LABEL: Record<WidgetSize, MessageKey> = {
+  auto: 'settings.widgetSizeAuto',
   compact: 'settings.widgetSizeCompact',
   standard: 'settings.widgetSizeStandard',
   spacious: 'settings.widgetSizeSpacious'
 }
 
+/** 卡片外圈留给阴影的透明余量（.widget-shell 的 padding），上下各 8px。 */
+const SHELL_PADDING = 8
+
+type WidgetTaskGroup = 'today' | 'overdue' | 'upcoming'
+
 type WidgetTaskRowProps = {
   task: Task
   project?: Project
-  overdue: boolean
+  /** 行所在的分组：决定截止读数怎么缩写、要不要染逾期色。 */
+  group: WidgetTaskGroup
   busy: boolean
   locale: Locale
   t: Translate
@@ -39,16 +47,30 @@ type WidgetTaskRowProps = {
   onOpen: (task: Task) => void
 }
 
+function dueLabel(task: Task, group: WidgetTaskGroup, locale: Locale): string {
+  const timeExplicit = !task.allDay
+  if (group === 'overdue') {
+    // 已经在「逾期」分组里：读数不再重复「已逾期」，靠分组和颜色说明。
+    return formatDue(task.dueAt, locale, { timeExplicit, markOverdue: false })
+  }
+  if (group === 'today') {
+    return formatDue(task.dueAt, locale, { timeExplicit, compact: true })
+  }
+  return formatDue(task.dueAt, locale, { timeExplicit })
+}
+
+// 单行任务：标题在左、截止读数靠右；项目只留色点，名称进 title。
 function WidgetTaskRow({
   task,
   project,
-  overdue,
+  group,
   busy,
   locale,
   t,
   onComplete,
   onOpen
 }: WidgetTaskRowProps) {
+  const label = task.dueAt ? dueLabel(task, group, locale) : ''
   return (
     <div className="widget-task" role="listitem">
       <button
@@ -67,26 +89,28 @@ function WidgetTaskRow({
         onClick={() => onOpen(task)}
         title={t('widget.openTask')}
       >
-        <span className="widget-task-title">{task.title}</span>
-        <span className="widget-task-meta">
+        <span className="widget-task-title">
           {project && (
-            <span className="widget-project">
-              <span className="widget-project-dot" style={{ background: project.color }} aria-hidden />
-              <span className="widget-project-name">{project.name}</span>
-            </span>
+            <span
+              className="widget-project-dot"
+              style={{ background: project.color }}
+              role="img"
+              aria-label={project.name}
+              title={project.name}
+            />
           )}
-          {task.dueAt && (
-            <span className={`widget-due ${overdue ? 'is-overdue' : ''}`}>
-              {formatDue(task.dueAt, locale, { timeExplicit: !task.allDay })}
-            </span>
-          )}
+          {task.title}
         </span>
+        {label && (
+          <span className={`widget-due ${group === 'overdue' ? 'is-overdue' : ''}`}>{label}</span>
+        )}
       </button>
     </div>
   )
 }
 
-// 桌面小组件的渲染根：今日 + 逾期，下面补 2–3 条「接下来」。
+// 桌面小组件的渲染根：今天到期的排在最前，逾期的收成一行分组（点开才展开），
+// 下面补最多三条「接下来」。页脚并进了头部，自适应档下窗口贴着内容走。
 // 不挂 App——那会把整套快捷键、命令面板、侧栏 store 都点着；这里只读
 // tasks/projects 两个列表，按 revision 轮询增量刷新。
 export function WidgetView() {
@@ -98,14 +122,21 @@ export function WidgetView() {
   const [error, setError] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
-  const [size, setSize] = useState<WidgetSize>('standard')
+  // null = 还没从主进程读到档位：先按固定高度的填满画法显示，读到再切。
+  const [size, setSize] = useState<WidgetSize | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [overdueOpen, setOverdueOpen] = useState(false)
   const revisionRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
   const dragRef = useRef(false)
   const resizeRef = useRef(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const fitEdgeRef = useRef<WidgetFitEdge>('bottom')
+  const lastFitRef = useRef(0)
 
   const load = useCallback(async (force = false) => {
     try {
@@ -162,7 +193,8 @@ export function WidgetView() {
         if (mountedRef.current) setSize(state.size)
       })
       .catch(() => {
-        // 读不到就保持 default，菜单仍可点。
+        // 读不到就按自适应画；菜单仍可点。
+        if (mountedRef.current) setSize('auto')
       })
   }, [])
 
@@ -198,7 +230,34 @@ export function WidgetView() {
     }
   }, [menuOpen])
 
-  const changeSize = async (next: WidgetSize, current: WidgetSize = size) => {
+  // 换了档位就把上一次量的高度作废：内容没变，从固定档切回自适应时也要重新贴合。
+  useLayoutEffect(() => {
+    lastFitRef.current = 0
+  }, [size])
+
+  // 自适应档：窗口贴着内容走。量的是内容的自然高度（头部 + 列表内容）加透明余量，
+  // 不是当前窗口高度；加载中不量，免得启动时先缩成一小条再长回来。
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const list = listRef.current
+    if (size !== 'auto' || loading || !card || !list) return
+    const head = card.querySelector<HTMLElement>('.widget-head')
+    const target = Math.ceil((head?.offsetHeight ?? 0) + list.scrollHeight + 2 + SHELL_PADDING * 2)
+    if (target === lastFitRef.current) return
+    lastFitRef.current = target
+    // 窗口还没改过来的那一帧，内容先靠向这次要固定的那条边，看起来就不跳动。
+    if (shellRef.current) shellRef.current.dataset.fitEdge = fitEdgeRef.current
+    void window.polaris.widget
+      .fit(target)
+      .then((edge) => {
+        fitEdgeRef.current = edge
+      })
+      .catch(() => {
+        // 高度送不上去就保持现状；下一次内容变化会再试。
+      })
+  })
+
+  const changeSize = async (next: WidgetSize, current: WidgetSize | null = size) => {
     setSize(next)
     setMenuOpen(false)
     try {
@@ -223,7 +282,7 @@ export function WidgetView() {
 
   const cycleSize = async () => {
     // 设置页可能刚改过尺寸；先取主进程的权威档位，再循环，避免从旧档起跳。
-    let current = size
+    let current: WidgetSize = size ?? 'auto'
     try {
       current = (await window.polaris.widget.getState()).size
     } catch {
@@ -240,17 +299,22 @@ export function WidgetView() {
   }
 
   const visibleTasks = useMemo(() => selectWidgetTasks(tasks, now), [tasks, now])
-  const upcomingTasks = useMemo(() => selectUpcomingWidgetTasks(tasks, now, 3), [tasks, now])
-  const progress = useMemo(() => widgetDayProgress(tasks, now), [tasks, now])
-  const overdueCount = useMemo(
-    () => visibleTasks.filter((task) => isWidgetTaskOverdue(task, now)).length,
+  const todayTasks = useMemo(
+    () => visibleTasks.filter((task) => !isWidgetTaskOverdue(task, now)),
     [visibleTasks, now]
   )
+  const overdueTasks = useMemo(
+    () => visibleTasks.filter((task) => isWidgetTaskOverdue(task, now)),
+    [visibleTasks, now]
+  )
+  const upcomingTasks = useMemo(() => selectUpcomingWidgetTasks(tasks, now, 3), [tasks, now])
+  const progress = useMemo(() => widgetDayProgress(tasks, now), [tasks, now])
   const projectMap = useMemo(
     () => new Map(projects.map((project) => [project.id, project])),
     [projects]
   )
   const percent = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)
+  const progressText = t('widget.progress', { done: progress.done, total: progress.total })
 
   const complete = async (task: Task) => {
     if (busyId) return
@@ -347,12 +411,18 @@ export function WidgetView() {
   }
 
   const hasAnyTask = visibleTasks.length > 0 || upcomingTasks.length > 0
+  const rowProject = (task: Task) => (task.projectId ? projectMap.get(task.projectId) : undefined)
 
   return (
-    <div className="widget-shell" data-widget-ready={loading ? '0' : '1'}>
+    <div
+      ref={shellRef}
+      className="widget-shell"
+      data-widget-ready={loading ? '0' : '1'}
+      data-widget-size={size ?? 'pending'}
+    >
       <ThemeSync />
       <LocaleSync />
-      <div className="widget-card">
+      <div className="widget-card" ref={cardRef}>
         <header
           className="widget-head"
           onPointerDown={startDrag}
@@ -362,70 +432,71 @@ export function WidgetView() {
           onDoubleClick={onHeaderDoubleClick}
           title={t('widget.dragHint')}
         >
-          <div className="widget-head-copy">
+          <div className="widget-head-row">
             <span className="widget-eyebrow">{formatHeaderDate(locale)}</span>
-            <span className="widget-title-row">
-              <span className="widget-title">{t('common.today')}</span>
-              <span className="widget-count">{visibleTasks.length}</span>
-              <span className="widget-count-unit">{t('widget.countUnit')}</span>
-            </span>
-            {progress.total > 0 && (
-              <span
-                className="widget-progress"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={progress.total}
-                aria-valuenow={progress.done}
-                aria-label={t('widget.progress', {
-                  done: progress.done,
-                  total: progress.total
-                })}
+            <div className="widget-actions">
+              <button
+                type="button"
+                className="widget-icon"
+                onClick={openQuickAdd}
+                aria-label={t('widget.addTask')}
+                title={t('widget.addTask')}
               >
-                <span className="widget-progress-fill" style={{ width: `${percent}%` }} />
+                <Plus size={16} aria-hidden />
+              </button>
+              <button
+                ref={menuButtonRef}
+                type="button"
+                className="widget-icon"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-label={t('settings.widgetSize')}
+                title={t('settings.widgetSize')}
+                onClick={toggleSizeMenu}
+              >
+                <DotsThree size={18} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="widget-icon"
+                onClick={openApp}
+                aria-label={t('widget.openApp')}
+                title={t('widget.openApp')}
+              >
+                <ArrowSquareOut size={16} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="widget-icon"
+                onClick={closeWidget}
+                aria-label={t('widget.close')}
+                title={t('widget.close')}
+              >
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="widget-title-row">
+            <span className="widget-title">{t('common.today')}</span>
+            <span className="widget-count">{visibleTasks.length}</span>
+            {overdueTasks.length > 0 && (
+              <span className="widget-overdue">
+                {t('widget.overdueGroup', { count: overdueTasks.length })}
               </span>
             )}
+            {progress.total > 0 && <span className="widget-progress-text">{progressText}</span>}
           </div>
-          <div className="widget-actions">
-            <button
-              type="button"
-              className="widget-icon"
-              onClick={openQuickAdd}
-              aria-label={t('widget.addTask')}
-              title={t('widget.addTask')}
-            >
-              <Plus size={16} aria-hidden />
-            </button>
-            <button
-              ref={menuButtonRef}
-              type="button"
-              className="widget-icon"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-label={t('settings.widgetSize')}
-              title={t('settings.widgetSize')}
-              onClick={toggleSizeMenu}
-            >
-              <DotsThree size={18} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="widget-icon"
-              onClick={openApp}
-              aria-label={t('widget.openApp')}
-              title={t('widget.openApp')}
-            >
-              <ArrowSquareOut size={16} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="widget-icon"
-              onClick={closeWidget}
-              aria-label={t('widget.close')}
-              title={t('widget.close')}
-            >
-              <X size={16} aria-hidden />
-            </button>
-          </div>
+          {/* 进度条同时是头部的分隔线：没有可统计的任务时也画轨道，只不做进度条语义。 */}
+          <span
+            className="widget-progress"
+            role={progress.total > 0 ? 'progressbar' : undefined}
+            aria-valuemin={progress.total > 0 ? 0 : undefined}
+            aria-valuemax={progress.total > 0 ? progress.total : undefined}
+            aria-valuenow={progress.total > 0 ? progress.done : undefined}
+            aria-label={progress.total > 0 ? progressText : undefined}
+          >
+            <span className="widget-progress-fill" style={{ width: `${percent}%` }} />
+          </span>
         </header>
 
         {menuOpen && (
@@ -455,9 +526,7 @@ export function WidgetView() {
           </div>
         )}
 
-        <div className="widget-rule" />
-
-        <div className="widget-list" role="list">
+        <div className="widget-list" role={!loading && hasAnyTask ? 'list' : undefined} ref={listRef}>
           {loading ? (
             <div className="widget-empty">{t('widget.loading')}</div>
           ) : error && !hasAnyTask ? (
@@ -477,12 +546,12 @@ export function WidgetView() {
             </div>
           ) : (
             <>
-              {visibleTasks.map((task) => (
+              {todayTasks.map((task) => (
                 <WidgetTaskRow
                   key={task.id}
                   task={task}
-                  project={task.projectId ? projectMap.get(task.projectId) : undefined}
-                  overdue={isWidgetTaskOverdue(task, now)}
+                  project={rowProject(task)}
+                  group="today"
                   busy={busyId === task.id}
                   locale={locale}
                   t={t}
@@ -490,15 +559,46 @@ export function WidgetView() {
                   onOpen={openTask}
                 />
               ))}
+              {overdueTasks.length > 0 && (
+                <>
+                  <div className="widget-group-wrap" role="listitem">
+                    <button
+                      type="button"
+                      className="widget-group"
+                      aria-expanded={overdueOpen}
+                      onClick={() => setOverdueOpen((open) => !open)}
+                    >
+                      <span>{t('widget.overdueGroup', { count: overdueTasks.length })}</span>
+                      <CaretRight size={12} weight="bold" aria-hidden />
+                    </button>
+                  </div>
+                  {overdueOpen &&
+                    overdueTasks.map((task) => (
+                      <WidgetTaskRow
+                        key={task.id}
+                        task={task}
+                        project={rowProject(task)}
+                        group="overdue"
+                        busy={busyId === task.id}
+                        locale={locale}
+                        t={t}
+                        onComplete={(item) => void complete(item)}
+                        onOpen={openTask}
+                      />
+                    ))}
+                </>
+              )}
               {upcomingTasks.length > 0 && (
                 <>
-                  <div className="widget-section-label">{t('widget.upcoming')}</div>
+                  <div className="widget-section-label" role="listitem">
+                    {t('widget.upcoming')}
+                  </div>
                   {upcomingTasks.map((task) => (
                     <WidgetTaskRow
                       key={task.id}
                       task={task}
-                      project={task.projectId ? projectMap.get(task.projectId) : undefined}
-                      overdue={false}
+                      project={rowProject(task)}
+                      group="upcoming"
                       busy={busyId === task.id}
                       locale={locale}
                       t={t}
@@ -511,19 +611,6 @@ export function WidgetView() {
             </>
           )}
         </div>
-
-        <footer className="widget-foot">
-          <span className="widget-foot-meta">
-            {t('widget.footerStats', {
-              done: progress.done,
-              total: progress.total,
-              overdue: overdueCount
-            })}
-          </span>
-          <button type="button" className="widget-open" onClick={openApp}>
-            {t('widget.openApp')}
-          </button>
-        </footer>
       </div>
       <div
         className="widget-resize"

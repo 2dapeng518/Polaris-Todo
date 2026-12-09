@@ -428,7 +428,8 @@ console.log('=== 长输入性能：每次按键都要跑解析 ===')
 }
 
 console.log('=== 截止日期格式真值表（zh-CN，UTC+8 墙钟字面量） ===')
-for (const [value, timeExplicit, want, markOverdue = true] of [
+// [截止值, 是否带时刻, 期望读数, 是否标逾期, 是否紧凑读数]
+for (const [value, timeExplicit, want, markOverdue = true, compact = false] of [
   [null, true, '无日期'],
   [null, false, '无日期'],
   ['2026-11-18T07:00:00.000Z', true, '11月18日 15:00'],
@@ -441,9 +442,15 @@ for (const [value, timeExplicit, want, markOverdue = true] of [
   ['2026-11-12T00:00:00.000Z', false, '今天'],
   ['2025-10-01T15:59:59.000Z', false, '已逾期 · 2025年10月1日 周三'],
   ['2025-10-01T15:59:59.000Z', false, '2025年10月1日 周三', false],
-  ['2028-02-29T15:59:59.000Z', false, '2028年2月29日 周二']
+  ['2028-02-29T15:59:59.000Z', false, '2028年2月29日 周二'],
+  // 紧凑读数（小组件的「今天」分组）：当天只留时刻，全天任务没有读数。
+  ['2026-11-12T03:00:00.000Z', true, '11:00', true, true],
+  ['2026-11-12T00:00:00.000Z', false, '', true, true],
+  // 紧凑读数不改变逾期判断，也不改动其他日子的读数。
+  ['2026-11-12T01:00:00.000Z', true, '已逾期 · 09:00', true, true],
+  ['2026-11-18T07:00:00.000Z', true, '11月18日 15:00', true, true]
 ]) {
-  const got = formatParsedDue(value, timeExplicit, now, undefined, undefined, markOverdue)
+  const got = formatParsedDue(value, timeExplicit, now, undefined, undefined, markOverdue, compact)
   assert(got === want, `${value} → ${want}` + (got === want ? '' : `（实得 ${got}）`))
 }
 console.log('=== 日期 token 回卷真值表（日历按钮写入文本的格式） ===')

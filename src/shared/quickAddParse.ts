@@ -510,7 +510,10 @@ export function formatParsedDue(
   endAt?: string | null,
   // 提醒、已完成、全天任务与同一个日期的展示语义不同：调用方可以关掉
   // 「已逾期」前缀，但日期/时刻的读数规则仍保持一致。
-  markOverdue = true
+  markOverdue = true,
+  // 紧凑读数（小组件这类行已经按「今天」分好组的地方）：当天的任务不再重复
+  // 「今天」，只留时刻；全天的当天任务没有可显示的读数，返回空串。
+  compact = false
 ): string {
   if (!value) return translate(locale, 'quickAdd.dueNone')
   const date = new Date(value)
@@ -529,7 +532,13 @@ export function formatParsedDue(
   // 今天结束，今天整天都不算逾期。
   const overdue = markOverdue && isBefore(date, timeExplicit ? now : dayStart)
   if (isSameDay(date, dayStart)) {
-    const label = timeExplicit ? `${today} ${format(date, 'HH:mm')}${rangeTail}` : today
+    let label = today
+    if (compact) {
+      label = timeExplicit ? `${format(date, 'HH:mm')}${rangeTail}` : ''
+    } else if (timeExplicit) {
+      label = `${today} ${format(date, 'HH:mm')}${rangeTail}`
+    }
+    if (!label) return ''
     return overdue ? `${translate(locale, 'dates.overdue')} · ${label}` : label
   }
   if (isSameDay(date, addDays(dayStart, 1))) {
