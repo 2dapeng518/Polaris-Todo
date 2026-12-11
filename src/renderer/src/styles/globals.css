@@ -11474,23 +11474,50 @@ button.calendar-daynum:hover {
   border-radius: 4px;
 }
 
+/* 柱子按项目颜色分段堆叠（口径见 lib/stats.ts 的 segmentTrend）：柱体本身
+   透明，段与段之间留 2px 空隙露出面板底色，相邻的两段不同颜色才分得开。 */
 .stats-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
   width: 100%;
   max-width: 44px;
   min-height: 3px;
   margin: 0 auto;
+  overflow: hidden;
   border-radius: 5px 5px 2px 2px;
-  /* 实心 accent：品牌渐变只属于四角星与空态，图表柱用信号色本身。 */
-  background: var(--accent);
   transform-origin: bottom;
   animation: stats-bar-rise 300ms var(--ease-out) both;
   animation-delay: calc(var(--bar-i, 0) * 18ms);
   transition: height 0.32s var(--ease-out);
 }
 
+/* 每段按当天的完成数分摊柱高，颜色由渲染层按项目写入。 */
+.stats-seg {
+  display: block;
+  flex: var(--seg, 1) 1 0%;
+  min-height: 0;
+  transition: opacity 0.18s var(--ease-out);
+}
+
+/* 没排进前三的小项目并成「其他」：用斜纹，不再多占一种颜色。 */
+.stats-seg.is-other {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--text-tertiary) 0 3px,
+    transparent 3px 6px
+  );
+}
+
 /* 零值也留 3px 基线：有空档和「这一天没有数据」是两回事。 */
 .stats-bar.is-zero {
   background: var(--line-strong);
+}
+
+/* 今天之外的柱子压暗：颜色不变，只退到背景里，让今天这一根最先被看到；
+   指针或键盘焦点落在哪一天，哪一天就恢复原色。 */
+.stats-bar-col:not(.is-today):not(.is-active) .stats-seg {
+  opacity: 0.62;
 }
 
 /* 直接标在柱顶的数值：不依赖 hover，读屏用户另有每日数据表。 */
@@ -11671,6 +11698,61 @@ button.calendar-daynum:hover {
 
 .stats-chart-axis span {
   white-space: nowrap;
+}
+
+/* 今天的日期用信号色标出，和压暗的往日柱子一起把视线引到今天。 */
+.stats-chart-axis span.is-today {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 趋势图图例：柱子不止一种颜色时才渲染。放在面板标题行里、不占额外一行高度
+   ——统计页在默认窗口高度下刚好排满，多一行会把项目分布的末行挤到页脚下面。 */
+.stats-legend {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 6px;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--type-compact);
+}
+
+.stats-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 160px;
+}
+
+/* 项目名可能很长：截断，完整名称进 title。 */
+.stats-legend li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-legend-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* 「其他」的色块用小圆角方块，斜纹在圆点里看不出来。 */
+.stats-legend-dot.is-other {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--text-tertiary) 0 3px,
+    transparent 3px 6px
+  );
 }
 
 /* 每日数据表：默认收起，原生 details 让键盘/读屏都能拿到逐日值。 */

@@ -3,10 +3,31 @@ import type { Project, Task } from '@shared/types'
 
 export type StatsRange = 7 | 30
 
+/** 趋势柱里的一段颜色。project 用项目自己的颜色；none 是「无项目」（灰）；
+ *  other 是没排进前几名的小项目并成的「其他」（斜纹）。 */
+export type TrendSegmentKind = 'project' | 'none' | 'other'
+
+export type TrendSegment = {
+  key: string
+  kind: TrendSegmentKind
+  count: number
+}
+
 export type TrendDay = {
   // 本地日键 y-m-d，只在本模块内用于稳定 key。
   key: string
   label: string
+  count: number
+  // 从柱底到柱顶排列，只列当天有完成记录的类目。
+  segments: TrendSegment[]
+}
+
+/** 趋势图图例的一项，key 与 TrendSegment.key 对应。 */
+export type TrendLegendItem = {
+  key: string
+  kind: TrendSegmentKind
+  name: string
+  color: string | null
   count: number
 }
 
@@ -30,8 +51,17 @@ export type StatsSnapshot = {
   untimed: number
   trend: TrendDay[]
   trendTotal: number
+  // 只列区间内有完成记录的类目，顺序与柱子从底到顶一致。
+  trendLegend: TrendLegendItem[]
   distribution: ProjectSlice[]
 }
+
+// 趋势柱最多给三个项目保留自己的颜色，其余并成「其他」：色段再多就认不出来，
+// 图例也太长。
+const TREND_PROJECT_LIMIT = 3
+const NONE_KEY = 'none'
+const OTHER_KEY = 'other'
+const projectKey = (id: string) => `project:${id}`
 
 function startOfToday(now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -100,6 +130,80 @@ export function matchesCompletedDrill(
   return time >= week.start && time < week.end
 }
 
+// 趋势柱按项目分段：只数区间内的完成记录。完成数前三的项目各保留自己的颜色
+// （同数按侧栏顺序），其余并成「其他」；「无项目」永远单独一段、排在最上面。
+// 返回图例，同时把分段写进每一天。
+function segmentTrend(
+  trend: TrendDay[],
+  partsByDay: Map<string, Map<string | null, number>>,
+  projects: Project[],
+  locale: Locale
+): TrendLegendItem[] {
+  const counted = new Map<string, number>()
+  for (const parts of partsByDay.values()) {
+    for (const [key, count] of parts) {
+      if (key !== null) counted.set(key, (counted.get(key) ?? 0) + count)
+    }
+  }
+  const ranked = projects
+    .map((project, order) => ({ project, order, count: counted.get(project.id) ?? 0 }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count || a.order - b.order)
+    .slice(0, TREND_PROJECT_LIMIT)
+  const keptIds = new Set(ranked.map((entry) => entry.project.id))
+  let otherTotal = 0
+  let noneTotal = 0
+
+  for (const day of trend) {
+    const parts = partsByDay.get(day.key)
+    const segments: TrendSegment[] = []
+    for (const entry of ranked) {
+      const count = parts?.get(entry.project.id) ?? 0
+      if (count > 0) {
+        segments.push({ key: projectKey(entry.project.id), kind: 'project', count })
+      }
+    }
+    let other = 0
+    let none = 0
+    for (const [key, count] of parts ?? []) {
+      if (key === null) none += count
+      else if (!keptIds.has(key)) other += count
+    }
+    if (other > 0) segments.push({ key: OTHER_KEY, kind: 'other', count: other })
+    if (none > 0) segments.push({ key: NONE_KEY, kind: 'none', count: none })
+    otherTotal += other
+    noneTotal += none
+    day.segments = segments
+  }
+
+  const legend: TrendLegendItem[] = ranked.map((entry) => ({
+    key: projectKey(entry.project.id),
+    kind: 'project',
+    name: entry.project.name,
+    color: entry.project.color,
+    count: entry.count
+  }))
+  if (otherTotal > 0) {
+    legend.push({
+      key: OTHER_KEY,
+      kind: 'other',
+      name: translate(locale, 'stats.otherProjects'),
+      color: null,
+      count: otherTotal
+    })
+  }
+  if (noneTotal > 0) {
+    legend.push({
+      key: NONE_KEY,
+      kind: 'none',
+      name: translate(locale, 'detail.noProject'),
+      color: null,
+      count: noneTotal
+    })
+  }
+  return legend
+}
+
 export function deriveStats(
   tasks: Task[],
   projects: Project[],
@@ -114,9 +218,16 @@ export function deriveStats(
 
   const trendStart = addDays(today, -(range - 1))
   const trendBuckets = new Map<string, TrendDay>()
+  // 每天按项目（null = 无项目）的完成数，算完再并成色段。
+  const partsByDay = new Map<string, Map<string | null, number>>()
   for (let index = 0; index < range; index += 1) {
     const date = addDays(trendStart, index)
-    trendBuckets.set(dayKey(date), { key: dayKey(date), label: dayLabel(date), count: 0 })
+    trendBuckets.set(dayKey(date), {
+      key: dayKey(date),
+      label: dayLabel(date),
+      count: 0,
+      segments: []
+    })
   }
 
   const distribution = new Map<string | null, ProjectSlice>()
@@ -152,7 +263,15 @@ export function deriveStats(
     if (time >= weekStart && time < tomorrowStart) weekDone += 1
 
     const bucket = trendBuckets.get(dayKey(new Date(time)))
-    if (bucket) bucket.count += 1
+    if (bucket) {
+      bucket.count += 1
+      let parts = partsByDay.get(bucket.key)
+      if (!parts) {
+        parts = new Map()
+        partsByDay.set(bucket.key, parts)
+      }
+      parts.set(sliceKey, (parts.get(sliceKey) ?? 0) + 1)
+    }
 
     if (task.dueAt) {
       const dueTime = Date.parse(task.dueAt)
@@ -172,6 +291,7 @@ export function deriveStats(
   })
 
   const trend = [...trendBuckets.values()]
+  const trendLegend = segmentTrend(trend, partsByDay, projects, locale)
 
   return {
     todayDone,
@@ -183,6 +303,7 @@ export function deriveStats(
     untimed,
     trend,
     trendTotal: trend.reduce((sum, day) => sum + day.count, 0),
+    trendLegend,
     distribution: slices
   }
 }

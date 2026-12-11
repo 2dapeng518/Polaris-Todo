@@ -41,6 +41,7 @@ import {
 import { refreshCalendarSource } from '../calendarSources'
 import { APP_SHORTCUTS, defaultKeysFor } from '../../shared/shortcuts'
 import { registerIpc, registerTaskCreate } from '../ipc'
+import type { BackupTask } from '../../shared/types'
 import { getAttachmentsDirectory, addAttachmentData, removeTaskAttachmentDirs } from '../attachments'
 import {
   BackupReadError,
@@ -3242,6 +3243,151 @@ export async function runSmokeTest(): Promise<void> {
       statsResult?.drillWeek === true
     if (!statsDrilldownWorks) console.error('STATS_DRILLDOWN_FAIL', JSON.stringify(statsResult))
     if (!statsChartA11y) console.error('STATS_CHART_A11Y_FAIL', JSON.stringify(statsResult))
+
+    // 趋势柱按项目分段 + 今天高亮：渲染层的接口没法把完成时刻回填到昨天，所以
+    // 数据由备份导入直接造——昨天 1 条无项目，今天项目 2 条、无项目 2 条。
+    const segNow = new Date()
+    const segProjectId = randomUUID()
+    const segRow = (title: string, completedAt: Date, projectId: string | null): BackupTask => ({
+      id: randomUUID(),
+      title,
+      notes: '',
+      completed: true,
+      completedAt: completedAt.toISOString(),
+      dueAt: null,
+      startAt: null,
+      endAt: null,
+      allDay: false,
+      remindAt: null,
+      remindedAt: null,
+      recurrenceRule: null,
+      recurrenceAnchor: 'due',
+      projectId,
+      priority: 0,
+      createdAt: completedAt.toISOString(),
+      updatedAt: completedAt.toISOString(),
+      deletedAt: null
+    })
+    importBackup({
+      projects: [
+        {
+          id: segProjectId,
+          name: '冒烟分段项目',
+          color: '#5EEAD4',
+          sortOrder: 99,
+          createdAt: segNow.toISOString(),
+          updatedAt: segNow.toISOString()
+        }
+      ],
+      tasks: [
+        segRow('冒烟分段 昨天', new Date(segNow.getTime() - 86400000), null),
+        segRow('冒烟分段 今天甲', segNow, segProjectId),
+        segRow('冒烟分段 今天乙', segNow, segProjectId),
+        segRow('冒烟分段 今天丙', segNow, null),
+        segRow('冒烟分段 今天丁', segNow, null)
+      ]
+    })
+    const statsSegmentResult =
+      (await mainWindow?.webContents.executeJavaScript(`(async () => {
+        ${pageHelpers}
+        let stacked = false;
+        let todayHighlight = false;
+        let hoverRestores = false;
+        let soloNone = false;
+        // 失败时随结果带回去，排查不用再猜是哪一项。
+        const debug = {};
+        const bars = () => [...document.querySelectorAll('.stats-chart[data-range="7"] .stats-bar-col')];
+        const lastBar = () => bars()[bars().length - 1];
+        const segsOf = (col) => [...col.querySelectorAll('.stats-seg')];
+        const kindsOf = (col) => segsOf(col).map((el) => el.dataset.kind + ':' + el.dataset.count).join(',');
+        const opacityOf = (col) => segsOf(col).map((el) => Number(getComputedStyle(el).opacity));
+        const accent = () => getComputedStyle(document.querySelector('.stats-range button.active')).color;
+        const project = (await window.polaris.projects.list()).find((item) => item.name === '冒烟分段项目');
+        try {
+          window.dispatchEvent(new Event('focus'));
+          [...document.querySelectorAll('.nav-item')].find((el) => el.textContent.includes('统计')).click();
+          // 一定要等到本轮导入的数据显示出来：上一段测试刚清理完，渲染层可能还
+          // 停在旧数据上（今天同样是两段），所以拿「昨天那一根有 1 段」当就绪条件。
+          const ready = await waitFor(
+            () =>
+              bars().length === 7 &&
+              kindsOf(bars()[bars().length - 2]) === 'none:1' &&
+              kindsOf(lastBar()) === 'project:2,none:2'
+          );
+          const yesterday = bars()[bars().length - 2];
+          // 指针可能正好停在某一列上：先当作已经移开。
+          for (const el of document.querySelectorAll('.stats-hit')) el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+          // 柱子从底到顶是「项目 2、无项目 2」，昨天那一根只有无项目 1；图例与
+          // 悬停明细都写出这两类。
+          const legend = [...document.querySelectorAll('.stats-legend li')].map((el) => el.textContent.trim()).join('|');
+          const hoverTitle = document.querySelector('.stats-hit:last-child')?.title || '';
+          debug.ready = Boolean(ready);
+          debug.today = kindsOf(lastBar());
+          debug.yesterday = kindsOf(yesterday);
+          debug.legend = legend;
+          debug.hoverTitle = hoverTitle;
+          stacked =
+            Boolean(ready) &&
+            kindsOf(lastBar()) === 'project:2,none:2' &&
+            kindsOf(yesterday) === 'none:1' &&
+            legend === '冒烟分段项目|无项目' &&
+            hoverTitle.includes('冒烟分段项目 2') &&
+            hoverTitle.includes('无项目 2');
+          // 今天的柱子原色、往日压暗，今天的日期标签用信号色。
+          const label = document.querySelector('.stats-chart-axis span:last-child');
+          todayHighlight =
+            Boolean(ready) &&
+            lastBar().classList.contains('is-today') &&
+            !yesterday.classList.contains('is-today') &&
+            opacityOf(lastBar()).every((value) => value === 1) &&
+            opacityOf(yesterday).every((value) => value > 0.4 && value < 0.9) &&
+            label.classList.contains('is-today') &&
+            getComputedStyle(label).color === accent();
+          // 指针落到往日的柱子上恢复原色，移开后再压暗。窗口被遮挡时动画帧可能
+          // 不走、过渡会停在起点，所以读终值前先关掉过渡：这里验的是规则，不是动画。
+          for (const el of segsOf(yesterday)) el.style.transition = 'none';
+          const hit = document.querySelector('.stats-hit:nth-last-child(2)');
+          hit.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          const restored = await waitFor(() => yesterday.classList.contains('is-active') && opacityOf(yesterday).every((value) => value === 1));
+          hit.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+          const dimmedAgain = await waitFor(() => !yesterday.classList.contains('is-active') && opacityOf(yesterday).every((value) => value < 1));
+          hoverRestores = restored && dimmedAgain;
+          debug.restored = Boolean(restored);
+          debug.dimmedAgain = Boolean(dimmedAgain);
+          debug.opsYesterday = opacityOf(yesterday);
+          // 区间里只剩「无项目」一类时，柱子改用信号色，图例消失。
+          const projectTasks = (await window.polaris.tasks.list()).filter((task) => task.title.startsWith('冒烟分段') && task.projectId === project.id);
+          for (const task of projectTasks) await window.polaris.tasks.remove(task.id);
+          window.dispatchEvent(new Event('focus'));
+          const solo = await waitFor(() => !document.querySelector('.stats-legend') && segsOf(lastBar()).length === 1);
+          soloNone = Boolean(solo) && getComputedStyle(segsOf(lastBar())[0]).backgroundColor === accent();
+          for (const task of projectTasks) await window.polaris.tasks.restore(task.id);
+          window.dispatchEvent(new Event('focus'));
+          await waitFor(() => document.querySelector('.stats-legend') !== null);
+        } finally {
+          for (const t of (await window.polaris.tasks.list()).filter((task) => task.title.startsWith('冒烟分段'))) {
+            await window.polaris.tasks.remove(t.id);
+          }
+          for (const t of (await window.polaris.tasks.listDeleted()).filter((task) => task.title.startsWith('冒烟分段'))) {
+            await window.polaris.tasks.deleteForever(t.id);
+          }
+          if (project) await window.polaris.projects.remove(project.id);
+          window.dispatchEvent(new Event('focus'));
+        }
+        return { stacked, todayHighlight, hoverRestores, soloNone, debug };
+      })()`)) as {
+        stacked: boolean
+        todayHighlight: boolean
+        hoverRestores: boolean
+        soloNone: boolean
+        debug: Record<string, unknown>
+      } | null
+    const statsStackedBars =
+      statsSegmentResult?.stacked === true && statsSegmentResult?.soloNone === true
+    const statsTodayHighlight =
+      statsSegmentResult?.todayHighlight === true && statsSegmentResult?.hoverRestores === true
+    if (!statsStackedBars) console.error('STATS_STACKED_BARS_FAIL', JSON.stringify(statsSegmentResult))
+    if (!statsTodayHighlight) console.error('STATS_TODAY_HIGHLIGHT_FAIL', JSON.stringify(statsSegmentResult))
 
     // 项目管理闭环：UI 改名 → 任务仍映射；UI 删除（确认弹窗）→ 任务归「无项目」（外键 SET NULL）。
     const projectManageWorks =
@@ -9377,6 +9523,8 @@ export async function runSmokeTest(): Promise<void> {
       statsRangeToggle: statsRangeToggle === true,
       statsChartA11y: statsChartA11y === true,
       statsDrilldownWorks: statsDrilldownWorks === true,
+      statsStackedBars: statsStackedBars === true,
+      statsTodayHighlight: statsTodayHighlight === true,
       projectManageWorks: projectManageWorks === true,
       completedAtShown: completedAtShown === true,
       reminderSnoozeWorks: reminderSnoozeWorks === true,
@@ -9528,6 +9676,8 @@ export async function runSmokeTest(): Promise<void> {
           statsRangeToggle,
           statsChartA11y,
           statsDrilldownWorks,
+          statsStackedBars,
+          statsTodayHighlight,
           projectManageWorks,
           completedAtShown,
           reminderSnoozeWorks,

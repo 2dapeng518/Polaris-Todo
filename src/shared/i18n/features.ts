@@ -35,6 +35,12 @@ export const features = {
   'stats.drillHintTotal': '查看全部已完成的任务',
   'stats.drillHintDay': '查看 {date} 完成的任务',
   'stats.drillHintProject': '查看「{name}」完成的任务',
+  // 趋势柱按项目分段后的图例与悬停明细。
+  'stats.legend': '趋势图图例',
+  'stats.otherProjects': '其他',
+  'stats.barTitleDetailed': '{label} · {count} 项：{parts}',
+  'stats.barPart': '{name} {count}',
+  'stats.listSep': '、',
   'matrix.groupAria': '四象限',
   'matrix.do': '立即做',
   'matrix.doHint': '重要且紧急',

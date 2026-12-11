@@ -13,7 +13,7 @@
 
 深色像墨，浅色像纸 · 一个青绿信号色 · 数据只在你自己的电脑上
 
-[![版本](https://img.shields.io/badge/version-0.60.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
+[![版本](https://img.shields.io/badge/version-0.61.0-0F766E?style=flat-square)](https://github.com/2dapeng518/Polaris-Todo/releases/latest)
 [![平台](https://img.shields.io/badge/platform-Windows%2011-334155?style=flat-square)](#安装)
 [![许可证](https://img.shields.io/badge/license-MIT-0F766E?style=flat-square)](LICENSE)
 [![下载](https://img.shields.io/github/downloads/2dapeng518/Polaris-Todo/total?style=flat-square&color=0F766E&label=downloads)](https://github.com/2dapeng518/Polaris-Todo/releases)
@@ -48,7 +48,7 @@ Polaris 是一个装在 Windows 11 上的待办应用。它不要账号，数据
 - **八个视图**：今天、即将到来、日历、四象限、全部任务、已完成、统计、回收站。侧栏把它们分成两组：干活用的在上面，回顾用的（统计、回收站）用一条分隔线隔开。
 - **滚动后标题不丢**：列表往下滚、添加任务框离开视口后，顶部收成「今天 + 日期 · 星期」的紧凑栏，右侧保留新建、搜索、排序、显示设置与今日进度；点「+」回到顶部并聚焦添加框，滚回顶部自动展开。过渡是 160ms 的淡入上移，紧凑栏不占布局高度，不会推动列表。
 - **已完成默认收起**。列表里的完成区收成一行「已完成 N 条」，勾选只加计数，不打断你正在看的东西；切走视图再回来，它又收好了。
-- **统计**从任务本身算出来，不额外存库：今天完成多少、本周完成多少（周一起算）、累计和按时完成率，还有 7 天柱状、30 天折线的完成趋势，柱顶带数值、纵轴有刻度，展开能看到每日明细和各项目的完成占比。每个数字都能点进「已完成」：点卡片看今天、本周或全部的完成记录，点趋势图的某一天看那天完成了什么，点项目分布的某一行看这个项目完成的任务；跳过去后标题处会写明当前筛选，点旁边的 × 回到全部。没记录过完成时刻的老任务会计入累计和项目分布，但不进趋势和按时率——界面上会写清楚有多少条。
+- **统计**从任务本身算出来，不额外存库：今天完成多少、本周完成多少（周一起算）、累计和按时完成率，还有 7 天柱状、30 天折线的完成趋势，柱顶带数值、纵轴有刻度；7 天的柱子按项目颜色分段，一眼能看出每天的时间花在了哪个项目上（项目多时，只给完成数前三的项目保留自己的颜色，其余并成「其他」），今天这一根最亮、往日的稍暗，鼠标移上去会写明当天各类各完成了几项。展开能看到每日明细和各项目的完成占比。每个数字都能点进「已完成」：点卡片看今天、本周或全部的完成记录，点趋势图的某一天看那天完成了什么，点项目分布的某一行看这个项目完成的任务；跳过去后标题处会写明当前筛选，点旁边的 × 回到全部。没记录过完成时刻的老任务会计入累计和项目分布，但不进趋势和按时率——界面上会写清楚有多少条。
 - **四象限**是派生出来的，不用手动分类：重要 = 中/高优先级，紧急 = 今天到期或已逾期。未完成的任务会自己落进「立即做 / 计划做 / 快速处理 / 有余力再做」，没有截止时间的不算紧急，过了午夜会重新判定。
 - **日历**有七个子视图：年、月、周、日、日程、多日、多周。工具栏一键切换，锚点日跟着走，切来切去不会丢月份。
   - 年视图是 12 个迷你月格，有任务的日子浅色标记，今天描边；点日期切到该月月视图并把锚点落到那天，点月份标题也切到月视图，方向键一天一天挪。
@@ -374,7 +374,7 @@ build/         应用图标与安装包资源
 <details>
 <summary><b>POLARIS_SHOT 截图模式清单</b></summary>
 
-模式包括 `detail`、`palette`、`projects`、`reminder`、`reminder-detail`、`settings` / `settings-general` / `settings-data` / `settings-mcp` / `settings-about`（各开设置窗口对应分类页，MCP 那张会临时启用服务拍令牌行与客户端配置卡再恢复）、`sidebar-collapsed`（收起侧栏）、`theme-menu`、`palette-theme`、`toast`、`recurrence`、`parse`、`parse-past`、`parse-notice`、`parse-blocked`、`due-picker`、`due-clear`、`trash` 及各自的 `light-` 变体，另有仅深色的 `trash-confirm`（回收站的彻底删除确认弹窗）、`welcome`（首启欢迎页，六主题选择）与 `scrolled`（列表滚到底部的紧凑标题栏）、`narrow`（先把窗口缩到 1100×800 再截详情栏）、`calendar`（自种八条散布当月的任务，含逾期与一条已完成，截完硬删清场）、`matrix` 与 `stats`（用首启示例数据截四象限与统计），以及 `themes`（逐套截取六主题主视图、展开的主题菜单与主题选择器）、`splash`（逐六主题截取启动页，不触碰主窗口主题）。回收站截图会自种两条已删任务、截完硬删清场。README 里的截图归档在 `screenshots/`。
+模式包括 `detail`、`palette`、`projects`、`reminder`、`reminder-detail`、`settings` / `settings-general` / `settings-data` / `settings-mcp` / `settings-about`（各开设置窗口对应分类页，MCP 那张会临时启用服务拍令牌行与客户端配置卡再恢复）、`sidebar-collapsed`（收起侧栏）、`theme-menu`、`palette-theme`、`toast`、`recurrence`、`parse`、`parse-past`、`parse-notice`、`parse-blocked`、`due-picker`、`due-clear`、`trash` 及各自的 `light-` 变体，另有仅深色的 `trash-confirm`（回收站的彻底删除确认弹窗）、`welcome`（首启欢迎页，六主题选择）与 `scrolled`（列表滚到底部的紧凑标题栏）、`narrow`（先把窗口缩到 1100×800 再截详情栏）、`calendar`（自种八条散布当月的任务，含逾期与一条已完成，截完硬删清场）、`matrix`（用首启示例数据截四象限）与 `stats`（自动造一批跨日完成的任务再截统计，拍完清场），以及 `themes`（逐套截取六主题主视图、展开的主题菜单与主题选择器）、`splash`（逐六主题截取启动页，不触碰主窗口主题）。回收站截图会自种两条已删任务、截完硬删清场。README 里的截图归档在 `screenshots/`。
 
 </details>
 
@@ -400,7 +400,7 @@ npm run check:brands
 ```
 
 - **品牌词守卫**（`npm run check:brands`，pre-push 钩子会跑）扫描已跟踪文件、全部提交说明、tag 说明和历史 blob，命中受保护的品牌词就失败。关键词以编码形式存放，脚本本身不含明文字样。
-- **冒烟测试**（`scripts/smoke.mjs`）启动真实 Electron，用 `webContents.executeJavaScript` 驱动界面，208 条具名断言覆盖从快速添加到在线更新的全链路。它用临时 userData 配置目录，不碰本机数据；失败时非零退出，并单独打印 `POLARIS_SMOKE_FAILED ["断言名", …]`。
+- **冒烟测试**（`scripts/smoke.mjs`）启动真实 Electron，用 `webContents.executeJavaScript` 驱动界面，210 条具名断言覆盖从快速添加到在线更新的全链路。它用临时 userData 配置目录，不碰本机数据；失败时非零退出，并单独打印 `POLARIS_SMOKE_FAILED ["断言名", …]`。
 - **主题校验**检查六套主题的 WCAG 对比度、注册表不变量和跨家族配对。
 - **日期时间校验**直接 import 渲染层纯函数、注入时钟，用字面量期望表加全天 5760 个真实时刻扫描，再覆盖 7 个时区 2026 年的每一次夏令时跳变（共 17280 个真实时刻），把「今天」按钮不落过去这类边界钉死，不靠跑 UI 撞概率。
 - **纯函数快速校验**（`npm run verify:pure`）不启动 Electron，直接在 Node 里 import `shared/quickAddParse.ts`、`shared/retention.ts` 和 `shared/mcpClients.ts`，秒级跑完与冒烟 harness 同源的中英解析真值表、误报反例、撤销状态机、保留期边界表，以及四种 MCP 客户端配置形状和固定前四后四短掩码表。解析和保留期两处断言表要同步维护（`src/main/harness/assertions.ts` 的原断言保留，E2E 仍跑），MCP 配置表以 `shared/mcpClients.ts` 为唯一来源。
@@ -442,7 +442,7 @@ npm run check:brands
 
 **增量刷新与字段级回滚**：focus 修订号门控——迁移 7 的触发器写修订号，focus 时号不变不拉全量（主进程计数 `tasks:list` 调用作判别器）、外部写入后 focus 必拉、自己写完盖章后 focus 安静；子任务并发竞态下改名失败只回滚改名字段，不抹并发成功的勾选。
 
-**统计与项目**：统计视图直达、今日 / 本周 / 累计 / 按时率与种子数据字面量自洽、7 天柱状与 30 天折线往返切换、柱顶数值与纵轴刻度、每日数据表的无障碍入口；点趋势图的某一天、项目分布的行和「本周完成」卡片会跳到「已完成」并带上筛选，条数与统计数字一致，清除后恢复全部；项目 UI 改名后任务仍映射、UI 删除（确认弹窗）后任务归「无项目」（外键 SET NULL）。
+**统计与项目**：统计视图直达、今日 / 本周 / 累计 / 按时率与种子数据字面量自洽、7 天柱状与 30 天折线往返切换、柱顶数值与纵轴刻度、每日数据表的无障碍入口；柱子按项目颜色分段、图例与悬停明细，今天保持原色、往日压暗且移上去会恢复，只剩「无项目」一类时改用信号色；点趋势图的某一天、项目分布的行和「本周完成」卡片会跳到「已完成」并带上筛选，条数与统计数字一致，清除后恢复全部；项目 UI 改名后任务仍映射、UI 删除（确认弹窗）后任务归「无项目」（外键 SET NULL）。
 
 **日期时间选择器与提醒窗**：弹层内不存在原生 `datetime-local`、月历恒 42 格且只有一个 Tab 位、五种弹层形态都不超过 420px 且零滚动、选日保留时分且秒/毫秒归零、`aria-valuenow` 与落库时刻恒等、上下键回绕、「1830」打字流、±15 跨小时进位与键盘等价、半截数字不会写错值、「今天」不落过去、Esc 只收弹层、清除生效。提醒窗用 `capturePage` 采样真实绘制像素验证单一不透明表面、铺满窗口、无内衬无圆角无描边、长项目名下标题不被压扁，并在提醒窗开着时切换主题验证跨窗同步。首帧颜色断言只等「就绪」不等「颜色正确」，否则先画错再改正也会通过。
 

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useTaskStore } from '../stores/useTaskStore'
 import { useLocale, useT } from '../stores/useLocaleStore'
-import { deriveStats, todayDayKey, type StatsRange } from '../lib/stats'
+import {
+  deriveStats,
+  todayDayKey,
+  type StatsRange,
+  type TrendLegendItem
+} from '../lib/stats'
 import { EmptyState } from './EmptyState'
 import { ChevronRight, Info } from './Icon'
 
@@ -46,6 +51,17 @@ function KpiCard({ stat, label, value, hint, onOpen, openHint }: KpiCardProps) {
       {body}
     </button>
   )
+}
+
+// 趋势柱色段的颜色：项目用自己的颜色；「其他」交给样式类画斜纹；「无项目」用
+// 灰色——但区间里只有这一类时改用信号色，免得整排柱子看起来像禁用态。
+function segmentColor(
+  item: Pick<TrendLegendItem, 'kind' | 'color'>,
+  soloNone: boolean
+): string | undefined {
+  if (item.kind === 'project') return item.color ?? undefined
+  if (item.kind === 'other') return undefined
+  return soloNone ? 'var(--accent)' : 'var(--text-tertiary)'
 }
 
 // 统计页的每个数字背后都是一批任务：卡片、趋势图的每一天、项目分布的每一行
@@ -98,6 +114,24 @@ export function StatsView() {
     (best, point) => (point.day.count > best.day.count ? point : best),
     linePoints[0]
   )
+  // 柱子按图例取色：今天那一根保持原色，其余在样式里压暗。
+  const todayKey = todayDayKey(now)
+  const legendBySegment = new Map(stats.trendLegend.map((item) => [item.key, item]))
+  const soloNone = stats.trendLegend.length === 1 && stats.trendLegend[0].kind === 'none'
+  // 柱子的悬停明细：当天不止一类时写清每类各完成了几项；折线没有颜色分段，不写。
+  const dayTitles = stats.trend.map((day) => {
+    const base = t('stats.barTitle', { label: day.label, count: day.count })
+    if (isLine || day.segments.length < 2) return base
+    const parts = day.segments
+      .map((segment) =>
+        t('stats.barPart', {
+          name: legendBySegment.get(segment.key)?.name ?? '',
+          count: segment.count
+        })
+      )
+      .join(t('stats.listSep'))
+    return t('stats.barTitleDetailed', { label: day.label, count: day.count, parts })
+  })
 
   return (
     <div className="stats-view">
@@ -153,6 +187,21 @@ export function StatsView() {
             <span>{t('stats.trend')}</span>
             <span className="section-count">{stats.trendTotal}</span>
           </div>
+          {/* 图例放在标题行里，不额外占一行高度；只在柱子不止一种颜色时出现。 */}
+          {!isLine && stats.trendLegend.length > 1 && (
+            <ul className="stats-legend" role="list" aria-label={t('stats.legend')}>
+              {stats.trendLegend.map((item) => (
+                <li key={item.key} title={item.name}>
+                  <i
+                    className={`stats-legend-dot${item.kind === 'other' ? ' is-other' : ''}`}
+                    style={{ background: segmentColor(item, false) }}
+                    aria-hidden="true"
+                  />
+                  <span>{item.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="stats-range" role="group" aria-label={t('stats.range')}>
             {RANGES.map((value) => (
               <button
@@ -232,7 +281,12 @@ export function StatsView() {
                   {stats.trend.map((day, index) => {
                     const percent = (day.count / axisMax) * 100
                     return (
-                      <div className="stats-bar-col" key={day.key}>
+                      <div
+                        className={`stats-bar-col${day.key === todayKey ? ' is-today' : ''}${
+                          activeDay === index ? ' is-active' : ''
+                        }`}
+                        key={day.key}
+                      >
                         {day.count > 0 && (
                           <span
                             className="stats-bar-value"
@@ -250,7 +304,25 @@ export function StatsView() {
                               '--bar-i': index
                             } as CSSProperties
                           }
-                        />
+                        >
+                          {day.segments.map((segment) => {
+                            const item = legendBySegment.get(segment.key)
+                            return (
+                              <i
+                                key={segment.key}
+                                className={`stats-seg${item?.kind === 'other' ? ' is-other' : ''}`}
+                                data-kind={item?.kind}
+                                data-count={segment.count}
+                                style={
+                                  {
+                                    '--seg': segment.count,
+                                    background: item ? segmentColor(item, soloNone) : undefined
+                                  } as CSSProperties
+                                }
+                              />
+                            )
+                          })}
+                        </div>
                       </div>
                     )
                   })}
@@ -270,7 +342,7 @@ export function StatsView() {
                       width: `${100 / stats.trend.length}%`
                     }}
                     disabled={day.count === 0}
-                    title={t('stats.barTitle', { label: day.label, count: day.count })}
+                    title={dayTitles[index]}
                     aria-label={t('stats.drillHintDay', { date: day.label })}
                     onMouseEnter={() => setActiveDay(index)}
                     onMouseLeave={() => setActiveDay(null)}
@@ -297,11 +369,17 @@ export function StatsView() {
               {stats.trend.map((day, index) => (
                 <span
                   key={day.key}
-                  className={
-                    range === 30 && index % 5 === 0 && index % 10 !== 0 && index !== stats.trend.length - 1
+                  className={[
+                    range === 30 &&
+                    index % 5 === 0 &&
+                    index % 10 !== 0 &&
+                    index !== stats.trend.length - 1
                       ? 'is-minor'
-                      : undefined
-                  }
+                      : '',
+                    day.key === todayKey ? 'is-today' : ''
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined}
                 >
                   {range === 7 || index % 5 === 0 || index === stats.trend.length - 1
                     ? day.label

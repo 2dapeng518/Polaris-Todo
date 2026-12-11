@@ -80,8 +80,9 @@ while ((mm = varRe.exec(css)) !== null) used.add(mm[1])
 // 运行时由内联 style / JS 注入、CSS 只负责兜底的变量（取值随窗口/偏好变化，
 // 不该在主题块里写死）。detail-width 由 App.tsx 写到 .app-body 上；
 // bar-i 是统计柱状图逐柱入场延迟的序号；quota-fill 是数据页空间配额滑块
-// 按 GB 值算出的拇指位置（轨道左侧填充宽度）。
-const runtimeVars = new Set(['detail-width', 'bar-i', 'quota-fill'])
+// 按 GB 值算出的拇指位置（轨道左侧填充宽度）；seg 是趋势柱里每个色段当天的
+// 完成数，决定它在柱子里分到多高。
+const runtimeVars = new Set(['detail-width', 'bar-i', 'quota-fill', 'seg'])
 const undef = [...used].filter((u) => !defined.has(u) && !u.startsWith('tw-') && !runtimeVars.has(u))
 assert(undef.length === 0, '全部 ' + used.size + ' 个 var() 引用均有定义' + (undef.length ? '（未定义: ' + undef.join(', ') + '）' : ''))
 console.log('\n' + (fail === 0 ? '注册表全部不变量成立 ✓' : fail + ' 项失败 ✗'))
